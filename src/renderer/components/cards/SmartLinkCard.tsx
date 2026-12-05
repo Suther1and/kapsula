@@ -5,7 +5,6 @@ import {
   GlobeSimple,
   LockSimple,
   PaperPlaneTilt,
-  PlayCircle,
 } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import type { VaultItem } from '@shared/types';
@@ -14,6 +13,7 @@ import { useI18n } from '@shared/i18n/react';
 import { getMediaUrl, stripLeadingTitle, stripMarkdownPreview } from '../../lib/format';
 import { CopySlotPill } from '../ui/CopySlotPill';
 import { InlineReferenceVideo } from '../ui/InlineReferenceVideo';
+import { LinkVideoButton } from '../ui/LinkVideoButton';
 
 interface SmartLinkCardProps {
   item: VaultItem;
@@ -22,8 +22,6 @@ interface SmartLinkCardProps {
 
 const VIDEO_PATH_RE = /\.(?:mp4|webm|mov|m4v)$/i;
 const PRIVATE_TG_URL_RE = /^https?:\/\/(?:www\.)?(?:t\.me|telegram\.me)\/(?:c\/\d+|\+|joinchat\/)/i;
-const DEDICATED_VIDEO_URL_RE =
-  /(?:instagram\.com\/(?:reel|reels|tv)\/|tiktok\.com\/|v\.redd\.it\/)/i;
 const BARE_STUB_TITLE_RE =
   /^(?:ссылка(?:\s+из\s+другого\s+приложения)?|сохранённая\s+ссылка|link|saved\s+link|shared\s+link|x|twitter|telegram|instagram|youtube|github|reddit|tiktok|t\.me|x\.com|twitter\.com|instagram\.com)$/i;
 
@@ -33,7 +31,6 @@ export const SmartLinkCard: React.FC<SmartLinkCardProps> = React.memo(({
 }) => {
   const { t } = useI18n();
   const [bannerError, setBannerError] = useState(false);
-  const [extractingVideo, setExtractingVideo] = useState(false);
   const [refreshingPreview, setRefreshingPreview] = useState(false);
 
   // Use local cached kapsula-media:// paths (remote ogImageUrl is blocked by CSP)
@@ -45,16 +42,6 @@ export const SmartLinkCard: React.FC<SmartLinkCardProps> = React.memo(({
   const isPrivateLink = Boolean(
     item.mediaMeta?.linkAccess === 'private' ||
       (item.url && PRIVATE_TG_URL_RE.test(item.url))
-  );
-  const canTryVideoFetch = Boolean(
-    !hasAnyVideo &&
-      !isPrivateLink &&
-      item.mediaMeta?.hasVideo !== false &&
-      item.mediaMeta?.videoExtractStatus !== 'unavailable' &&
-      item.url &&
-      (item.mediaMeta?.videoUrl ||
-        item.mediaMeta?.hasVideo === true ||
-        DEDICATED_VIDEO_URL_RE.test(item.url))
   );
   const showBanner = Boolean(localBannerSrc) && !hasAnyVideo && !bannerError && !compactList;
 
@@ -285,35 +272,7 @@ export const SmartLinkCard: React.FC<SmartLinkCardProps> = React.memo(({
               </span>
             </button>
           ) : null}
-          {canTryVideoFetch ? (
-            item.mediaMeta?.videoExtractStatus === 'login_required' ? (
-              <span
-                title={t('video.loginRequired')}
-                className="text-[11px] text-[var(--k-ink-muted)] truncate max-w-[190px]"
-              >
-                {t('video.loginRequired')}
-              </span>
-            ) : (
-              <button
-                type="button"
-                data-testid={`ensure-link-video-${item.id}`}
-                disabled={extractingVideo}
-                onClick={async (e) => {
-                  e.stopPropagation();
-                  setExtractingVideo(true);
-                  try {
-                    await window.kapsula.ensureLinkVideo?.(item.id);
-                  } finally {
-                    setExtractingVideo(false);
-                  }
-                }}
-                className="k-interactive inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[11.5px] font-medium text-[var(--k-accent)] hover:border-[var(--k-accent)] cursor-pointer disabled:opacity-55"
-              >
-                <PlayCircle className="w-3.5 h-3.5 shrink-0" />
-                <span>{extractingVideo ? t('video.loading') : t('video.retry')}</span>
-              </button>
-            )
-          ) : null}
+          <LinkVideoButton item={item} />
         </div>
       ) : null}
     </div>

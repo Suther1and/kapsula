@@ -3,6 +3,12 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { isPrivateOrLocalHostname } from '@shared/url-safety';
 import { parseHtmlDocument } from './html-cleaner';
+import {
+  extractInstagramPostMedia,
+  INSTAGRAM_CRAWLER_UA,
+  INSTAGRAM_PAGE_MAX_BYTES,
+  parseInstagramPostPath,
+} from './instagram-media';
 import { isSafeResolvedHost, readUpToBytes, safeFetchWithRedirects } from './unfurler';
 import {
   MAX_VIDEO_FILE_BYTES,
@@ -273,7 +279,8 @@ export async function downloadStreamIntoCache(
 
     const fetched = await safeFetchWithRedirects(videoUrl, {
       accept: 'video/mp4,video/webm,video/*;q=0.8',
-      timeoutMs: 22_000,
+      // Covers the whole body: a few-minute 720p reel needs more than a short page timeout.
+      timeoutMs: 60_000,
       maxHops: 4,
     });
     if (!fetched || !fetched.resp.ok) {
@@ -509,9 +516,24 @@ export async function resolveAndCacheSocialVideo(params: {
       if (parsed.durationSec) durationSec = parsed.durationSec;
     }
   } else if (platform === 'instagram') {
-    const igMatch = /^\/(reel|p|tv)\/([a-zA-Z0-9_-]+)/i.exec(parsedUrl.pathname);
-    if (igMatch) {
-      const embedUrl = `https://www.instagram.com/${igMatch[1]}/${igMatch[2]}/embed/captioned/`;
+    let igPath = parseInstagramPostPath(parsedUrl.pathname);
+    let pageVideoUrl: string | null = null;
+    const pageRes = await safeFetchWithRedirects(url, {
+      timeoutMs: 7500,
+      headers: { 'User-Agent': INSTAGRAM_CRAWLER_UA },
+    });
+    if (pageRes?.resp.ok) {
+      igPath = parseInstagramPostPath(pageRes.finalUrl.pathname) ?? igPath;
+      const html = await readUpToBytes(pageRes.resp, INSTAGRAM_PAGE_MAX_BYTES);
+      const media = igPath ? extractInstagramPostMedia(html, igPath.shortcode) : null;
+      // A confirmed photo post: skip the slow fallbacks, there is nothing to play.
+      if (media && !media.isVideo) return { status: 'unavailable' };
+      pageVideoUrl = sanitizeSafeVideoHttpsUrl(media?.videoUrl ?? null);
+    }
+    if (pageVideoUrl) {
+      candidateUrl = pageVideoUrl;
+    } else if (igPath) {
+      const embedUrl = `https://www.instagram.com/${igPath.kind}/${igPath.shortcode}/embed/captioned/`;
       const igRes = await safeFetchWithRedirects(embedUrl, { timeoutMs: 7500 });
       if (igRes?.resp.ok) {
         const html = await readUpToBytes(igRes.resp, 320_000);

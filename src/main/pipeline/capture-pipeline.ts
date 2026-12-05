@@ -40,6 +40,7 @@ import { processDocumentIntelligence, saveDocumentAsset } from './document-pipel
 import { formatEmailAsNoteMarkdown, parseEmlBuffer } from './email-parser';
 import { generateThumbnailAndAnalyze } from './thumbnail-service';
 import { normalizeMetaText, sanitizeIngestedText } from './html-cleaner';
+import { parseInstagramPostPath } from './instagram-media';
 import { classifyPrivateTelegramUrl, downloadOgImage, sanitizeSafeExternalUrl, unfurlUrl } from './unfurler';
 import { VideoCacheManager } from './video-cache';
 import {
@@ -2183,8 +2184,9 @@ export class CapturePipeline {
           Boolean(mediaMeta?.cachedVideoFile) &&
           (await this.videoCache.resolveSafePathAsync(mediaMeta!.cachedVideoFile!)).ok;
         const vidPlatform = detectSocialVideoPlatform(current.url);
-        const isIgVideoUrl =
-          vidPlatform === 'instagram' && /\/(?:reel|reels|tv)\//i.test(current.url);
+        const igKind =
+          vidPlatform === 'instagram' ? parseInstagramPostPath(new URL(current.url).pathname)?.kind : null;
+        const isIgVideoUrl = igKind === 'reel' || igKind === 'tv';
         const isVReddIt = vidPlatform === 'reddit' && /v\.redd\.it/i.test(current.url);
         const shouldAttemptVideo =
           Boolean(mediaMeta?.videoUrl) ||

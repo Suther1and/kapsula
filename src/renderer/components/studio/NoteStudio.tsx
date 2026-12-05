@@ -104,6 +104,7 @@ import { ProseCaretOverlay } from '../editor/ProseCaretOverlay';
 import { WikiLink } from '../editor/WikiLinkNode';
 import { CopySlotPill } from '../ui/CopySlotPill';
 import { InlineReferenceVideo } from '../ui/InlineReferenceVideo';
+import { LinkVideoButton, canLoadLinkVideo } from '../ui/LinkVideoButton';
 import { InlineTagEditor } from '../ui/InlineTagEditor';
 import { PopoverSurface } from '../ui/PopoverSurface';
 import { ReminderPopover } from '../ui/ReminderPopover';
@@ -2583,6 +2584,12 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
               posterPath={item.thumbPath || item.imagePath}
               heightClass="max-h-[320px]"
             />
+          ) : null}
+
+          {canLoadLinkVideo(item) ? (
+            <div>
+              <LinkVideoButton key={item.id} item={item} />
+            </div>
           ) : null}
 
           {imageUrl && !isVideoMedia && !item.mediaMeta?.cachedVideoFile && !item.mediaMeta?.youtubeVideoId ? (

@@ -37,6 +37,7 @@ describe('Wave 0 UI Safety: TasksHubView, CalendarEventSheet & CalendarHubView',
     cleanup();
     localStorage.clear();
     vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   describe('TasksHubView', () => {
@@ -307,6 +308,8 @@ describe('Wave 0 UI Safety: TasksHubView, CalendarEventSheet & CalendarHubView',
 
   describe('CalendarHubView', () => {
     it('renders calendar views (month/week/agenda) and opens create sheet on openCreateTrigger', async () => {
+      // The fixtures live in November 2026; freeze "today" so the visible range contains them.
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 15, 12, 0, 0, 0) });
       const ev = makeCalendarEvent({
         id: 'ev-nov',
         title: 'Синхронизация команды',
@@ -359,6 +362,7 @@ describe('Wave 0 UI Safety: TasksHubView, CalendarEventSheet & CalendarHubView',
     it(
       '[Wave 2: BUG-09] clamps monthly day-31 recurring event into 30-day November instead of dropping the occurrence',
       async () => {
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 15, 12, 0, 0, 0) });
         const oct31Event = makeCalendarEvent({
           id: 'ev-monthly-31',
           title: 'Оплата аренды',

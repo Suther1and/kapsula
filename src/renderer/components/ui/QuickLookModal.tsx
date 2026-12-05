@@ -17,6 +17,7 @@ import { useI18n } from '@shared/i18n/react';
 import { formatRelativeDate, getDnaHumanLabel, getMediaUrl } from '../../lib/format';
 import { useScopedAccentStyle } from '../../lib/scoped-accent';
 import { InlineReferenceVideo } from './InlineReferenceVideo';
+import { LinkVideoButton } from './LinkVideoButton';
 import { SectionIcon } from './SectionIcon';
 import { WaveformAudioPlayer } from './WaveformAudioPlayer';
 
@@ -322,6 +323,9 @@ export const QuickLookModal: React.FC<QuickLookModalProps> = ({
                     <ArrowSquareOut className="w-3.5 h-3.5 shrink-0" />
                   </button>
                 ) : null}
+                <div className="empty:hidden">
+                  <LinkVideoButton key={item.id} item={item} />
+                </div>
               </div>
 
               {audioUrl ? (

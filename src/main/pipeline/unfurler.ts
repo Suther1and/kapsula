@@ -18,6 +18,12 @@ import {
   parseHtmlDocument,
   type DomNodeLike,
 } from './html-cleaner';
+import {
+  extractInstagramPostMedia,
+  INSTAGRAM_CRAWLER_UA,
+  INSTAGRAM_PAGE_MAX_BYTES,
+  parseInstagramPostPath,
+} from './instagram-media';
 
 export { isPrivateOrLocalHostname, isSafeExternalUrl };
 
@@ -41,9 +47,86 @@ export interface UnfurlResult {
   extractedLinks: ExtractedAction[];
 }
 
+interface ElectronRedirectProbe {
+  setHeader: (name: string, value: string) => void;
+  on: (event: string, listener: (...args: unknown[]) => void) => void;
+  abort: () => void;
+  end: () => void;
+}
+
 interface ElectronNetLike {
   app?: { isReady?: () => boolean };
-  net?: { fetch?: typeof fetch };
+  net?: {
+    fetch?: typeof fetch;
+    request?: (options: { url: string; method: string; redirect: 'manual' }) => ElectronRedirectProbe;
+  };
+}
+
+/**
+ * Electron's `net.fetch` rejects with "Redirect was cancelled" instead of returning the 3xx for
+ * `redirect: 'manual'`. `net.request` reports the hop, so we still validate every target ourselves
+ * (and keep using the system proxy).
+ */
+function probeRedirectHop(
+  net: NonNullable<ElectronNetLike['net']>,
+  url: string,
+  headers: Record<string, string>,
+  timeoutMs: number
+): Promise<Response | null> {
+  return new Promise((resolve) => {
+    let settled = false;
+    let request: ElectronRedirectProbe | null = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const finish = (value: Response | null) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      resolve(value);
+      try {
+        request?.abort();
+      } catch {
+        // already closed
+      }
+    };
+    try {
+      request = net.request!({ url, method: 'GET', redirect: 'manual' });
+      for (const [name, value] of Object.entries(headers)) request.setHeader(name, value);
+      request.on('redirect', (...args) => {
+        finish(
+          new Response(null, {
+            status: Number(args[0]) || 302,
+            headers: { location: String(args[2] ?? '') },
+          })
+        );
+      });
+      request.on('response', () => finish(null));
+      request.on('error', () => finish(null));
+      timer = setTimeout(() => finish(null), timeoutMs);
+      request.end();
+    } catch {
+      finish(null);
+    }
+  });
+}
+
+export function createElectronFetch(net: NonNullable<ElectronNetLike['net']>): typeof fetch {
+  return (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    try {
+      return await net.fetch!(input, init);
+    } catch (err) {
+      const redirected =
+        init?.redirect === 'manual' && /redirect/i.test((err as Error)?.message ?? '');
+      if (!redirected || typeof net.request !== 'function') throw err;
+      const hop = await probeRedirectHop(
+        net,
+        String(input),
+        (init.headers ?? {}) as Record<string, string>,
+        6500
+      );
+      if (!hop) throw err;
+      return hop;
+    }
+  }) as typeof fetch;
 }
 
 let cachedElectronModulePromise: Promise<ElectronNetLike | null> | null = null;
@@ -58,7 +141,7 @@ async function resolveTransportFetch(explicitFetch?: typeof fetch): Promise<type
     }
     const electronMod = await cachedElectronModulePromise;
     if (electronMod?.app?.isReady?.() && typeof electronMod?.net?.fetch === 'function') {
-      return electronMod.net.fetch.bind(electronMod.net) as unknown as typeof fetch;
+      return createElectronFetch(electronMod.net);
     }
   }
   return globalThis.fetch;
@@ -1416,7 +1499,8 @@ export async function unfurlUrl(rawUrl: string, locale: AppLocale = 'ru'): Promi
     // 5.5. Instagram public Reel / Post (`instagram.com/reel/...`, `/p/...`, `/tv/...`)
     // Instagram serves public OG metadata to crawler UAs while redirecting desktop browser UAs to a login shell.
     if (hostLower === 'instagram.com' || hostLower.endsWith('.instagram.com')) {
-      const isIgVideoKind = /^\/(?:reel|reels|tv)\//i.test(initial.pathname);
+      const igPath = parseInstagramPostPath(initial.pathname);
+      const isIgVideoKind = Boolean(igPath && igPath.kind !== 'p');
       const isGenericIgTitle = (t?: string | null) =>
         !t ||
         /^(?:instagram|log\s*in\s*[•·-]\s*instagram|войти\s*[•·-]\s*instagram|войдите\s+в\s+instagram)$/i.test(
@@ -1434,13 +1518,17 @@ export async function unfurlUrl(rawUrl: string, locale: AppLocale = 'ru'): Promi
       const crawlerFetch = await safeFetchWithRedirects(rawUrl, {
         timeoutMs: 7500,
         headers: {
-          'User-Agent': 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
+          'User-Agent': INSTAGRAM_CRAWLER_UA,
           Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
         },
       });
       if (crawlerFetch && crawlerFetch.resp.ok && !isIgLoginPath(crawlerFetch.finalUrl.pathname)) {
-        const html = await readUpToBytes(crawlerFetch.resp, 320_000);
-        const parsed = parseGenericHtmlPage(html, crawlerFetch.finalUrl);
+        const page = await readUpToBytes(crawlerFetch.resp, INSTAGRAM_PAGE_MAX_BYTES);
+        const parsed = parseGenericHtmlPage(page.slice(0, 320_000), crawlerFetch.finalUrl);
+        // `/share/...` links redirect to the canonical post path, so prefer the final URL.
+        const shortcode = (parseInstagramPostPath(crawlerFetch.finalUrl.pathname) ?? igPath)?.shortcode;
+        const media = shortcode ? extractInstagramPostMedia(page, shortcode) : null;
+        const videoUrl = sanitizeSafeExternalUrl(media?.videoUrl) ?? parsed.videoUrl ?? null;
         const hitLoginWall =
           (isGenericIgTitle(parsed.title) && isIgLoginBoilerplate(parsed.description)) ||
           (!parsed.title && !parsed.description && !parsed.author);
@@ -1452,7 +1540,8 @@ export async function unfurlUrl(rawUrl: string, locale: AppLocale = 'ru'): Promi
             domain: 'instagram.com',
             platform: 'instagram',
             linkAccess: 'public',
-            hasVideo: Boolean(parsed.videoUrl || isIgVideoKind),
+            videoUrl,
+            hasVideo: media ? media.isVideo : Boolean(videoUrl || isIgVideoKind),
           };
         }
       }
