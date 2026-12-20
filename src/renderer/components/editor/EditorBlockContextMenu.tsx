@@ -18,6 +18,7 @@ import {
   MagnifyingGlassPlus,
   Scissors,
   Square,
+  TextAlignLeft,
   TextHOne,
   TextHThree,
   TextHTwo,
@@ -30,6 +31,7 @@ import {
 } from '@shared/tiptap-rich-marks';
 import { useI18n } from '@shared/i18n/react';
 import { useScopedAccentStyle } from '../../lib/scoped-accent';
+import { extractLocalImageFilename } from './KapsulaImageNode';
 
 export type EditorBlockKind =
   | 'horizontalRule'
@@ -274,6 +276,7 @@ export const EditorBlockContextMenu: React.FC<EditorBlockContextMenuProps> = ({
   const [pos, setPos] = useState<{ left: number; top: number }>({ left: 0, top: 0 });
   const [hl, setHl] = useState<HighlightTrack | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
   const rowRefs = useRef<Map<string, HTMLElement>>(new Map());
   const highlightedDomRef = useRef<HTMLElement | null>(null);
 
@@ -356,7 +359,12 @@ export const EditorBlockContextMenu: React.FC<EditorBlockContextMenuProps> = ({
         closeMenu();
       }
     };
-    const onScroll = () => closeMenu();
+    const onScroll = (e: Event) => {
+      if (menuRef.current && e.target instanceof Node && menuRef.current.contains(e.target)) {
+        return;
+      }
+      closeMenu();
+    };
     const onBlur = () => closeMenu();
     window.addEventListener('mousedown', onPointerDown, true);
     window.addEventListener('keydown', onKeyDown, true);
@@ -372,9 +380,12 @@ export const EditorBlockContextMenu: React.FC<EditorBlockContextMenuProps> = ({
 
   const focusRow = useCallback((id: string, danger = false) => {
     const el = rowRefs.current.get(id);
-    if (!el) return;
-    const top = Math.round(el.offsetTop);
-    const height = Math.round(el.offsetHeight);
+    const listEl = listRef.current;
+    if (!el || !listEl) return;
+    const listRect = listEl.getBoundingClientRect();
+    const rowRect = el.getBoundingClientRect();
+    const top = Math.round(rowRect.top - listRect.top);
+    const height = Math.round(rowRect.height);
     setHl((prev) => ({
       id,
       top,
@@ -610,6 +621,7 @@ export const EditorBlockContextMenu: React.FC<EditorBlockContextMenuProps> = ({
     );
   } else if (block.kind === 'codeBlock') {
     const curLang = (targetNode.attrs?.language as string | null | undefined) ?? null;
+    const curWrap = Boolean(targetNode.attrs?.wrap);
     const curLangLabel =
       curLang === null || curLang === ''
         ? t('note.studio.blockCtx.languageAuto')
@@ -664,6 +676,23 @@ export const EditorBlockContextMenu: React.FC<EditorBlockContextMenuProps> = ({
       },
       {
         type: 'item',
+        id: 'code-toggle-wrap',
+        label: t('note.studio.blockCtx.toggleWrap'),
+        icon: <TextAlignLeft className="w-3.5 h-3.5" />,
+        active: curWrap,
+        onSelect: () => {
+          const { state, view } = editor;
+          const live = state.doc.nodeAt(block.pos);
+          if (!live || live.type.name !== 'codeBlock') return;
+          const tr = state.tr.setNodeMarkup(block.pos, undefined, {
+            ...live.attrs,
+            wrap: !curWrap,
+          });
+          view.dispatch(tr);
+        },
+      },
+      {
+        type: 'item',
         id: 'code-to-text',
         label: t('note.studio.blockCtx.toParagraph'),
         icon: <TextT className="w-3.5 h-3.5" />,
@@ -706,6 +735,16 @@ export const EditorBlockContextMenu: React.FC<EditorBlockContextMenuProps> = ({
       { type: 'label', id: 'lbl-quote', label: t('note.studio.blockCtx.blockquote') },
       {
         type: 'item',
+        id: 'copy-quote',
+        label: t('note.studio.blockCtx.copyQuote'),
+        icon: <Copy className="w-3.5 h-3.5" />,
+        onSelect: () => {
+          void navigator.clipboard?.writeText(targetNode.textContent);
+          toast.success(t('note.studio.blockCtx.copiedQuote'));
+        },
+      },
+      {
+        type: 'item',
         id: 'quote-to-text',
         label: t('note.studio.blockCtx.toParagraph'),
         icon: <TextT className="w-3.5 h-3.5" />,
@@ -729,6 +768,14 @@ export const EditorBlockContextMenu: React.FC<EditorBlockContextMenuProps> = ({
           view.dispatch(tr.scrollIntoView());
           editor.commands.focus();
         },
+      },
+      { type: 'separator', id: 'sep-quote-nav' },
+      {
+        type: 'item',
+        id: 'ins-above',
+        label: t('note.studio.blockCtx.insertAbove'),
+        icon: <ArrowUp className="w-3.5 h-3.5" />,
+        onSelect: () => insertParagraphAdjacent('above'),
       },
       {
         type: 'item',
@@ -910,6 +957,7 @@ export const EditorBlockContextMenu: React.FC<EditorBlockContextMenuProps> = ({
   } else if (block.kind === 'kapsulaImage') {
     const src = String(targetNode.attrs?.src ?? '');
     const alt = String(targetNode.attrs?.alt ?? '');
+    const localFilename = extractLocalImageFilename(src);
     entries.push({ type: 'label', id: 'lbl-img', label: t('note.studio.blockCtx.image') });
     if (src && onOpenImageLightbox) {
       entries.push({
@@ -920,7 +968,37 @@ export const EditorBlockContextMenu: React.FC<EditorBlockContextMenuProps> = ({
         onSelect: () => onOpenImageLightbox(src, alt),
       });
     }
+    if (src) {
+      entries.push({
+        type: 'item',
+        id: 'copy-img',
+        label: t('cards.copyPhoto'),
+        icon: <Copy className="w-3.5 h-3.5" />,
+        onSelect: () => {
+          void (async () => {
+            try {
+              if (localFilename && window.kapsula?.copyImage) {
+                const ok = await window.kapsula.copyImage(localFilename);
+                if (ok) {
+                  toast.success(t('editor.photoCopied'));
+                  return;
+                }
+              }
+              if (window.kapsula?.copyText) {
+                await window.kapsula.copyText(src);
+              } else {
+                await navigator.clipboard?.writeText(src);
+              }
+              toast.success(t('editor.photoLinkCopied'));
+            } catch {
+              toast.error(t('error.copyImageFailed'));
+            }
+          })();
+        },
+      });
+    }
     entries.push(
+      { type: 'separator', id: 'sep-img-nav' },
       {
         type: 'item',
         id: 'ins-above',
@@ -934,6 +1012,13 @@ export const EditorBlockContextMenu: React.FC<EditorBlockContextMenuProps> = ({
         label: t('note.studio.blockCtx.insertBelow'),
         icon: <ArrowDown className="w-3.5 h-3.5" />,
         onSelect: () => insertParagraphAdjacent('below'),
+      },
+      {
+        type: 'item',
+        id: 'dup-img',
+        label: t('note.studio.blockCtx.duplicate'),
+        icon: <CopySimple className="w-3.5 h-3.5" />,
+        onSelect: duplicateBlock,
       },
       { type: 'separator', id: 'sep-img-del' },
       {
@@ -962,6 +1047,7 @@ export const EditorBlockContextMenu: React.FC<EditorBlockContextMenuProps> = ({
       className="k-popover-card fixed z-[140] min-w-[214px] max-w-[276px] p-1.5 outline-none text-[var(--k-ink-primary)]"
     >
       <div
+        ref={listRef}
         className="relative flex flex-col gap-0.5"
         onMouseLeave={() =>
           setHl((prev) => (prev ? { ...prev, visible: false, animatePosition: false } : null))

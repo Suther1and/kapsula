@@ -414,10 +414,10 @@ export const MediaHubView: React.FC<MediaHubViewProps> = ({
                 type="button"
                 data-testid={`media-filter-${tab.id}`}
                 onClick={() => setFilter(tab.id)}
-                className={`k-interactive relative inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[12px] font-medium cursor-pointer ${
+                className={`k-interactive relative inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[12px] cursor-pointer ${
                   active
-                    ? 'text-[var(--k-accent)]'
-                    : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)]/70'
+                    ? 'font-semibold text-[var(--k-accent)]'
+                    : 'font-medium text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)]/70'
                 }`}
               >
                 {active ? (

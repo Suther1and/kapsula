@@ -13,6 +13,7 @@ import {
 } from '../lib/mobile-i18n';
 import {
   extractInlineMediaFilenames,
+  extractTaskMediaFilenames,
   type SyncEntityType,
   type SyncedCalendarEventPayload,
   type SyncedFocusBoardPayload,
@@ -25,9 +26,18 @@ import {
   DEFAULT_TASK_BOARD_COLUMNS,
   extractWikiLinkTitles,
   isDoneColumn,
+  mergeTaskFoldersByLww,
+  mergeTaskLabelsByLww,
   normalizeTaskTextHash,
   parseMarkdownTasks as sharedParseMarkdownTasks,
   reconcileTaskMeta,
+  resolveTaskFolderIconId,
+  sanitizeTaskAttachments,
+  sanitizeTaskColor,
+  sanitizeTaskFolderId,
+  sanitizeTaskLabelIds,
+  sanitizeTaskLinks,
+  sanitizeTaskTags,
   toggleMarkdownTaskInBody,
 } from '@shared/task-helpers';
 import { generateTotp, parseOtpAuthUri } from '@shared/totp';
@@ -48,8 +58,16 @@ import type {
   SecretCopyField,
   SecretPayload,
   StructuredSecretInput,
+  TaskAttachment,
   TaskBoardColumn,
   TaskBoardItemMeta,
+  TaskFolder,
+  TaskFolderInput,
+  TaskFolderUpdateInput,
+  TaskLabel,
+  TaskLabelInput,
+  TaskLabelUpdateInput,
+  TaskLink,
   TaskPriority,
   TotpCodeSnapshot,
   VaultItem,
@@ -405,6 +423,11 @@ class RealIdbAdapter {
 }
 
 export class MobileVaultStore {
+  private static activeInstance: MobileVaultStore | null = null;
+  public static getActiveInstance(): MobileVaultStore | null {
+    return MobileVaultStore.activeInstance;
+  }
+
   private readonly backend: MemoryIdbAdapter | RealIdbAdapter;
   private readonly itemsMap = new Map<string, StoredMobileItem>();
   private readonly orbitsMap = new Map<string, StoredMobileOrbit>();
@@ -434,6 +457,9 @@ export class MobileVaultStore {
   constructor(options: MobileStoreOptions = {}) {
     const useMemory = Boolean(options.memoryOnly) || typeof indexedDB === 'undefined';
     this.isMemoryOnly = Boolean(options.memoryOnly);
+    if (!this.isMemoryOnly) {
+      MobileVaultStore.activeInstance = this;
+    }
     this.backend = useMemory
       ? new MemoryIdbAdapter()
       : new RealIdbAdapter(options.dbName ?? 'kapsula_mobile_v1');
@@ -1137,6 +1163,8 @@ export class MobileVaultStore {
     }
     if (
       this.getSyncState('task_board_columns_json') ||
+      this.getSyncState('task_folders_json') ||
+      this.getSyncState('task_labels_json') ||
       this.getSyncState('appearance_config_json') ||
       this.getSyncState('mobile_locale')
     ) {
@@ -1524,6 +1552,7 @@ export class MobileVaultStore {
     add(item.mediaPath);
     for (const g of item.mediaMeta?.galleryPaths ?? []) add(g);
     for (const inlineName of extractInlineMediaFilenames(item.body)) add(inlineName);
+    for (const taskAttName of extractTaskMediaFilenames(item.mediaMeta)) add(taskAttName);
     return Array.from(names);
   }
 
@@ -1534,6 +1563,7 @@ export class MobileVaultStore {
         return true;
       }
       if (it.mediaMeta?.galleryPaths?.includes(filename)) return true;
+      if (extractTaskMediaFilenames(it.mediaMeta).includes(filename)) return true;
       if (it.body && it.body.includes(filename)) {
         if (extractInlineMediaFilenames(it.body).includes(filename)) return true;
       }
@@ -2095,14 +2125,288 @@ export class MobileVaultStore {
     await this.markDirty('workspace_prefs', 'default');
   }
 
+  // ==================== Task Folders & Scoped Labels (Tasks 2.5) ====================
+
+  private readStoredTaskFolders(): TaskFolder[] {
+    const raw = this.getSyncState('task_folders_json');
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw) as TaskFolder[];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  public listTaskFolders(opts?: { includeDeleted?: boolean }): TaskFolder[] {
+    const all = this.readStoredTaskFolders();
+    const list = opts?.includeDeleted ? all : all.filter((f) => !f.deletedAt);
+    return [...list].sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt - b.createdAt);
+  }
+
+  public async createTaskFolder(input: TaskFolderInput): Promise<TaskFolder> {
+    const name = String(input?.name ?? '').trim().slice(0, 80);
+    if (!name) throw new Error('Folder name required');
+    const all = this.readStoredTaskFolders();
+    const active = all.filter((f) => !f.deletedAt);
+    const maxOrd = active.reduce((m, f) => Math.max(m, f.sortOrder), -1);
+    const now = Date.now();
+    const folder: TaskFolder = {
+      id: `tf_${generateUuid().slice(0, 12)}`,
+      name,
+      color: sanitizeTaskColor(input.color, '#E86A33'),
+      icon: resolveTaskFolderIconId(input.icon),
+      orbitId: sanitizeTaskFolderId(input.orbitId),
+      sortOrder: maxOrd + 1,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+    };
+    await this.setSyncState('task_folders_json', JSON.stringify([...all, folder]));
+    await this.bumpWorkspacePrefsVersion();
+    this.emitChange();
+    return folder;
+  }
+
+  public async updateTaskFolder(
+    id: string,
+    patch: TaskFolderUpdateInput
+  ): Promise<TaskFolder | null> {
+    const all = this.readStoredTaskFolders();
+    const idx = all.findIndex((f) => f.id === id && !f.deletedAt);
+    if (idx < 0) return null;
+    const prev = all[idx]!;
+    const nextName =
+      patch.name !== undefined ? String(patch.name).trim().slice(0, 80) : prev.name;
+    if (!nextName) return null;
+    const updated: TaskFolder = {
+      ...prev,
+      name: nextName,
+      color: patch.color !== undefined ? sanitizeTaskColor(patch.color, prev.color) : prev.color,
+      icon: patch.icon !== undefined ? resolveTaskFolderIconId(patch.icon) : prev.icon,
+      orbitId: patch.orbitId !== undefined ? sanitizeTaskFolderId(patch.orbitId) : prev.orbitId,
+      sortOrder:
+        typeof patch.sortOrder === 'number' && Number.isFinite(patch.sortOrder)
+          ? Math.round(patch.sortOrder)
+          : prev.sortOrder,
+      updatedAt: this.nextMonotonicTs(prev.updatedAt),
+    };
+    const nextAll = [...all];
+    nextAll[idx] = updated;
+    await this.setSyncState('task_folders_json', JSON.stringify(nextAll));
+    await this.bumpWorkspacePrefsVersion();
+    this.emitChange();
+    return updated;
+  }
+
+  public async reorderTaskFolders(orderedIds: string[]): Promise<TaskFolder[]> {
+    const all = this.readStoredTaskFolders();
+    const now = Date.now();
+    const orderMap = new Map(orderedIds.map((id, idx) => [id, idx]));
+    const nextAll = all.map((f) => {
+      const ord = orderMap.get(f.id);
+      if (ord === undefined) return f;
+      return { ...f, sortOrder: ord, updatedAt: Math.max(now, f.updatedAt + 1) };
+    });
+    await this.setSyncState('task_folders_json', JSON.stringify(nextAll));
+    await this.bumpWorkspacePrefsVersion();
+    this.emitChange();
+    return this.listTaskFolders();
+  }
+
+  public async deleteTaskFolder(id: string): Promise<boolean> {
+    const all = this.readStoredTaskFolders();
+    const idx = all.findIndex((f) => f.id === id && !f.deletedAt);
+    if (idx < 0) return false;
+    const prev = all[idx]!;
+    const now = this.nextMonotonicTs(prev.updatedAt);
+    const nextAll = [...all];
+    nextAll[idx] = { ...prev, deletedAt: now, updatedAt: now };
+
+    // Detach tasks pointing to deleted folder
+    for (const item of this.itemsMap.values()) {
+      if (item.deletedAt || item.purgedAt || !item.mediaMeta?.taskMeta) continue;
+      let changed = false;
+      const nextTaskMeta: Record<string, TaskBoardItemMeta> = { ...item.mediaMeta.taskMeta };
+      for (const [k, meta] of Object.entries(nextTaskMeta)) {
+        if (meta?.folderId === id) {
+          const copy = { ...meta };
+          delete copy.folderId;
+          nextTaskMeta[k] = copy;
+          changed = true;
+        }
+      }
+      if (changed) {
+        const ts = this.nextMonotonicTs(item.updatedAt);
+        const updated: StoredMobileItem = {
+          ...item,
+          mediaMeta: { ...item.mediaMeta, taskMeta: nextTaskMeta },
+          updatedAt: ts,
+          syncVersion: (item.syncVersion ?? 1) + 1,
+          lastDeviceId: this.getSyncState('device_id'),
+        };
+        this.itemsMap.set(item.id, updated);
+        await this.backend.put('items', item.id, updated);
+        await this.markDirty('item', item.id, true);
+      }
+    }
+
+    // Unscope folder-scoped task labels so they survive folder deletion cleanly
+    const allLabels = this.readStoredTaskLabels();
+    let labelsChanged = false;
+    const nextLabels = allLabels.map((lbl) => {
+      if (lbl.scopeFolderId === id) {
+        labelsChanged = true;
+        return { ...lbl, scopeFolderId: null, updatedAt: this.nextMonotonicTs(lbl.updatedAt) };
+      }
+      return lbl;
+    });
+    if (labelsChanged) {
+      await this.setSyncState('task_labels_json', JSON.stringify(nextLabels));
+    }
+
+    await this.setSyncState('task_folders_json', JSON.stringify(nextAll));
+    await this.bumpWorkspacePrefsVersion();
+    this.emitChange();
+    return true;
+  }
+
+  private readStoredTaskLabels(): TaskLabel[] {
+    const raw = this.getSyncState('task_labels_json');
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw) as TaskLabel[];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  public listTaskLabels(opts?: { includeDeleted?: boolean }): TaskLabel[] {
+    const all = this.readStoredTaskLabels();
+    const list = opts?.includeDeleted ? all : all.filter((l) => !l.deletedAt);
+    return [...list].sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt - b.createdAt);
+  }
+
+  public async createTaskLabel(input: TaskLabelInput): Promise<TaskLabel> {
+    const name = String(input?.name ?? '').trim().slice(0, 48);
+    if (!name) throw new Error('Label name required');
+    const all = this.readStoredTaskLabels();
+    const active = all.filter((l) => !l.deletedAt);
+    const maxOrd = active.reduce((m, l) => Math.max(m, l.sortOrder), -1);
+    const now = Date.now();
+    const label: TaskLabel = {
+      id: `tl_${generateUuid().slice(0, 12)}`,
+      name,
+      color: sanitizeTaskColor(input.color, '#3B82F6'),
+      scopeOrbitId: sanitizeTaskFolderId(input.scopeOrbitId),
+      scopeFolderId: sanitizeTaskFolderId(input.scopeFolderId),
+      sortOrder: maxOrd + 1,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+    };
+    await this.setSyncState('task_labels_json', JSON.stringify([...all, label]));
+    await this.bumpWorkspacePrefsVersion();
+    this.emitChange();
+    return label;
+  }
+
+  public async updateTaskLabel(
+    id: string,
+    patch: TaskLabelUpdateInput
+  ): Promise<TaskLabel | null> {
+    const all = this.readStoredTaskLabels();
+    const idx = all.findIndex((l) => l.id === id && !l.deletedAt);
+    if (idx < 0) return null;
+    const prev = all[idx]!;
+    const nextName =
+      patch.name !== undefined ? String(patch.name).trim().slice(0, 48) : prev.name;
+    if (!nextName) return null;
+    const updated: TaskLabel = {
+      ...prev,
+      name: nextName,
+      color: patch.color !== undefined ? sanitizeTaskColor(patch.color, prev.color) : prev.color,
+      scopeOrbitId:
+        patch.scopeOrbitId !== undefined
+          ? sanitizeTaskFolderId(patch.scopeOrbitId)
+          : prev.scopeOrbitId,
+      scopeFolderId:
+        patch.scopeFolderId !== undefined
+          ? sanitizeTaskFolderId(patch.scopeFolderId)
+          : prev.scopeFolderId,
+      sortOrder:
+        typeof patch.sortOrder === 'number' && Number.isFinite(patch.sortOrder)
+          ? Math.round(patch.sortOrder)
+          : prev.sortOrder,
+      updatedAt: this.nextMonotonicTs(prev.updatedAt),
+    };
+    const nextAll = [...all];
+    nextAll[idx] = updated;
+    await this.setSyncState('task_labels_json', JSON.stringify(nextAll));
+    await this.bumpWorkspacePrefsVersion();
+    this.emitChange();
+    return updated;
+  }
+
+  public async deleteTaskLabel(id: string): Promise<boolean> {
+    const all = this.readStoredTaskLabels();
+    const idx = all.findIndex((l) => l.id === id && !l.deletedAt);
+    if (idx < 0) return false;
+    const prev = all[idx]!;
+    const now = this.nextMonotonicTs(prev.updatedAt);
+    const nextAll = [...all];
+    nextAll[idx] = { ...prev, deletedAt: now, updatedAt: now };
+    await this.setSyncState('task_labels_json', JSON.stringify(nextAll));
+    await this.bumpWorkspacePrefsVersion();
+    this.emitChange();
+    return true;
+  }
+
+  public async saveTaskAttachment(input: {
+    fileName: string;
+    mimeType: string;
+    bytes: Uint8Array;
+  }): Promise<TaskAttachment> {
+    const MAX_TASK_ATTACHMENT_BYTES = 48 * 1024 * 1024;
+    if (!input.bytes || input.bytes.byteLength === 0) {
+      throw new Error('File is empty');
+    }
+    if (input.bytes.byteLength > MAX_TASK_ATTACHMENT_BYTES) {
+      throw new Error('File is too large (max 48 MB)');
+    }
+    const rawName = (input.fileName || 'file.bin').trim();
+    const extMatch = /\.([a-z0-9]{1,10})$/i.exec(rawName);
+    const safeExt = extMatch ? `.${extMatch[1]!.toLowerCase()}` : '.bin';
+    const mimeType = (input.mimeType || '').trim() || 'application/octet-stream';
+    const lowerMime = mimeType.toLowerCase();
+    const isImage =
+      lowerMime.startsWith('image/') && !lowerMime.includes('svg') && safeExt !== '.svg';
+    const filename = `ta_${generateUuid().replace(/-/g, '').slice(0, 20)}${safeExt}`;
+    await this.saveMediaFile(filename, mimeType, input.bytes);
+    return {
+      id: generateUuid(),
+      filename,
+      originalName: rawName.slice(0, 180) || filename,
+      mimeType,
+      size: input.bytes.byteLength,
+      kind: isImage ? 'image' : 'file',
+      addedAt: Date.now(),
+    };
+  }
+
   public getWorkspacePrefsPayload(): SyncedWorkspacePrefsPayload {
     const updatedAt = Number(this.getSyncState('workspace_prefs_updated_at') || '0') || Date.now();
     const syncVersion = Number(this.getSyncState('workspace_prefs_sync_version') || '1') || 1;
+    const taskFolders = this.listTaskFolders({ includeDeleted: true });
+    const taskLabels = this.listTaskLabels({ includeDeleted: true });
     return {
       v: 1,
       id: 'default',
       locale: this.getPersistedLocale() ?? this.getLocale(),
       taskBoardColumns: this.listTaskBoardColumns(),
+      ...(taskFolders.length > 0 ? { taskFolders } : {}),
+      ...(taskLabels.length > 0 ? { taskLabels } : {}),
       appearance: this.getAppearanceConfig(),
       updatedAt,
       deletedAt: null,
@@ -2135,11 +2439,63 @@ export class MobileVaultStore {
       deletedAt: payload.deletedAt,
       deviceId: remoteDeviceId,
     });
+
+    const canonicalizeEntities = <T extends { id: string }>(list: T[]): string =>
+      JSON.stringify([...list].sort((a, b) => a.id.localeCompare(b.id)));
+
+    const localFolders = this.listTaskFolders({ includeDeleted: true });
+    const localLabels = this.listTaskLabels({ includeDeleted: true });
+    const mergedFolders = Array.isArray(payload.taskFolders)
+      ? mergeTaskFoldersByLww(localFolders, payload.taskFolders)
+      : null;
+    const mergedLabels = Array.isArray(payload.taskLabels)
+      ? mergeTaskLabelsByLww(localLabels, payload.taskLabels)
+      : null;
+
     if (cmp !== 'remote') {
+      const remoteContributedFolders =
+        mergedFolders !== null &&
+        canonicalizeEntities(mergedFolders) !== canonicalizeEntities(localFolders);
+      const remoteContributedLabels =
+        mergedLabels !== null &&
+        canonicalizeEntities(mergedLabels) !== canonicalizeEntities(localLabels);
+      if (remoteContributedFolders || remoteContributedLabels) {
+        if (remoteContributedFolders && mergedFolders) {
+          await this.setSyncState('task_folders_json', JSON.stringify(mergedFolders));
+        }
+        if (remoteContributedLabels && mergedLabels) {
+          await this.setSyncState('task_labels_json', JSON.stringify(mergedLabels));
+        }
+        const nextUpdatedAt = Math.max(Date.now(), localUpdated + 1, payload.updatedAt + 1);
+        const nextVersion = Math.max(localMeta?.syncVersion ?? 1, payload.syncVersion) + 1;
+        await this.setSyncState('workspace_prefs_updated_at', String(nextUpdatedAt));
+        await this.setSyncState('workspace_prefs_sync_version', String(nextVersion));
+        await this.setSyncState('workspace_prefs_device_id', localDeviceId);
+        await this.markDirty('workspace_prefs', 'default', true);
+        this.emitChange();
+        return { applied: true, localStrictlyNewer: false };
+      }
       return { applied: false, localStrictlyNewer: cmp === 'local' };
     }
+
+    const localContributedUnmerged =
+      (mergedFolders !== null &&
+        canonicalizeEntities(mergedFolders) !==
+          canonicalizeEntities(payload.taskFolders ?? [])) ||
+      (mergedLabels !== null &&
+        canonicalizeEntities(mergedLabels) !==
+          canonicalizeEntities(payload.taskLabels ?? [])) ||
+      (!Array.isArray(payload.taskFolders) && localFolders.length > 0) ||
+      (!Array.isArray(payload.taskLabels) && localLabels.length > 0);
+
     if (Array.isArray(payload.taskBoardColumns) && payload.taskBoardColumns.length > 0) {
       await this.setSyncState('task_board_columns_json', JSON.stringify(payload.taskBoardColumns));
+    }
+    if (mergedFolders) {
+      await this.setSyncState('task_folders_json', JSON.stringify(mergedFolders));
+    }
+    if (mergedLabels) {
+      await this.setSyncState('task_labels_json', JSON.stringify(mergedLabels));
     }
     if (payload.appearance) {
       await this.setSyncState(
@@ -2154,10 +2510,19 @@ export class MobileVaultStore {
         setRuntimeMobileLocale(payload.locale);
       }
     }
-    await this.setSyncState('workspace_prefs_updated_at', String(payload.updatedAt));
-    await this.setSyncState('workspace_prefs_sync_version', String(payload.syncVersion));
-    await this.setSyncState('workspace_prefs_device_id', remoteDeviceId);
-    await this.clearDirtyKeyForce('workspace_prefs', 'default');
+    if (localContributedUnmerged) {
+      const nextUpdatedAt = Math.max(Date.now(), payload.updatedAt + 1);
+      const nextVersion = payload.syncVersion + 1;
+      await this.setSyncState('workspace_prefs_updated_at', String(nextUpdatedAt));
+      await this.setSyncState('workspace_prefs_sync_version', String(nextVersion));
+      await this.setSyncState('workspace_prefs_device_id', localDeviceId);
+      await this.markDirty('workspace_prefs', 'default', true);
+    } else {
+      await this.setSyncState('workspace_prefs_updated_at', String(payload.updatedAt));
+      await this.setSyncState('workspace_prefs_sync_version', String(payload.syncVersion));
+      await this.setSyncState('workspace_prefs_device_id', remoteDeviceId);
+      await this.clearDirtyKeyForce('workspace_prefs', 'default');
+    }
     this.emitChange();
     return { applied: true, localStrictlyNewer: false };
   }
@@ -3022,9 +3387,16 @@ export class MobileVaultStore {
     });
 
     const taskMetaMap = reconcileTaskMeta(reconcilable, item.mediaMeta?.taskMeta, columns);
+    const activeFolderIds = new Set(this.listTaskFolders().map((f) => f.id));
+    const activeLabelIds = new Set(this.listTaskLabels().map((l) => l.id));
     const entries: VaultTaskEntry[] = reconcilable.map((r) => {
       const meta = taskMetaMap[r.taskKey]!;
       const effectiveDue = meta.dueAt ?? item.remindAt ?? null;
+      const folderId = meta.folderId && activeFolderIds.has(meta.folderId) ? meta.folderId : null;
+      const labelIds = (meta.labelIds ?? []).filter((lid) => activeLabelIds.has(lid));
+      const attachments = meta.attachments ?? [];
+      const links = meta.links ?? [];
+      const tags = meta.tags ?? [];
       return {
         id: `${item.id}:${r.taskKey}`,
         itemId: item.id,
@@ -3041,6 +3413,13 @@ export class MobileVaultStore {
         columnId: meta.columnId,
         boardOrder: meta.boardOrder,
         priority: meta.priority ?? 'none',
+        ...(meta.notes ? { notes: meta.notes } : {}),
+        folderId,
+        ...(attachments.length > 0 ? { attachments } : {}),
+        ...(links.length > 0 ? { links } : {}),
+        ...(tags.length > 0 ? { tags } : {}),
+        ...(labelIds.length > 0 ? { labelIds } : {}),
+        ...(item.mediaMeta?.isStandaloneTask ? { isStandaloneTask: true } : {}),
       };
     });
 
@@ -3172,6 +3551,13 @@ export class MobileVaultStore {
     dueAt?: number | null;
     columnId?: string;
     boardOrder?: number;
+    orbit?: string | null;
+    folderId?: string | null;
+    notes?: string | null;
+    attachments?: TaskAttachment[];
+    links?: TaskLink[];
+    tags?: string[];
+    labelIds?: string[];
   }): Promise<VaultItem | null> {
     const current = this.itemsMap.get(input.itemId);
     if (!current || current.deletedAt || current.purgedAt) return null;
@@ -3200,13 +3586,48 @@ export class MobileVaultStore {
       dueAt: null,
     };
 
+    const nextNotes =
+      input.notes !== undefined
+        ? typeof input.notes === 'string' && input.notes.trim()
+          ? input.notes.trim()
+          : undefined
+        : existingMeta.notes;
+    const nextFolderId =
+      input.folderId !== undefined
+        ? sanitizeTaskFolderId(input.folderId)
+        : sanitizeTaskFolderId(existingMeta.folderId);
+    const nextAttachments =
+      input.attachments !== undefined
+        ? sanitizeTaskAttachments(input.attachments)
+        : sanitizeTaskAttachments(existingMeta.attachments);
+    const nextLinks =
+      input.links !== undefined
+        ? sanitizeTaskLinks(input.links)
+        : sanitizeTaskLinks(existingMeta.links);
+    const nextTags =
+      input.tags !== undefined
+        ? sanitizeTaskTags(input.tags)
+        : sanitizeTaskTags(existingMeta.tags);
+    const nextLabelIds =
+      input.labelIds !== undefined
+        ? sanitizeTaskLabelIds(input.labelIds)
+        : sanitizeTaskLabelIds(existingMeta.labelIds);
+
     const updatedMeta: TaskBoardItemMeta = {
       ...existingMeta,
       ...(input.priority !== undefined ? { priority: input.priority } : {}),
       ...(input.dueAt !== undefined ? { dueAt: input.dueAt } : {}),
       ...(input.boardOrder !== undefined ? { boardOrder: input.boardOrder } : {}),
+      ...(nextNotes ? { notes: nextNotes } : { notes: undefined }),
+      ...(nextFolderId ? { folderId: nextFolderId } : { folderId: undefined }),
+      ...(nextAttachments.length > 0 ? { attachments: nextAttachments } : { attachments: undefined }),
+      ...(nextLinks.length > 0 ? { links: nextLinks } : { links: undefined }),
+      ...(nextTags.length > 0 ? { tags: nextTags } : { tags: undefined }),
+      ...(nextLabelIds.length > 0 ? { labelIds: nextLabelIds } : { labelIds: undefined }),
     };
 
+    const prevMediaFiles =
+      input.attachments !== undefined ? extractTaskMediaFilenames(fresh.mediaMeta) : [];
     const meta: MediaMeta = {
       ...(fresh.mediaMeta ?? {}),
       taskMeta: {
@@ -3214,7 +3635,22 @@ export class MobileVaultStore {
         [canonicalKey]: updatedMeta,
       },
     };
-    return this.updateItem(fresh.id, { mediaMeta: meta });
+    const itemPatch: Parameters<MobileVaultStore['updateItem']>[1] = { mediaMeta: meta };
+    if (input.orbit !== undefined) {
+      itemPatch.orbit = typeof input.orbit === 'string' ? input.orbit.trim() : '';
+    }
+    if (fresh.mediaMeta?.isStandaloneTask && input.dueAt !== undefined) {
+      itemPatch.remindAt = input.dueAt;
+    }
+    const updatedItem = await this.updateItem(fresh.id, itemPatch);
+    if (updatedItem && prevMediaFiles.length > 0) {
+      const nextSet = new Set(extractTaskMediaFilenames(meta));
+      const removed = prevMediaFiles.filter((f) => !nextSet.has(f));
+      if (removed.length > 0) {
+        await this.deleteMediaFilesIfUnreferenced(removed);
+      }
+    }
+    return updatedItem;
   }
 
   public async addQuickTask(
@@ -3222,18 +3658,21 @@ export class MobileVaultStore {
     orbit = '',
     dueAt: number | null = null,
     columnId?: string,
-    priority: TaskPriority = 'none'
+    priority: TaskPriority = 'none',
+    folderId?: string | null
   ): Promise<VaultItem> {
     const clean = text.trim();
     const columns = this.listTaskBoardColumns();
     const targetCol = columnId || columns.find((c) => !c.isDone)?.id || 'inbox';
     const done = isDoneColumn(targetCol, columns);
+    const cleanFolder = sanitizeTaskFolderId(folderId);
     const taskMeta: Record<string, TaskBoardItemMeta> = {
       'md:0': {
         columnId: targetCol,
         boardOrder: Date.now(),
         priority,
         dueAt,
+        ...(cleanFolder ? { folderId: cleanFolder } : {}),
         textHash: normalizeTaskTextHash(clean),
       },
     };
@@ -3243,7 +3682,7 @@ export class MobileVaultStore {
       body: `- [${done ? 'x' : ' '}] ${clean}`,
       orbit,
       remindAt: dueAt,
-      mediaMeta: { taskMeta },
+      mediaMeta: { isStandaloneTask: true, taskMeta },
       source: 'vault_ui',
     });
   }

@@ -1,10 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Command } from 'cmdk';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import {
-  Highlight as AnimateHighlight,
-  HighlightItem,
-} from '@animate-ui/react/primitives/effects/highlight';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { Markdown } from '@tiptap/markdown';
@@ -13,6 +9,8 @@ import TaskItem from '@tiptap/extension-task-item';
 import Placeholder from '@tiptap/extension-placeholder';
 import Typography from '@tiptap/extension-typography';
 import {
+  KapsulaBlockKeyboardShortcuts,
+  KapsulaCodeBlockWrap,
   KapsulaHighlight,
   KapsulaHorizontalRule,
   TextColorMark,
@@ -65,6 +63,7 @@ import { isMacPlatform } from '@shared/shortcuts';
 import { extractInlineMediaFilenames } from '@shared/sync-contract';
 import { isStandaloneTaskSource } from '@shared/task-helpers';
 import '../styles/editor.css';
+import { MAX_UPLOAD_IMAGE_OR_DOC_BYTES, readFileAsBytes } from '../lib/file-bytes';
 import { hydrateAppearanceFromSettings } from '../lib/appearance';
 import { useTotpSnapshot } from '../lib/totp-ticker';
 import {
@@ -425,6 +424,12 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
   const hudTitleRef = useRef<HTMLTextAreaElement | null>(null);
   const hudImageInputRef = useRef<HTMLInputElement | null>(null);
   const [hudEditorHostEl, setHudEditorHostEl] = useState<HTMLDivElement | null>(null);
+  const hudRowRefs = useRef<Map<string, HTMLElement>>(new Map());
+  const [hudRowHl, setHudRowHl] = useState<{
+    top: number;
+    height: number;
+    animate: boolean;
+  } | null>(null);
 
   const searchRef = useRef(search);
   searchRef.current = search;
@@ -605,6 +610,8 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
         },
       }),
       KapsulaHorizontalRule,
+      KapsulaCodeBlockWrap,
+      KapsulaBlockKeyboardShortcuts,
       Markdown,
       TaskList,
       TaskItem.configure({
@@ -682,10 +689,12 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
 
   hudInsertImagesRef.current = async (files, insertPos) => {
     if (!hudEditor || files.length === 0) return;
+    const targetItemId = editorItemIdRef.current;
     const count = await saveAndInsertImageFiles(hudEditor, files, {
       insertPos,
       onBeforeSave: () => setHudInsertingImage(true),
       onAfterSave: () => setHudInsertingImage(false),
+      shouldInsert: () => editorItemIdRef.current === targetItemId,
     });
     if (count > 0) {
       toast.success(
@@ -791,6 +800,26 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
     el.style.height = 'auto';
     el.style.height = `${el.scrollHeight}px`;
   }, [editorTitle, activeItem?.id]);
+
+  // Integer-snapped active row track for HUD search results (zero layoutId subpixel blur)
+  useLayoutEffect(() => {
+    if (tab !== 'search' || !selectedValue) {
+      setHudRowHl(null);
+      return;
+    }
+    const rowEl = hudRowRefs.current.get(selectedValue.toLowerCase());
+    if (!rowEl) {
+      setHudRowHl(null);
+      return;
+    }
+    const top = Math.round(rowEl.offsetTop);
+    const height = Math.round(rowEl.offsetHeight);
+    setHudRowHl((prev) =>
+      prev && prev.top === top && prev.height === height
+        ? prev
+        : { top, height, animate: Boolean(prev) && !prefersReduced }
+    );
+  }, [tab, selectedValue, items, prefersReduced]);
 
   // Flush editor save on window blur (e.g. clicking away from HUD)
   useEffect(() => {
@@ -1614,6 +1643,47 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                   <Command
                     shouldFilter={false}
                     value={selectedValue}
+                    onPaste={(e) => {
+                      const files = extractImageFilesFromDataTransfer(e.clipboardData);
+                      if (files.length === 0) return;
+                      e.preventDefault();
+                      void (async () => {
+                        setSavingCapture(true);
+                        try {
+                          let savedCount = 0;
+                          for (const file of files) {
+                            const bytes = await readFileAsBytes(
+                              file,
+                              MAX_UPLOAD_IMAGE_OR_DOC_BYTES,
+                              t('error.readImageFailed'),
+                              locale
+                            );
+                            if (bytes.byteLength === 0) continue;
+                            await window.kapsula.capture({
+                              imageBytes: bytes,
+                              text: draftText.trim() || undefined,
+                              orbitOverride: draftOrbit || undefined,
+                              source: 'hud',
+                            });
+                            savedCount += 1;
+                          }
+                          if (savedCount > 0) {
+                            setDraftText('');
+                            setDismissedEventText(null);
+                            toast.success(
+                              savedCount === 1
+                                ? t('hud.photoAddedOne')
+                                : t('hud.photoAddedMany', { count: savedCount })
+                            );
+                            await loadHudData(search);
+                          }
+                        } catch (err) {
+                          toast.error(friendlyErrorMessage(err, t('error.insertImageFailed'), locale));
+                        } finally {
+                          setSavingCapture(false);
+                        }
+                      })();
+                    }}
                     onKeyDown={(e) => {
                       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
                         e.preventDefault();
@@ -1660,26 +1730,21 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                           heading={search.trim() ? t('hud.foundCount', { count: items.length }) : t('hud.recentItems')}
                           className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-[10.5px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-[var(--k-ink-muted)]"
                         >
-                          <AnimateHighlight
-                            mode="parent"
-                            controlledItems
-                            value={selectedValue.toLowerCase() || null}
-                            onValueChange={(val) => {
-                              if (val && val !== selectedValue.toLowerCase()) {
-                                void flushHudEditorSave();
-                                setSelectedValue(val);
-                              }
-                            }}
-                            hover
-                            exitDelay={0}
-                            className="rounded-xl bg-[var(--k-accent-soft)]"
-                            containerClassName="flex flex-col gap-0.5"
-                            transition={
-                              prefersReduced
-                                ? { duration: 0 }
-                                : { type: 'spring', stiffness: 760, damping: 44, mass: 0.42 }
-                            }
-                          >
+                          <div className="relative flex flex-col gap-0.5">
+                            {hudRowHl ? (
+                              <span
+                                aria-hidden="true"
+                                data-testid="hud-list-highlight"
+                                style={{
+                                  top: `${hudRowHl.top}px`,
+                                  height: `${hudRowHl.height}px`,
+                                  transition: hudRowHl.animate
+                                    ? 'top 115ms cubic-bezier(0.22, 1, 0.36, 1), height 115ms cubic-bezier(0.22, 1, 0.36, 1)'
+                                    : 'none',
+                                }}
+                                className="pointer-events-none absolute left-0 right-0 z-0 rounded-xl bg-[var(--k-accent-soft)] border border-[var(--k-accent)]/20"
+                              />
+                            ) : null}
                             {items.slice(0, 35).map((item) => {
                               const rowIcon =
                                 item.dna === 'secret' ? (
@@ -1721,36 +1786,45 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                               const rowValue = `item:${item.id.toLowerCase()}`;
                               const isRowSelected = selectedValue.toLowerCase() === rowValue;
                               return (
-                                <HighlightItem key={item.id} value={rowValue}>
-                                  <Command.Item
-                                    value={rowValue}
-                                    data-active={isRowSelected ? 'true' : undefined}
-                                    onSelect={() => {
-                                      void flushHudEditorSave().finally(() => {
-                                        void window.kapsula.focusVaultItem(item.id);
-                                        void window.kapsula.closeHud();
-                                      });
-                                    }}
-                                    className={`relative z-10 flex items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-[12.5px] cursor-pointer transition-colors duration-[90ms] ${
-                                      isRowSelected
-                                        ? 'text-[var(--k-accent)]'
-                                        : 'text-[var(--k-ink-primary)] aria-selected:text-[var(--k-accent)]'
-                                    }`}
-                                  >
-                                    <span className="inline-flex items-center gap-2 min-w-0">
-                                      {rowIcon}
-                                      <span className="truncate font-medium">
-                                        {item.title || getDnaHumanLabel(item, locale)}
-                                      </span>
+                                <Command.Item
+                                  key={item.id}
+                                  ref={(el) => {
+                                    if (el) hudRowRefs.current.set(rowValue, el);
+                                    else hudRowRefs.current.delete(rowValue);
+                                  }}
+                                  value={rowValue}
+                                  data-active={isRowSelected ? 'true' : undefined}
+                                  onMouseEnter={() => {
+                                    if (rowValue !== selectedValue.toLowerCase()) {
+                                      void flushHudEditorSave();
+                                      setSelectedValue(rowValue);
+                                    }
+                                  }}
+                                  onSelect={() => {
+                                    void flushHudEditorSave().finally(() => {
+                                      void window.kapsula.focusVaultItem(item.id);
+                                      void window.kapsula.closeHud();
+                                    });
+                                  }}
+                                  className={`relative z-10 flex items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-[12.5px] cursor-pointer transition-colors duration-[90ms] ${
+                                    isRowSelected
+                                      ? 'text-[var(--k-accent)]'
+                                      : 'text-[var(--k-ink-primary)] aria-selected:text-[var(--k-accent)]'
+                                  }`}
+                                >
+                                  <span className="inline-flex items-center gap-2 min-w-0">
+                                    {rowIcon}
+                                    <span className="truncate font-medium">
+                                      {item.title || getDnaHumanLabel(item, locale)}
                                     </span>
-                                    <span className="text-[10.5px] text-[var(--k-ink-muted)] shrink-0">
-                                      {getDnaHumanLabel(item, locale)}
-                                    </span>
-                                  </Command.Item>
-                                </HighlightItem>
+                                  </span>
+                                  <span className="text-[10.5px] text-[var(--k-ink-muted)] shrink-0">
+                                    {getDnaHumanLabel(item, locale)}
+                                  </span>
+                                </Command.Item>
                               );
                             })}
-                          </AnimateHighlight>
+                          </div>
                         </Command.Group>
                       ) : (
                         <div className="px-3 py-6 text-center text-[12px] text-[var(--k-ink-muted)]">
@@ -1803,6 +1877,15 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                 <div
                   ref={rightPaneRef}
                   data-testid="hud-right-pane"
+                  onPaste={(e) => {
+                    if (!activeItem || activeItem.dna === 'secret' || !hudEditor) return;
+                    const target = e.target as HTMLElement | null;
+                    if (target?.closest('.ProseMirror')) return;
+                    const files = extractImageFilesFromDataTransfer(e.clipboardData);
+                    if (files.length === 0) return;
+                    e.preventDefault();
+                    void hudInsertImagesRef.current(files);
+                  }}
                   className="flex-1 min-w-0 bg-[var(--k-bg-surface-1)] flex flex-col overflow-hidden"
                 >
                   {activeItem ? (
@@ -2023,7 +2106,48 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                             data-testid="hud-editor-title"
                             value={editorTitle}
                             onChange={(e) => handleHudTitleChange(e.target.value)}
-                            onKeyDown={(e) => {
+                            onPaste={(e) => {
+                      const files = extractImageFilesFromDataTransfer(e.clipboardData);
+                      if (files.length === 0) return;
+                      e.preventDefault();
+                      void (async () => {
+                        setSavingCapture(true);
+                        try {
+                          let savedCount = 0;
+                          for (const file of files) {
+                            const bytes = await readFileAsBytes(
+                              file,
+                              MAX_UPLOAD_IMAGE_OR_DOC_BYTES,
+                              t('error.readImageFailed'),
+                              locale
+                            );
+                            if (bytes.byteLength === 0) continue;
+                            await window.kapsula.capture({
+                              imageBytes: bytes,
+                              text: draftText.trim() || undefined,
+                              orbitOverride: draftOrbit || undefined,
+                              source: 'hud',
+                            });
+                            savedCount += 1;
+                          }
+                          if (savedCount > 0) {
+                            setDraftText('');
+                            setDismissedEventText(null);
+                            toast.success(
+                              savedCount === 1
+                                ? t('hud.photoAddedOne')
+                                : t('hud.photoAddedMany', { count: savedCount })
+                            );
+                            await loadHudData(search);
+                          }
+                        } catch (err) {
+                          toast.error(friendlyErrorMessage(err, t('error.insertImageFailed'), locale));
+                        } finally {
+                          setSavingCapture(false);
+                        }
+                      })();
+                    }}
+                    onKeyDown={(e) => {
                               if (e.key === 'Enter') {
                                 e.preventDefault();
                                 hudEditor?.commands.focus();
@@ -2265,6 +2389,47 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                     data-testid="hud-capture-input"
                     value={draftText}
                     onChange={(e) => setDraftText(e.target.value)}
+                    onPaste={(e) => {
+                      const files = extractImageFilesFromDataTransfer(e.clipboardData);
+                      if (files.length === 0) return;
+                      e.preventDefault();
+                      void (async () => {
+                        setSavingCapture(true);
+                        try {
+                          let savedCount = 0;
+                          for (const file of files) {
+                            const bytes = await readFileAsBytes(
+                              file,
+                              MAX_UPLOAD_IMAGE_OR_DOC_BYTES,
+                              t('error.readImageFailed'),
+                              locale
+                            );
+                            if (bytes.byteLength === 0) continue;
+                            await window.kapsula.capture({
+                              imageBytes: bytes,
+                              text: draftText.trim() || undefined,
+                              orbitOverride: draftOrbit || undefined,
+                              source: 'hud',
+                            });
+                            savedCount += 1;
+                          }
+                          if (savedCount > 0) {
+                            setDraftText('');
+                            setDismissedEventText(null);
+                            toast.success(
+                              savedCount === 1
+                                ? t('hud.photoAddedOne')
+                                : t('hud.photoAddedMany', { count: savedCount })
+                            );
+                            await loadHudData(search);
+                          }
+                        } catch (err) {
+                          toast.error(friendlyErrorMessage(err, t('error.insertImageFailed'), locale));
+                        } finally {
+                          setSavingCapture(false);
+                        }
+                      })();
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.nativeEvent.isComposing) {
                         e.preventDefault();

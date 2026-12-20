@@ -6,12 +6,23 @@ import {
   CalendarBlank,
   Clock,
   Flag,
+  FolderOpen,
   FolderSimple,
   ListChecks,
   Trash,
   X,
 } from '@phosphor-icons/react';
-import type { OrbitDef, TaskBoardColumn, TaskPriority, VaultTaskEntry } from '@shared/types';
+import type {
+  OrbitDef,
+  TaskAttachment,
+  TaskBoardColumn,
+  TaskFolder,
+  TaskLabel,
+  TaskLabelInput,
+  TaskLink,
+  TaskPriority,
+  VaultTaskEntry,
+} from '@shared/types';
 import { useI18n } from '@shared/i18n/react';
 import {
   TASK_PRIORITY_META,
@@ -25,23 +36,36 @@ import {
 import { useScopedAccentStyle } from '../../lib/scoped-accent';
 import { AnimatedCheckbox } from '../ui/AnimatedCheckbox';
 import { SelectMenu } from '../ui/SelectMenu';
+import { TaskRichContentSection } from './TaskRichContentSection';
 
 export interface TaskMetaUpdatePatch {
   priority?: TaskPriority;
   dueAt?: number | null;
   columnId?: string;
   orbit?: string | null;
+  folderId?: string | null;
   notes?: string | null;
+  attachments?: TaskAttachment[];
+  links?: TaskLink[];
+  tags?: string[];
+  labelIds?: string[];
 }
 
 interface TaskDetailSheetProps {
   task: VaultTaskEntry | null;
   orbits: OrbitDef[];
   columns: TaskBoardColumn[];
+  folders?: TaskFolder[];
+  labels?: TaskLabel[];
+  allKnownTags?: string[];
+  scopedOrbitId?: string | null;
+  scopedFolderId?: string | null;
   onClose: () => void;
   onToggleDone: (task: VaultTaskEntry) => void;
   onUpdateText: (task: VaultTaskEntry, nextText: string) => Promise<void> | void;
   onUpdateMeta: (task: VaultTaskEntry, patch: TaskMetaUpdatePatch) => Promise<void> | void;
+  onCreateLabel?: (input: TaskLabelInput) => Promise<TaskLabel | null>;
+  onDeleteLabel?: (labelId: string) => Promise<void>;
   onOpenItem: (itemId: string) => void;
   onDelete: (task: VaultTaskEntry) => Promise<void> | void;
 }
@@ -50,10 +74,17 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
   task,
   orbits,
   columns,
+  folders = [],
+  labels = [],
+  allKnownTags = [],
+  scopedOrbitId = null,
+  scopedFolderId = null,
   onClose,
   onToggleDone,
   onUpdateText,
   onUpdateMeta,
+  onCreateLabel,
+  onDeleteLabel,
   onOpenItem,
   onDelete,
 }) => {
@@ -65,6 +96,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
   const [notesDraft, setNotesDraft] = useState(task?.notes ?? '');
   const [dateInput, setDateInput] = useState(formatTaskDateInputValue(task?.dueAt ?? task?.remindAt));
   const [timeInput, setTimeInput] = useState(formatTaskTimeInputValue(task?.dueAt ?? task?.remindAt));
+  const uploadFilesRef = useRef<((files: FileList | File[]) => Promise<void>) | null>(null);
 
   const latestRef = useRef({
     task,
@@ -147,6 +179,33 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
     })),
   ];
 
+  const folderOptions = [
+    { value: '', label: t('tasks.folders.noFolder') },
+    ...folders.map((folder) => ({
+      value: folder.id,
+      label: folder.name,
+      dotColor: folder.color,
+    })),
+  ];
+
+  const handleSheetPaste = (e: React.ClipboardEvent) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    const files: File[] = [];
+    for (let i = 0; i < items.length; i += 1) {
+      const it = items[i];
+      if (it && it.kind === 'file') {
+        const f = it.getAsFile();
+        if (f) files.push(f);
+      }
+    }
+    if (files.length > 0 && uploadFilesRef.current) {
+      e.preventDefault();
+      e.stopPropagation();
+      void uploadFilesRef.current(files);
+    }
+  };
+
   const activeOrbit = task?.orbit ? orbits.find((o) => o.id === task.orbit) ?? null : null;
   const activeColId = task?.columnId ?? (task?.done ? 'done' : 'inbox');
 
@@ -196,7 +255,8 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
                   }
             }
             onClick={(e) => e.stopPropagation()}
-            className="relative z-10 w-[min(440px,92vw)] h-full bg-[var(--k-bg-surface-1)] border-l border-[var(--k-border-strong)] shadow-[var(--k-shadow-sheet)] flex flex-col overflow-hidden"
+            onPaste={handleSheetPaste}
+            className="relative z-10 w-[min(480px,94vw)] h-full bg-[var(--k-bg-surface-1)] border-l border-[var(--k-border-strong)] shadow-[var(--k-shadow-sheet)] flex flex-col overflow-hidden"
           >
             {/* Header */}
             <div className="shrink-0 px-4 py-3 border-b border-[var(--k-border-hairline)] flex items-center justify-between gap-2">
@@ -302,6 +362,23 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
                     }}
                   />
                 </div>
+              </div>
+
+              {/* Task Folder Selector */}
+              <div>
+                <label className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--k-ink-muted)] mb-1.5">
+                  <FolderOpen size={13} />
+                  <span>{t('tasks.folders.folderLabel')}</span>
+                </label>
+                <SelectMenu
+                  data-testid="task-sheet-folder-select"
+                  size="sm"
+                  value={task.folderId || ''}
+                  options={folderOptions}
+                  onChange={(nextFolder) => {
+                    void onUpdateMeta(task, { folderId: nextFolder || null });
+                  }}
+                />
               </div>
 
               {/* Priority pills */}
@@ -443,7 +520,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
                 <textarea
                   data-testid="task-sheet-notes"
                   value={notesDraft}
-                  rows={5}
+                  rows={4}
                   placeholder={t('tasks.sheet.notesPlaceholder')}
                   onChange={(e) => setNotesDraft(e.target.value)}
                   onBlur={() => {
@@ -453,9 +530,22 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
                       void onUpdateMeta(task, { notes: trimmed || null });
                     }
                   }}
-                  className="w-full resize-y min-h-[104px] rounded-xl px-3 py-2.5 text-[13px] leading-relaxed bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] focus:border-[var(--k-accent)] focus:outline-none text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-subtle)]"
+                  className="w-full resize-y min-h-[88px] rounded-xl px-3 py-2.5 text-[13px] leading-relaxed bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] focus:border-[var(--k-accent)] focus:outline-none text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-subtle)]"
                 />
               </div>
+
+              {/* Scoped Labels, #Tags, File/Image Attachments & Rich Links */}
+              <TaskRichContentSection
+                task={task}
+                labels={labels}
+                allKnownTags={allKnownTags}
+                scopedOrbitId={scopedOrbitId}
+                scopedFolderId={scopedFolderId}
+                onUpdateRich={(tk, patch) => onUpdateMeta(tk, patch)}
+                onCreateLabel={onCreateLabel ?? (async () => null)}
+                onDeleteLabel={onDeleteLabel ?? (async () => {})}
+                externalUploadFilesRef={uploadFilesRef}
+              />
 
               {/* Source note link / section info */}
               <div className="pt-2 border-t border-[var(--k-border-hairline)] flex items-center justify-between gap-2 text-[12px]">

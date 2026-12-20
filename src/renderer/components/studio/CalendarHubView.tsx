@@ -5,6 +5,7 @@ import {
   ArrowsClockwise,
   Bell,
   CalendarBlank,
+  CalendarCheck,
   CaretLeft,
   CaretRight,
   Check,
@@ -15,10 +16,13 @@ import {
   ListChecks,
   MagnifyingGlass,
   MapPin,
+  PencilSimple,
   Plus,
   Sparkle,
   Trash,
   UploadSimple,
+  WarningCircle,
+  X,
 } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import type {
@@ -29,10 +33,15 @@ import type {
   VaultTaskEntry,
 } from '@shared/types';
 import { useI18n } from '@shared/i18n/react';
+import { tCal } from '@shared/i18n/calendar-extra';
+import { expandCalendarEventOccurrences } from '@shared/calendar-recurrence';
 import {
-  buildDstSafeAllDayEnd,
-  expandCalendarEventOccurrences,
-} from '@shared/calendar-recurrence';
+  addLocalDays,
+  computeWeekendTarget,
+  isCalendarEntryOverdue,
+  rescheduleEventToDate,
+  rescheduleTimestampToDate,
+} from '@shared/calendar-reschedule';
 import {
   layoutOverlappingEvents,
   partitionAllDayEntries,
@@ -44,6 +53,11 @@ import { ContextMenuSurface, type ContextMenuEntry } from '../ui/ContextMenuSurf
 import { PopoverSurface } from '../ui/PopoverSurface';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { CalendarEventSheet, type CalendarEventSheetSeed } from './CalendarEventSheet';
+import {
+  CalendarQuickCreatePopover,
+  CalendarQuickReschedulePopover,
+  type CalendarQuickCreatePayload,
+} from './CalendarQuickPopovers';
 
 interface CalendarHubViewProps {
   tasks: VaultTaskEntry[];
@@ -58,6 +72,7 @@ interface CalendarHubViewProps {
 }
 
 type CalendarMode = 'month' | 'week' | 'day' | 'agenda';
+type AgendaFilter = 'all' | 'events' | 'tasks' | 'overdue';
 
 interface CalendarDisplayEntry {
   id: string;
@@ -199,11 +214,18 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
   const [syncing, setSyncing] = useState(false);
   const [syncPopoverOpen, setSyncPopoverOpen] = useState(false);
   const [dragOverDayKey, setDragOverDayKey] = useState<string | null>(null);
+  const [draggingEntryId, setDraggingEntryId] = useState<string | null>(null);
+  const [dragOverSlot, setDragOverSlot] = useState<{ dayKey: string; minute: number } | null>(null);
   const [openOverflowDayKey, setOpenOverflowDayKey] = useState<string | null>(null);
+  const [quickCreateDayKey, setQuickCreateDayKey] = useState<string | null>(null);
+  const [openRescheduleEntryId, setOpenRescheduleEntryId] = useState<string | null>(null);
+  const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
   const [hidePastAgenda, setHidePastAgenda] = useState(false);
+  const [agendaFilter, setAgendaFilter] = useState<AgendaFilter>('all');
   const [unscheduledQuery, setUnscheduledQuery] = useState('');
   const [taskDoneOverrides, setTaskDoneOverrides] = useState<Record<string, boolean>>({});
-  const [taskDueOverrides, setTaskDueOverrides] = useState<Record<string, number>>({});
+  const [taskDueOverrides, setTaskDueOverrides] = useState<Record<string, number | null>>({});
+  const [reminderOverrides, setReminderOverrides] = useState<Record<string, number | null>>({});
 
   const [quickLine, setQuickLine] = useState('');
   const quickAddingRef = useRef(false);
@@ -244,6 +266,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
   } | null>(null);
 
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheetInitialMode, setSheetInitialMode] = useState<'view' | 'edit'>('view');
   const [activeEvent, setActiveEvent] = useState<CalendarEvent | null>(null);
   const [sheetSeed, setSheetSeed] = useState<CalendarEventSheetSeed | null>(null);
 
@@ -256,6 +279,10 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
     setTaskDoneOverrides({});
     setTaskDueOverrides({});
   }, [tasks]);
+
+  useEffect(() => {
+    setReminderOverrides({});
+  }, [items]);
 
   useEffect(() => {
     if (initialEvents) {
@@ -402,7 +429,11 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
 
     for (const task of tasks) {
       const parentItem = itemMap.get(task.itemId);
-      const effectiveDueAt = taskDueOverrides[task.id] ?? task.dueAt ?? parentItem?.remindAt ?? null;
+      const overrideDue = Object.prototype.hasOwnProperty.call(taskDueOverrides, task.id)
+        ? taskDueOverrides[task.id]
+        : undefined;
+      const effectiveDueAt =
+        overrideDue !== undefined ? overrideDue : (task.dueAt ?? parentItem?.remindAt ?? null);
       if (effectiveDueAt === null) continue;
 
       const dayKey = `${task.itemId}:${toLocalDateInput(effectiveDueAt)}`;
@@ -436,16 +467,20 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
     }
 
     for (const item of items) {
+      const overrideRem = Object.prototype.hasOwnProperty.call(reminderOverrides, item.id)
+        ? reminderOverrides[item.id]
+        : undefined;
+      const effectiveRemindAt = overrideRem !== undefined ? overrideRem : item.remindAt;
       if (
-        item.remindAt !== null &&
+        effectiveRemindAt !== null &&
         !linkedIdsInEvents.has(item.id) &&
         !taskCoveredRemindKeys.has(item.id)
       ) {
         out.push({
           id: `rem-${item.id}`,
           title: item.title || t('cal.kind.reminder'),
-          startAt: item.remindAt,
-          endAt: item.remindAt + 1_800_000,
+          startAt: effectiveRemindAt,
+          endAt: effectiveRemindAt + 1_800_000,
           allDay: false,
           hasEndTime: false,
           color: 'var(--k-amber)',
@@ -460,7 +495,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
       }
     }
     return out.sort((a, b) => a.startAt - b.startAt);
-  }, [events, items, tasks, itemMap, windowRange, t, taskDoneOverrides, taskDueOverrides]);
+  }, [events, items, tasks, itemMap, windowRange, t, taskDoneOverrides, taskDueOverrides, reminderOverrides]);
 
   const monthCells = useMemo(() => {
     const year = cursorDate.getFullYear();
@@ -537,8 +572,26 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
     [entriesForDay, selectedDay]
   );
 
+  const overdueEntries = useMemo(() => {
+    const cutoffMs = nowTickMs - 30 * 86_400_000;
+    return combinedEntries
+      .filter(
+        (e) =>
+          !e.isRecurringInstance &&
+          (!e.sourceEvent?.recurrence || e.sourceEvent.recurrence === 'none') &&
+          e.startAt >= cutoffMs &&
+          isCalendarEntryOverdue(e, nowTickMs)
+      )
+      .slice(0, 8);
+  }, [combinedEntries, nowTickMs]);
+
+  const todayCount = useMemo(
+    () => entriesForDay(startOfDay(new Date(nowTickMs))).filter((e) => !e.isDone).length,
+    [entriesForDay, nowTickMs]
+  );
+
   const upcomingEntries = useMemo(() => {
-    const nowStart = startOfDay(new Date()).getTime();
+    const nowStart = startOfDay(new Date(nowTickMs)).getTime();
     const selStart = startOfDay(selectedDay).getTime();
     const selEnd = selStart + 86_400_000 - 1;
     const horizonEnd = nowStart + 14 * 86_400_000;
@@ -551,7 +604,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
           !(e.startAt <= selEnd && e.endAt >= selStart)
       )
       .slice(0, 8);
-  }, [combinedEntries, selectedDay]);
+  }, [combinedEntries, selectedDay, nowTickMs]);
 
   const allUnscheduledTasks = useMemo(() => {
     const scheduledTaskKeys = new Set(
@@ -561,7 +614,11 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
     );
     return tasks.filter((task) => {
       if (taskDoneOverrides[task.id] ?? task.done) return false;
-      if ((taskDueOverrides[task.id] ?? task.dueAt) != null) return false;
+      const overrideDue = Object.prototype.hasOwnProperty.call(taskDueOverrides, task.id)
+        ? taskDueOverrides[task.id]
+        : undefined;
+      const effDue = overrideDue !== undefined ? overrideDue : task.dueAt;
+      if (effDue != null) return false;
       if (itemMap.get(task.itemId)?.remindAt != null) return false;
       return !scheduledTaskKeys.has(`${task.itemId}:${task.text.trim().toLowerCase()}`);
     });
@@ -581,6 +638,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
 
   const openCreateSheetForDay = (day: Date, seed?: CalendarEventSheetSeed) => {
     setActiveEvent(null);
+    setSheetInitialMode('edit');
     setSheetSeed({
       dateStr: toLocalDateInput(day.getTime()),
       startTime: '10:00',
@@ -591,8 +649,9 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
     setSheetOpen(true);
   };
 
-  const openViewSheet = (ev: CalendarEvent) => {
+  const openViewSheet = (ev: CalendarEvent, initialMode: 'view' | 'edit' = 'view') => {
     setActiveEvent(ev);
+    setSheetInitialMode(initialMode);
     setSheetSeed(null);
     setSheetOpen(true);
   };
@@ -614,11 +673,22 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
     await loadCalendar();
   };
 
-  const handleDeleteEvent = async (id: string) => {
-    await window.kapsula.deleteCalendarEvent(id);
-    setSheetOpen(false);
-    setActiveEvent(null);
-    toast.success(t('cal.toast.deleted'));
+  const handleQuickCreateFromPopover = async (payload: CalendarQuickCreatePayload) => {
+    const saved = await window.kapsula.upsertCalendarEvent({
+      title: payload.title,
+      startAt: payload.startAt,
+      endAt: payload.endAt,
+      allDay: payload.allDay,
+      hasEndTime: payload.hasEndTime,
+      location: payload.location,
+      notes: payload.notes,
+      kind: 'event',
+      color: payload.color,
+    });
+    const targetDay = startOfDay(new Date(saved.startAt));
+    setSelectedDay(targetDay);
+    setSelectedEntryId(saved.id);
+    toast.success(t('cal.toast.added'));
     await loadCalendar();
   };
 
@@ -645,6 +715,275 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
       ...overrides,
     }),
     []
+  );
+
+  const handleDeleteEvent = async (id: string) => {
+    const snapshot = events.find((e) => e.id === id) ?? (activeEvent?.id === id ? activeEvent : null);
+    setEvents((prev) => prev.filter((e) => e.id !== id));
+    if (activeEvent?.id === id) {
+      setSheetOpen(false);
+      setActiveEvent(null);
+    }
+    if (selectedEntryId === id) {
+      setSelectedEntryId(null);
+    }
+    await window.kapsula.deleteCalendarEvent(id);
+
+    if (snapshot) {
+      const restoreInput: CalendarEventInput = {
+        title: snapshot.title,
+        notes: snapshot.notes,
+        location: snapshot.location,
+        startAt: snapshot.startAt,
+        endAt: snapshot.endAt,
+        allDay: snapshot.allDay,
+        hasEndTime: snapshot.hasEndTime,
+        kind: snapshot.kind,
+        recurrence: snapshot.recurrence ?? 'none',
+        color: snapshot.color,
+        linkedItemId: snapshot.linkedItemId,
+        checklist: snapshot.checklist,
+        attachments: snapshot.attachments,
+        isDone: snapshot.isDone,
+      };
+      toast(tCal(locale, 'cal.toast.deletedUndo', { title: snapshot.title }), {
+        duration: 5500,
+        action: {
+          label: tCal(locale, 'cal.toast.undoAction'),
+          onClick: () => {
+            void window.kapsula
+              .upsertCalendarEvent(restoreInput)
+              .then(() => {
+                toast.success(tCal(locale, 'cal.toast.restored'));
+                return loadCalendar();
+              })
+              .catch((err) => toast.error(friendlyErrorMessage(err, undefined, locale)));
+          },
+        },
+      });
+    } else {
+      toast.success(t('cal.toast.deleted'));
+    }
+    await loadCalendar();
+  };
+
+  const handleClearTaskDueWithUndo = async (task: VaultTaskEntry, prevDueAt: number) => {
+    const resolvedTaskKey =
+      task.taskKey ||
+      (task.sourceType === 'voice_action' ? `va:${task.taskIndex}` : `md:${task.taskIndex}`);
+    setTaskDueOverrides((prev) => ({ ...prev, [task.id]: null }));
+    if (selectedEntryId === `task-${task.id}`) setSelectedEntryId(null);
+    try {
+      await window.kapsula.updateTaskMeta({
+        itemId: task.itemId,
+        taskKey: resolvedTaskKey,
+        dueAt: null,
+      });
+      onTasksChanged?.();
+      toast(tCal(locale, 'cal.toast.taskDueCleared'), {
+        duration: 5500,
+        action: {
+          label: tCal(locale, 'cal.toast.undoAction'),
+          onClick: () => {
+            setTaskDueOverrides((prev) => ({ ...prev, [task.id]: prevDueAt }));
+            void window.kapsula
+              .updateTaskMeta({ itemId: task.itemId, taskKey: resolvedTaskKey, dueAt: prevDueAt })
+              .then(() => {
+                onTasksChanged?.();
+                toast.success(tCal(locale, 'cal.toast.taskDueRestored'));
+              })
+              .catch((err) => toast.error(friendlyErrorMessage(err, undefined, locale)));
+          },
+        },
+      });
+    } catch (err) {
+      setTaskDueOverrides((prev) => ({ ...prev, [task.id]: prevDueAt }));
+      toast.error(friendlyErrorMessage(err, undefined, locale));
+    }
+  };
+
+  const handleClearReminderWithUndo = async (itemId: string, title: string, prevRemindAt: number) => {
+    setReminderOverrides((prev) => ({ ...prev, [itemId]: null }));
+    if (selectedEntryId === `rem-${itemId}`) setSelectedEntryId(null);
+    try {
+      await window.kapsula.updateItem(itemId, { remindAt: null });
+      toast(tCal(locale, 'cal.toast.reminderCleared', { title }), {
+        duration: 5500,
+        action: {
+          label: tCal(locale, 'cal.toast.undoAction'),
+          onClick: () => {
+            setReminderOverrides((prev) => ({ ...prev, [itemId]: prevRemindAt }));
+            void window.kapsula
+              .updateItem(itemId, { remindAt: prevRemindAt })
+              .then(() => toast.success(tCal(locale, 'cal.toast.reminderRestored')))
+              .catch((err) => toast.error(friendlyErrorMessage(err, undefined, locale)));
+          },
+        },
+      });
+    } catch (err) {
+      setReminderOverrides((prev) => ({ ...prev, [itemId]: prevRemindAt }));
+      toast.error(friendlyErrorMessage(err, undefined, locale));
+    }
+  };
+
+  const handleDeleteEntryWithUndo = async (entry: CalendarDisplayEntry) => {
+    if (entry.sourceEvent) {
+      await handleDeleteEvent(entry.sourceEvent.id);
+      return;
+    }
+    if (entry.sourceTask) {
+      await handleClearTaskDueWithUndo(entry.sourceTask, entry.startAt);
+      return;
+    }
+    if (entry.isReminderOnly && entry.linkedItemId) {
+      await handleClearReminderWithUndo(entry.linkedItemId, entry.title, entry.startAt);
+    }
+  };
+
+  const handleRescheduleEventToDay = useCallback(
+    async (
+      ev: CalendarEvent,
+      targetDay: Date,
+      overrideSlot?: { hour: number; minute: number }
+    ) => {
+      const prevStartAt = ev.startAt;
+      const prevEndAt = ev.endAt;
+      const prevAllDay = ev.allDay;
+      const prevHasEndTime = ev.hasEndTime;
+      const shifted = rescheduleEventToDate(ev, targetDay, overrideSlot);
+
+      // Instant optimistic update
+      setEvents((prev) =>
+        prev.map((row) =>
+          row.id === ev.id
+            ? {
+                ...row,
+                startAt: shifted.startAt,
+                endAt: shifted.endAt,
+                allDay: shifted.allDay,
+                hasEndTime: shifted.hasEndTime,
+              }
+            : row
+        )
+      );
+      setActiveEvent((prev) =>
+        prev && prev.id === ev.id
+          ? {
+              ...prev,
+              startAt: shifted.startAt,
+              endAt: shifted.endAt,
+              allDay: shifted.allDay,
+              hasEndTime: shifted.hasEndTime,
+            }
+          : prev
+      );
+
+      try {
+        const saved = await window.kapsula.upsertCalendarEvent(
+          buildEventUpsertPayload(ev, {
+            startAt: shifted.startAt,
+            endAt: shifted.endAt,
+            allDay: shifted.allDay,
+            hasEndTime: shifted.hasEndTime,
+          })
+        );
+        setActiveEvent((prev) => (prev && prev.id === saved.id ? saved : prev));
+        setSelectedDay(startOfDay(targetDay));
+        const dateFormatted = targetDay.toLocaleDateString(dateLocale, {
+          day: 'numeric',
+          month: 'short',
+        });
+        toast.success(t('cal.toast.movedTo', { date: dateFormatted }), {
+          duration: 4500,
+          action: {
+            label: tCal(locale, 'cal.toast.undoAction'),
+            onClick: () => {
+              void window.kapsula
+                .upsertCalendarEvent(
+                  buildEventUpsertPayload(saved, {
+                    startAt: prevStartAt,
+                    endAt: prevEndAt,
+                    allDay: prevAllDay,
+                    hasEndTime: prevHasEndTime,
+                  })
+                )
+                .then((reverted) => {
+                  setActiveEvent((prev) => (prev && prev.id === reverted.id ? reverted : prev));
+                  setSelectedDay(startOfDay(new Date(prevStartAt)));
+                  return loadCalendar();
+                })
+                .catch((err) => toast.error(friendlyErrorMessage(err, undefined, locale)));
+            },
+          },
+        });
+        await loadCalendar();
+      } catch (err) {
+        setEvents((prev) =>
+          prev.map((row) =>
+            row.id === ev.id
+              ? { ...row, startAt: prevStartAt, endAt: prevEndAt, allDay: prevAllDay, hasEndTime: prevHasEndTime }
+              : row
+          )
+        );
+        toast.error(friendlyErrorMessage(err, undefined, locale));
+      }
+    },
+    [buildEventUpsertPayload, dateLocale, loadCalendar, locale, t]
+  );
+
+  const handleRescheduleEntryToDay = useCallback(
+    async (
+      entry: CalendarDisplayEntry,
+      targetDay: Date,
+      overrideSlot?: { hour: number; minute: number }
+    ) => {
+      if (entry.sourceEvent) {
+        await handleRescheduleEventToDay(entry.sourceEvent, targetDay, overrideSlot);
+        return;
+      }
+      const dateFormatted = targetDay.toLocaleDateString(dateLocale, {
+        day: 'numeric',
+        month: 'short',
+      });
+      if (entry.sourceTask) {
+        const task = entry.sourceTask;
+        const prevDue = entry.startAt;
+        const nextDue = rescheduleTimestampToDate(prevDue, targetDay, overrideSlot);
+        const resolvedTaskKey =
+          task.taskKey ||
+          (task.sourceType === 'voice_action' ? `va:${task.taskIndex}` : `md:${task.taskIndex}`);
+        setTaskDueOverrides((prev) => ({ ...prev, [task.id]: nextDue }));
+        try {
+          await window.kapsula.updateTaskMeta({
+            itemId: task.itemId,
+            taskKey: resolvedTaskKey,
+            dueAt: nextDue,
+          });
+          setSelectedDay(startOfDay(targetDay));
+          onTasksChanged?.();
+          toast.success(tCal(locale, 'cal.toast.taskMoved', { date: dateFormatted }));
+        } catch (err) {
+          setTaskDueOverrides((prev) => ({ ...prev, [task.id]: prevDue }));
+          toast.error(friendlyErrorMessage(err, undefined, locale));
+        }
+        return;
+      }
+      if (entry.isReminderOnly && entry.linkedItemId) {
+        const itemId = entry.linkedItemId;
+        const prevRem = entry.startAt;
+        const nextRem = rescheduleTimestampToDate(prevRem, targetDay, overrideSlot);
+        setReminderOverrides((prev) => ({ ...prev, [itemId]: nextRem }));
+        try {
+          await window.kapsula.updateItem(itemId, { remindAt: nextRem });
+          setSelectedDay(startOfDay(targetDay));
+          toast.success(tCal(locale, 'cal.toast.reminderMoved', { date: dateFormatted }));
+        } catch (err) {
+          setReminderOverrides((prev) => ({ ...prev, [itemId]: prevRem }));
+          toast.error(friendlyErrorMessage(err, undefined, locale));
+        }
+      }
+    },
+    [dateLocale, handleRescheduleEventToDay, locale, onTasksChanged]
   );
 
   const handleToggleVaultTaskEntry = async (task: VaultTaskEntry) => {
@@ -708,46 +1047,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
   };
 
   const handleMoveEventByDays = async (ev: CalendarEvent, deltaDays: number) => {
-    const targetDay = new Date(ev.startAt);
-    targetDay.setDate(targetDay.getDate() + deltaDays);
-    try {
-      const origStart = new Date(ev.startAt);
-      const origEnd = new Date(ev.endAt);
-      const nextStart = new Date(targetDay);
-      nextStart.setHours(
-        ev.allDay ? 0 : origStart.getHours(),
-        ev.allDay ? 0 : origStart.getMinutes(),
-        0,
-        0
-      );
-      let nextEndMs: number;
-      if (ev.allDay) {
-        nextEndMs = buildDstSafeAllDayEnd(nextStart);
-      } else {
-        const dayDelta = Math.round(
-          (startOfDay(origEnd).getTime() - startOfDay(origStart).getTime()) / 86_400_000
-        );
-        const nextEnd = new Date(nextStart);
-        nextEnd.setDate(nextEnd.getDate() + Math.max(0, dayDelta));
-        nextEnd.setHours(origEnd.getHours(), origEnd.getMinutes(), 0, 0);
-        nextEndMs =
-          nextEnd.getTime() > nextStart.getTime()
-            ? nextEnd.getTime()
-            : nextStart.getTime() + Math.max(0, ev.endAt - ev.startAt);
-      }
-      await window.kapsula.upsertCalendarEvent(
-        buildEventUpsertPayload(ev, { startAt: nextStart.getTime(), endAt: nextEndMs })
-      );
-      setSelectedDay(startOfDay(targetDay));
-      toast.success(
-        t('cal.toast.movedTo', {
-          date: targetDay.toLocaleDateString(dateLocale, { day: 'numeric', month: 'short' }),
-        })
-      );
-      await loadCalendar();
-    } catch (err) {
-      toast.error(friendlyErrorMessage(err, undefined, locale));
-    }
+    await handleRescheduleEventToDay(ev, addLocalDays(ev.startAt, deltaDays));
   };
 
   const handleDuplicateEvent = async (ev: CalendarEvent) => {
@@ -776,16 +1076,73 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
     }
   };
 
+  const buildRescheduleContextEntries = (entry: CalendarDisplayEntry): ContextMenuEntry[] => {
+    const todayDate = startOfDay(new Date());
+    const tomorrowDate = addLocalDays(todayDate, 1);
+    const plus1dDate = addLocalDays(entry.startAt, 1);
+    const plus1wDate = addLocalDays(entry.startAt, 7);
+    const weekendDate = computeWeekendTarget(Date.now(), entry.startAt);
+    return [
+      {
+        type: 'item',
+        id: 'move-tomorrow',
+        label: t('cal.ctx.moveTomorrow'),
+        icon: <ArrowRight className="w-3.5 h-3.5" />,
+        onSelect: () => void handleRescheduleEntryToDay(entry, tomorrowDate),
+      },
+      {
+        type: 'item',
+        id: 'move-plus1w',
+        label: tCal(locale, 'cal.ctx.movePlus1w'),
+        icon: <CalendarCheck className="w-3.5 h-3.5" />,
+        onSelect: () => void handleRescheduleEntryToDay(entry, plus1wDate),
+      },
+      {
+        type: 'submenu',
+        id: 'reschedule-more',
+        label: tCal(locale, 'cal.ctx.rescheduleSub'),
+        icon: <CalendarBlank className="w-3.5 h-3.5" />,
+        items: [
+          {
+            type: 'item',
+            id: 'move-today',
+            label: tCal(locale, 'cal.ctx.moveToday'),
+            onSelect: () => void handleRescheduleEntryToDay(entry, todayDate),
+          },
+          {
+            type: 'item',
+            id: 'move-plus1d',
+            label: tCal(locale, 'cal.ctx.movePlus1d'),
+            onSelect: () => void handleRescheduleEntryToDay(entry, plus1dDate),
+          },
+          {
+            type: 'item',
+            id: 'move-weekend',
+            label: tCal(locale, 'cal.ctx.moveWeekend'),
+            onSelect: () => void handleRescheduleEntryToDay(entry, weekendDate),
+          },
+        ],
+      },
+    ];
+  };
+
   const buildEntryContextMenu = (entry: CalendarDisplayEntry): ContextMenuEntry[] => {
     if (entry.sourceEvent) {
       const ev = entry.sourceEvent;
       const itemsList: ContextMenuEntry[] = [
         {
           type: 'item',
+          id: 'edit',
+          label: tCal(locale, 'cal.ctx.edit'),
+          icon: <PencilSimple className="w-3.5 h-3.5" />,
+          onSelect: () => openViewSheet(ev, 'edit'),
+        },
+        {
+          type: 'item',
           id: 'open',
           label: t('cal.ctx.open'),
           icon: <CalendarBlank className="w-3.5 h-3.5" />,
-          onSelect: () => openViewSheet(ev),
+          onSelect: () => openViewSheet(ev, 'view'),
         },
         {
           type: 'item',
@@ -796,12 +1153,15 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
         },
       ];
       if (!entry.isRecurringInstance) {
+        itemsList.push({ type: 'separator', id: 'sep-shift' }, ...buildRescheduleContextEntries(entry));
+      }
+      if (ev.linkedItemId) {
         itemsList.push({
           type: 'item',
-          id: 'move-tomorrow',
-          label: t('cal.ctx.moveTomorrow'),
-          icon: <ArrowRight className="w-3.5 h-3.5" />,
-          onSelect: () => void handleMoveEventByDays(ev, 1),
+          id: 'open-source',
+          label: tCal(locale, 'cal.ctx.openSource'),
+          icon: <LinkSimple className="w-3.5 h-3.5" />,
+          onSelect: () => onOpenItem(ev.linkedItemId!),
         });
       }
       itemsList.push(
@@ -818,6 +1178,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
           id: 'delete',
           label: t('cal.ctx.delete'),
           icon: <Trash className="w-3.5 h-3.5" />,
+          shortcut: 'Del',
           danger: true,
           onSelect: () => void handleDeleteEvent(ev.id),
         }
@@ -832,7 +1193,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
         {
           type: 'item',
           id: 'open-item',
-          label: t('cal.openItem'),
+          label: tCal(locale, 'cal.ctx.openSource'),
           icon: <LinkSimple className="w-3.5 h-3.5" />,
           onSelect: () => onOpenItem(task.itemId),
         },
@@ -842,6 +1203,40 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
           label: taskDone ? t('cal.ctx.markUndone') : t('cal.ctx.markDone'),
           icon: <Check className="w-3.5 h-3.5" />,
           onSelect: () => void handleToggleVaultTaskEntry(task),
+        },
+        { type: 'separator', id: 'sep-task-shift' },
+        ...buildRescheduleContextEntries(entry),
+        { type: 'separator', id: 'sep-task-clear' },
+        {
+          type: 'item',
+          id: 'clear-task-due',
+          label: tCal(locale, 'cal.ctx.clearDue'),
+          icon: <Trash className="w-3.5 h-3.5" />,
+          danger: true,
+          onSelect: () => void handleClearTaskDueWithUndo(task, entry.startAt),
+        },
+      ];
+    }
+
+    if (entry.isReminderOnly && entry.linkedItemId) {
+      return [
+        {
+          type: 'item',
+          id: 'open-source',
+          label: tCal(locale, 'cal.ctx.openSource'),
+          icon: <LinkSimple className="w-3.5 h-3.5" />,
+          onSelect: () => onOpenItem(entry.linkedItemId!),
+        },
+        { type: 'separator', id: 'sep-rem-shift' },
+        ...buildRescheduleContextEntries(entry),
+        { type: 'separator', id: 'sep-rem-clear' },
+        {
+          type: 'item',
+          id: 'clear-reminder',
+          label: tCal(locale, 'cal.ctx.clearReminder'),
+          icon: <Trash className="w-3.5 h-3.5" />,
+          danger: true,
+          onSelect: () => void handleClearReminderWithUndo(entry.linkedItemId!, entry.title, entry.startAt),
         },
       ];
     }
@@ -890,75 +1285,52 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
     [onTasksChanged]
   );
 
-  // Drag & Drop: move event or schedule task onto a target day (or 30-min time slot)
+  const startEntryDrag = (entry: CalendarDisplayEntry, e: React.DragEvent) => {
+    if (entry.isRecurringInstance) return;
+    setDraggingEntryId(entry.id);
+    if (entry.sourceEvent) {
+      e.dataTransfer.setData('text/kapsula-cal-event-id', entry.sourceEvent.id);
+      e.dataTransfer.effectAllowed = 'move';
+    } else if (entry.sourceTask) {
+      e.dataTransfer.setData('text/kapsula-cal-entry-id', entry.id);
+      e.dataTransfer.effectAllowed = 'move';
+    } else if (entry.isReminderOnly && entry.linkedItemId) {
+      e.dataTransfer.setData('text/kapsula-cal-entry-id', entry.id);
+      e.dataTransfer.effectAllowed = 'move';
+    }
+  };
+
+  const endEntryDrag = () => {
+    setDraggingEntryId(null);
+    setDragOverDayKey(null);
+    setDragOverSlot(null);
+  };
+
+  // Drag & Drop: move event, scheduled task, reminder, or unscheduled task onto a target day (or 30-min time slot)
   const handleDropOnDay = async (
     targetDay: Date,
     dataTransfer: DataTransfer,
     overrideSlotTime?: { hour: number; minute: number }
   ) => {
     setDragOverDayKey(null);
+    setDragOverSlot(null);
+    setDraggingEntryId(null);
+
     const eventId = dataTransfer.getData('text/kapsula-cal-event-id');
     if (eventId) {
       const ev = events.find((e) => e.id === eventId);
       if (!ev) return;
-      try {
-        const origStart = new Date(ev.startAt);
-        const origEnd = new Date(ev.endAt);
-        const nextStart = new Date(targetDay);
-        let nextAllDay = ev.allDay;
-        let nextHasEndTime = ev.hasEndTime;
-        let nextEndMs: number;
-
-        if (overrideSlotTime) {
-          nextAllDay = false;
-          nextHasEndTime = true;
-          nextStart.setHours(overrideSlotTime.hour, overrideSlotTime.minute, 0, 0);
-          const durMs = ev.allDay
-            ? 3_600_000
-            : Math.max(15 * 60_000, ev.endAt - ev.startAt);
-          nextEndMs = nextStart.getTime() + durMs;
-        } else {
-          nextStart.setHours(
-            ev.allDay ? 0 : origStart.getHours(),
-            ev.allDay ? 0 : origStart.getMinutes(),
-            0,
-            0
-          );
-          if (ev.allDay) {
-            nextEndMs = buildDstSafeAllDayEnd(nextStart);
-          } else {
-            const dayDelta = Math.round(
-              (startOfDay(origEnd).getTime() - startOfDay(origStart).getTime()) / 86_400_000
-            );
-            const nextEnd = new Date(nextStart);
-            nextEnd.setDate(nextEnd.getDate() + Math.max(0, dayDelta));
-            nextEnd.setHours(origEnd.getHours(), origEnd.getMinutes(), 0, 0);
-            nextEndMs =
-              nextEnd.getTime() > nextStart.getTime()
-                ? nextEnd.getTime()
-                : nextStart.getTime() + Math.max(0, ev.endAt - ev.startAt);
-          }
-        }
-
-        await window.kapsula.upsertCalendarEvent(
-          buildEventUpsertPayload(ev, {
-            startAt: nextStart.getTime(),
-            endAt: nextEndMs,
-            allDay: nextAllDay,
-            hasEndTime: nextHasEndTime,
-          })
-        );
-        setSelectedDay(startOfDay(targetDay));
-        toast.success(
-          t('cal.toast.movedTo', {
-            date: targetDay.toLocaleDateString(dateLocale, { day: 'numeric', month: 'short' }),
-          })
-        );
-        await loadCalendar();
-      } catch (err) {
-        toast.error(friendlyErrorMessage(err, undefined, locale));
-      }
+      await handleRescheduleEventToDay(ev, targetDay, overrideSlotTime);
       return;
+    }
+
+    const calEntryId = dataTransfer.getData('text/kapsula-cal-entry-id');
+    if (calEntryId) {
+      const foundEntry = combinedEntries.find((e) => e.id === calEntryId);
+      if (foundEntry) {
+        await handleRescheduleEntryToDay(foundEntry, targetDay, overrideSlotTime);
+        return;
+      }
     }
 
     const taskRaw = dataTransfer.getData('text/kapsula-task-json');
@@ -1299,10 +1671,18 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
     };
   }, [buildEventUpsertPayload, loadCalendar, locale, t]);
 
-  // Keyboard shortcuts (T, ArrowLeft/Right, 1-4) ignored when typing or dialogs open
+  // Keyboard shortcuts (T, ArrowLeft/Right, 1-4, N, Delete/Backspace, Escape) ignored when typing or dialogs open
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (sheetOpen || syncPopoverOpen || openOverflowDayKey !== null) return;
+      if (
+        sheetOpen ||
+        syncPopoverOpen ||
+        openOverflowDayKey !== null ||
+        quickCreateDayKey !== null ||
+        openRescheduleEntryId !== null
+      ) {
+        return;
+      }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (target) {
@@ -1322,6 +1702,18 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
         const now = startOfDay(new Date());
         setCursorDate(now);
         setSelectedDay(now);
+      } else if (e.code === 'KeyN') {
+        e.preventDefault();
+        openCreateSheetForDay(selectedDay);
+      } else if (e.key === 'Escape' && selectedEntryId) {
+        e.preventDefault();
+        setSelectedEntryId(null);
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedEntryId) {
+        const selectedEntry = combinedEntries.find((entry) => entry.id === selectedEntryId);
+        if (selectedEntry && !selectedEntry.isRecurringInstance) {
+          e.preventDefault();
+          void handleDeleteEntryWithUndo(selectedEntry);
+        }
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         shiftPeriod(-1);
@@ -1344,13 +1736,37 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [sheetOpen, syncPopoverOpen, openOverflowDayKey, shiftPeriod, switchCalendarMode]);
+  }, [
+    sheetOpen,
+    syncPopoverOpen,
+    openOverflowDayKey,
+    quickCreateDayKey,
+    openRescheduleEntryId,
+    selectedEntryId,
+    selectedDay,
+    combinedEntries,
+    shiftPeriod,
+    switchCalendarMode,
+  ]);
 
   const agendaEntries = useMemo(() => {
-    if (!hidePastAgenda) return combinedEntries;
     const todayStart = today.getTime();
-    return combinedEntries.filter((e) => e.endAt >= todayStart || e.startAt >= todayStart);
-  }, [combinedEntries, hidePastAgenda, today]);
+    return combinedEntries.filter((e) => {
+      if (agendaFilter === 'events' && !e.sourceEvent) return false;
+      if (agendaFilter === 'tasks' && !e.sourceTask) return false;
+      if (agendaFilter === 'overdue') {
+        return (
+          !e.isRecurringInstance &&
+          (!e.sourceEvent?.recurrence || e.sourceEvent.recurrence === 'none') &&
+          isCalendarEntryOverdue(e, nowTickMs)
+        );
+      }
+      if (hidePastAgenda && e.endAt < todayStart && e.startAt < todayStart) {
+        return false;
+      }
+      return true;
+    });
+  }, [combinedEntries, hidePastAgenda, agendaFilter, today, nowTickMs]);
 
   const agendaGroups = useMemo(() => {
     const groups: Array<{ dayKey: string; label: string; items: CalendarDisplayEntry[] }> = [];
@@ -1455,7 +1871,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
 
       {/* Clean Navigation Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <div className="inline-flex items-center rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] p-0.5 shadow-2xs">
             <button
               type="button"
@@ -1467,6 +1883,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
             </button>
             <button
               type="button"
+              data-testid="calendar-today-btn"
               onClick={() => {
                 const now = startOfDay(new Date());
                 setCursorDate(now);
@@ -1486,12 +1903,35 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
             </button>
           </div>
           <h1 className="m-0 text-[19px] font-semibold tracking-tight">{monthLabel}</h1>
+
+          <div className="hidden sm:inline-flex items-center gap-1.5">
+            <span className="h-6 px-2 rounded-lg bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[11px] font-medium text-[var(--k-ink-secondary)] inline-flex items-center">
+              {todayCount > 0
+                ? tCal(locale, 'cal.summary.todayCount', { count: todayCount })
+                : tCal(locale, 'cal.summary.freeToday')}
+            </span>
+            {overdueEntries.length > 0 ? (
+              <button
+                type="button"
+                data-testid="calendar-overdue-pill"
+                onClick={() => {
+                  setAgendaFilter('overdue');
+                  switchCalendarMode('agenda');
+                }}
+                className="k-interactive h-6 px-2 rounded-lg bg-[var(--k-danger-soft)] border border-[var(--k-danger)]/35 text-[11px] font-semibold text-[var(--k-danger)] inline-flex items-center gap-1 cursor-pointer"
+              >
+                <WarningCircle weight="fill" className="w-3 h-3 shrink-0" />
+                <span>{tCal(locale, 'cal.overdue.count', { count: overdueEntries.length })}</span>
+              </button>
+            ) : null}
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <SegmentedControl<CalendarMode>
             value={mode}
             onChange={switchCalendarMode}
+            className="border-[var(--k-border-strong)]/80"
             options={[
               { value: 'month', label: t('cal.view.month'), icon: <CalendarBlank className="w-3.5 h-3.5" /> },
               { value: 'week', label: t('cal.view.week') },
@@ -1633,10 +2073,12 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
               {mode === 'month' ? (
                 <>
                   <div className="grid grid-cols-7 border-b border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/50">
-                    {weekdaysShort.map((wd) => (
+                    {weekdaysShort.map((wd, wdIdx) => (
                       <div
                         key={wd}
-                        className="py-2 text-center text-[11px] font-semibold text-[var(--k-ink-muted)] tracking-wider uppercase"
+                        className={`py-2 text-center text-[11px] font-semibold tracking-wider uppercase ${
+                          wdIdx >= 5 ? 'text-[var(--k-accent)]/80' : 'text-[var(--k-ink-muted)]'
+                        }`}
                       >
                         {wd}
                       </div>
@@ -1649,98 +2091,181 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                       const inMonth = day.getMonth() === cursorDate.getMonth();
                       const isToday = sameDay(day, today);
                       const isSelected = sameDay(day, selectedDay);
+                      const isWeekend = idx % 7 >= 5;
                       const isDragOver = dragOverDayKey === dayKey;
                       const dayEntries = entriesForDay(day);
                       const overflowCount = Math.max(0, dayEntries.length - 3);
                       return (
                         <div
                           key={`${day.getTime()}-${idx}`}
+                          data-testid={`calendar-month-cell-${dayKey}`}
                           onClick={() => setSelectedDay(startOfDay(day))}
                           onDoubleClick={() => openCreateSheetForDay(day)}
                           onDragOver={(e) => {
                             e.preventDefault();
-                            setDragOverDayKey(dayKey);
+                            e.dataTransfer.dropEffect = 'move';
+                            if (dragOverDayKey !== dayKey) setDragOverDayKey(dayKey);
                           }}
-                          onDragLeave={() => {
-                            if (dragOverDayKey === dayKey) setDragOverDayKey(null);
+                          onDragLeave={(e) => {
+                            if (!e.currentTarget.contains(e.relatedTarget as Node | null) && dragOverDayKey === dayKey) {
+                              setDragOverDayKey(null);
+                            }
                           }}
                           onDrop={(e) => {
                             e.preventDefault();
                             void handleDropOnDay(day, e.dataTransfer);
                           }}
-                          className={`group/cell relative min-h-[104px] p-1.5 border-[var(--k-border-hairline)] cursor-pointer transition-colors duration-120 overflow-hidden ${
+                          className={`group/cell relative min-h-[108px] p-1.5 border-[var(--k-border-hairline)] cursor-pointer transition-colors duration-120 overflow-hidden ${
                             (idx + 1) % 7 === 0 ? '' : 'border-r'
                           } ${idx >= 35 ? '' : 'border-b'} ${
+                            isToday ? 'border-t-2 border-t-[var(--k-accent)]' : ''
+                          } ${
                             isDragOver
                               ? 'bg-[var(--k-accent-soft)] ring-2 ring-inset ring-[var(--k-accent)]'
                               : isSelected
-                                ? 'bg-[var(--k-accent-soft)]/40 ring-1 ring-inset ring-[var(--k-accent)]/55'
-                                : 'hover:bg-[var(--k-bg-surface-2)]/40'
+                                ? 'bg-[var(--k-accent-soft)]/35 ring-1 ring-inset ring-[var(--k-accent)]/55'
+                                : isWeekend
+                                  ? 'bg-[var(--k-bg-surface-2)]/22 hover:bg-[var(--k-bg-surface-2)]/50'
+                                  : 'hover:bg-[var(--k-bg-surface-2)]/40'
                           } ${!inMonth ? 'opacity-40' : ''}`}
                         >
+                          {isDragOver ? (
+                            <div className="pointer-events-none absolute top-1.5 right-1.5 z-20 px-1.5 py-0.5 rounded-md bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[10px] font-semibold shadow-sm">
+                              {tCal(locale, 'cal.drop.moveTo', {
+                                date: day.toLocaleDateString(dateLocale, { day: 'numeric', month: 'short' }),
+                              })}
+                            </div>
+                          ) : null}
+
                           <div className="flex items-center justify-between px-0.5 mb-1">
                             <span
                               className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-[12px] font-medium ${
                                 isToday
-                                  ? 'bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] font-semibold'
+                                  ? 'bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] font-semibold shadow-xs'
                                   : isSelected
-                                    ? 'text-[var(--k-accent)] font-semibold'
-                                    : 'text-[var(--k-ink-secondary)]'
+                                    ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)] font-semibold'
+                                    : isWeekend
+                                      ? 'text-[var(--k-ink-muted)]'
+                                      : 'text-[var(--k-ink-secondary)]'
                               }`}
                             >
                               {day.getDate()}
                             </span>
 
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSelectedDay(startOfDay(day));
-                                openCreateSheetForDay(day);
+                            <CalendarQuickCreatePopover
+                              open={quickCreateDayKey === dayKey}
+                              onOpenChange={(nextOpen) => setQuickCreateDayKey(nextOpen ? dayKey : null)}
+                              day={day}
+                              onCreate={handleQuickCreateFromPopover}
+                              onOpenFullEditor={({ rawText, day: targetD, selectedTime, allDay: isAllDay, color: pickedColor }) => {
+                                const parsed = rawText
+                                  ? parseRussianEvent(rawText, Date.now(), targetD.getTime(), locale)
+                                  : null;
+                                openCreateSheetForDay(targetD, {
+                                  title: parsed?.title || rawText,
+                                  dateStr: toLocalDateInput(parsed?.startAt ?? targetD.getTime()),
+                                  startTime: selectedTime || (parsed && !parsed.allDay ? toLocalTimeInput(parsed.startAt) : '10:00'),
+                                  allDay: isAllDay || Boolean(parsed?.allDay && !selectedTime),
+                                  hasEndTime: Boolean(parsed?.hasEndTime || selectedTime),
+                                  durationMin: parsed?.hasEndTime
+                                    ? Math.max(15, Math.round((parsed.endAt - parsed.startAt) / 60_000))
+                                    : selectedTime
+                                      ? 60
+                                      : undefined,
+                                  location: parsed?.location || '',
+                                  notes: parsed?.notes || '',
+                                  color: pickedColor,
+                                });
                               }}
-                              aria-label={t('cal.addDayAria', { day: day.getDate() })}
-                              className="opacity-0 group-hover/cell:opacity-100 w-5 h-5 rounded-md text-[var(--k-ink-muted)] hover:text-[var(--k-accent)] hover:bg-[var(--k-bg-surface-2)] inline-flex items-center justify-center transition-opacity cursor-pointer"
-                            >
-                              <Plus weight="bold" className="w-3 h-3" />
-                            </button>
-                          </div>
-
-                          <div className="space-y-1 overflow-hidden">
-                            {dayEntries.slice(0, 3).map((ev) => (
-                              <ContextMenuSurface key={ev.id} entries={buildEntryContextMenu(ev)}>
+                              trigger={
                                 <button
                                   type="button"
-                                  draggable={Boolean(ev.sourceEvent && !ev.isRecurringInstance)}
-                                  onDragStart={(e) => {
-                                    if (ev.sourceEvent && !ev.isRecurringInstance) {
-                                      e.dataTransfer.setData('text/kapsula-cal-event-id', ev.sourceEvent.id);
-                                      e.dataTransfer.effectAllowed = 'move';
-                                    }
-                                  }}
+                                  data-testid={`calendar-add-day-${dayKey}`}
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     setSelectedDay(startOfDay(day));
-                                    handleEntryClick(ev);
+                                    setQuickCreateDayKey((prev) => (prev === dayKey ? null : dayKey));
                                   }}
-                                  title={`${formatEntryTimeLabel(ev, dateLocale, t('common.allDay'))} ${ev.title}`}
-                                  className={`w-full text-left flex items-center gap-1.5 h-[22px] px-1.5 rounded-md text-[11px] bg-[var(--k-bg-surface-2)]/90 hover:bg-[var(--k-bg-surface-3)] transition-colors border-l-[2.5px] cursor-pointer overflow-hidden ${
-                                    ev.isDone ? 'opacity-50 line-through' : ''
-                                  }`}
-                                  style={{ borderLeftColor: ev.color }}
+                                  aria-label={t('cal.addDayAria', { day: day.getDate() })}
+                                  className={`${
+                                    quickCreateDayKey === dayKey
+                                      ? 'opacity-100 bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
+                                      : 'opacity-0 group-hover/cell:opacity-100 text-[var(--k-ink-muted)] hover:text-[var(--k-accent)] hover:bg-[var(--k-bg-surface-2)]'
+                                  } w-5 h-5 rounded-md inline-flex items-center justify-center transition-opacity cursor-pointer`}
                                 >
-                                  {ev.isReminderOnly ? (
-                                    <Bell weight="fill" className="w-2.5 h-2.5 text-[var(--k-amber)] shrink-0" />
-                                  ) : !ev.allDay ? (
-                                    <span className="k-mono text-[10px] text-[var(--k-ink-muted)] shrink-0">
-                                      {formatTimeShort(ev.startAt, dateLocale)}
-                                    </span>
-                                  ) : null}
-                                  <span className="truncate font-medium text-[var(--k-ink-primary)]">
-                                    {ev.title}
-                                  </span>
+                                  <Plus weight="bold" className="w-3 h-3" />
                                 </button>
-                              </ContextMenuSurface>
-                            ))}
+                              }
+                            />
+                          </div>
+
+                          <div className="space-y-1 overflow-hidden">
+                            {dayEntries.slice(0, 3).map((ev) => {
+                              const isDragging = draggingEntryId === ev.id;
+                              const isEntrySelected = selectedEntryId === ev.id;
+                              const isOverdue = isCalendarEntryOverdue(ev, nowTickMs);
+                              const canDrag = !ev.isRecurringInstance && Boolean(ev.sourceEvent || ev.sourceTask || ev.linkedItemId);
+                              return (
+                                <ContextMenuSurface key={ev.id} entries={buildEntryContextMenu(ev)}>
+                                  <div
+                                    role="button"
+                                    tabIndex={0}
+                                    data-testid={`calendar-month-event-${ev.id}`}
+                                    draggable={canDrag}
+                                    onDragStart={(e) => startEntryDrag(ev, e)}
+                                    onDragEnd={endEntryDrag}
+                                    onFocus={() => setSelectedEntryId(ev.id)}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setSelectedDay(startOfDay(day));
+                                      setSelectedEntryId(ev.id);
+                                      handleEntryClick(ev);
+                                    }}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter' || e.key === ' ') {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        setSelectedDay(startOfDay(day));
+                                        setSelectedEntryId(ev.id);
+                                        handleEntryClick(ev);
+                                      }
+                                    }}
+                                    title={`${formatEntryTimeLabel(ev, dateLocale, t('common.allDay'))} ${ev.title}`}
+                                    className={`group/pill w-full text-left flex items-center gap-1 h-[22px] pl-1.5 pr-1 rounded-md text-[11px] bg-[var(--k-bg-surface-2)]/90 hover:bg-[var(--k-bg-surface-3)] transition-all border-l-[2.5px] cursor-pointer overflow-hidden ${
+                                      ev.isDone ? 'opacity-50 line-through' : ''
+                                    } ${isDragging ? 'opacity-40 scale-[0.98]' : ''} ${
+                                      isEntrySelected ? 'ring-1 ring-[var(--k-accent)]' : ''
+                                    }`}
+                                    style={{ borderLeftColor: isOverdue ? 'var(--k-danger)' : ev.color }}
+                                  >
+                                    {ev.isReminderOnly ? (
+                                      <Bell weight="fill" className="w-2.5 h-2.5 text-[var(--k-amber)] shrink-0" />
+                                    ) : !ev.allDay ? (
+                                      <span className="k-mono text-[10px] text-[var(--k-ink-muted)] shrink-0">
+                                        {formatTimeShort(ev.startAt, dateLocale)}
+                                      </span>
+                                    ) : null}
+                                    <span className="truncate font-medium text-[var(--k-ink-primary)] flex-1 min-w-0">
+                                      {ev.title}
+                                    </span>
+                                    {!ev.isRecurringInstance ? (
+                                      <button
+                                        type="button"
+                                        data-testid={`calendar-pill-delete-${ev.id}`}
+                                        aria-label={tCal(locale, 'cal.aria.quickDelete')}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          void handleDeleteEntryWithUndo(ev);
+                                        }}
+                                        className="hidden group-hover/pill:inline-flex focus:inline-flex w-4 h-4 rounded hover:bg-[var(--k-danger-soft)] text-[var(--k-ink-muted)] hover:text-[var(--k-danger)] items-center justify-center shrink-0 cursor-pointer"
+                                      >
+                                        <X weight="bold" className="w-2.5 h-2.5" />
+                                      </button>
+                                    ) : null}
+                                  </div>
+                                </ContextMenuSurface>
+                              );
+                            })}
                             {overflowCount > 0 ? (
                               <PopoverSurface
                                 open={openOverflowDayKey === dayKey}
@@ -1897,16 +2422,13 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                               <ContextMenuSurface key={`ad-${ev.id}`} entries={buildEntryContextMenu(ev)}>
                                 <button
                                   type="button"
-                                  draggable={Boolean(ev.sourceEvent && !ev.isRecurringInstance)}
-                                  onDragStart={(e) => {
-                                    if (ev.sourceEvent && !ev.isRecurringInstance) {
-                                      e.dataTransfer.setData('text/kapsula-cal-event-id', ev.sourceEvent.id);
-                                      e.dataTransfer.effectAllowed = 'move';
-                                    }
-                                  }}
+                                  draggable={!ev.isRecurringInstance && Boolean(ev.sourceEvent || ev.sourceTask || ev.linkedItemId)}
+                                  onDragStart={(e) => startEntryDrag(ev, e)}
+                                  onDragEnd={endEntryDrag}
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     setSelectedDay(startOfDay(day));
+                                    setSelectedEntryId(ev.id);
                                     handleEntryClick(ev);
                                   }}
                                   style={{
@@ -1915,7 +2437,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                                   }}
                                   className={`w-full text-left px-1.5 py-0.5 rounded-md border border-[var(--k-border-hairline)] border-l-[3px] text-[11px] font-medium truncate cursor-pointer hover:opacity-90 ${
                                     ev.isDone ? 'opacity-50 line-through' : 'text-[var(--k-ink-primary)]'
-                                  }`}
+                                  } ${draggingEntryId === ev.id ? 'opacity-40' : ''}`}
                                 >
                                   {ev.title}
                                 </button>
@@ -1995,10 +2517,28 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                             data-testid={`calendar-time-col-${dayKey}`}
                             onDragOver={(e) => {
                               e.preventDefault();
-                              setDragOverDayKey(dayKey);
+                              e.dataTransfer.dropEffect = 'move';
+                              const rect = e.currentTarget.getBoundingClientRect();
+                              const relY = Math.max(
+                                0,
+                                Math.min(24 * HOUR_ROW_PX - 15, e.clientY - rect.top)
+                              );
+                              const snappedMin = Math.min(
+                                23 * 60 + 30,
+                                Math.max(0, Math.round((relY / HOUR_ROW_PX) * 2) * 30)
+                              );
+                              if (dragOverDayKey !== dayKey) setDragOverDayKey(dayKey);
+                              setDragOverSlot((prev) =>
+                                prev && prev.dayKey === dayKey && prev.minute === snappedMin
+                                  ? prev
+                                  : { dayKey, minute: snappedMin }
+                              );
                             }}
-                            onDragLeave={() => {
-                              if (dragOverDayKey === dayKey) setDragOverDayKey(null);
+                            onDragLeave={(e) => {
+                              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                                if (dragOverDayKey === dayKey) setDragOverDayKey(null);
+                                setDragOverSlot((prev) => (prev?.dayKey === dayKey ? null : prev));
+                              }
                             }}
                             onDrop={(e) => {
                               e.preventDefault();
@@ -2082,6 +2622,23 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                               </div>
                             ) : null}
 
+                            {/* Live Drag-Drop Slot Preview */}
+                            {dragOverSlot && dragOverSlot.dayKey === dayKey ? (
+                              <div
+                                style={{
+                                  top: `${(dragOverSlot.minute / 60) * HOUR_ROW_PX + 1}px`,
+                                  height: `${HOUR_ROW_PX - 2}px`,
+                                }}
+                                className="pointer-events-none absolute left-1 right-1 z-30 rounded-lg border-2 border-dashed border-[var(--k-accent)] bg-[var(--k-accent-soft)]/75 px-1.5 py-0.5 text-[10.5px] k-mono font-semibold text-[var(--k-accent)]"
+                              >
+                                {tCal(locale, 'cal.drop.moveToSlot', {
+                                  time: `${String(Math.floor(dragOverSlot.minute / 60)).padStart(2, '0')}:${String(
+                                    dragOverSlot.minute % 60
+                                  ).padStart(2, '0')}`,
+                                })}
+                              </div>
+                            ) : null}
+
                             {/* Live Current Time Line */}
                             {isToday ? (
                               <div
@@ -2114,13 +2671,10 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                                     type="button"
                                     data-testid={`calendar-timed-event-${ev.id}`}
                                     title={`${formatEntryTimeLabel(ev, dateLocale, t('common.allDay'))} · ${ev.title}`}
-                                    draggable={Boolean(ev.sourceEvent && !ev.isRecurringInstance)}
-                                    onDragStart={(e) => {
-                                      if (ev.sourceEvent && !ev.isRecurringInstance) {
-                                        e.dataTransfer.setData('text/kapsula-cal-event-id', ev.sourceEvent.id);
-                                        e.dataTransfer.effectAllowed = 'move';
-                                      }
-                                    }}
+                                    draggable={!ev.isRecurringInstance && Boolean(ev.sourceEvent || ev.sourceTask || ev.linkedItemId)}
+                                    onDragStart={(e) => startEntryDrag(ev, e)}
+                                    onDragEnd={endEntryDrag}
+                                    onFocus={() => setSelectedEntryId(ev.id)}
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       if (suppressNextEventClickRef.current) {
@@ -2128,6 +2682,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                                         return;
                                       }
                                       setSelectedDay(startOfDay(day));
+                                      setSelectedEntryId(ev.id);
                                       handleEntryClick(ev);
                                     }}
                                     style={{
@@ -2146,6 +2701,8 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                                       isNarrowWeekCol ? 'px-1 py-0.5' : 'px-1.5 py-1'
                                     } text-left overflow-hidden hover:opacity-95 transition-opacity duration-140 cursor-pointer ${
                                       ev.isDone ? 'opacity-50 line-through' : ''
+                                    } ${draggingEntryId === ev.id ? 'opacity-40' : ''} ${
+                                      selectedEntryId === ev.id ? 'ring-1 ring-[var(--k-accent)]' : ''
                                     }`}
                                   >
                                     <div
@@ -2201,14 +2758,49 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                 </div>
               ) : (
                 <div className="flex flex-col min-h-[380px]">
-                  <div className="flex items-center justify-end px-4 py-2 border-b border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/40">
-                    <button
-                      type="button"
-                      onClick={() => setHidePastAgenda((v) => !v)}
-                      className="k-interactive text-[11.5px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
-                    >
-                      {hidePastAgenda ? t('cal.agenda.showPast') : t('cal.agenda.hidePast')}
-                    </button>
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/40">
+                    <div className="flex items-center gap-1">
+                      {(
+                        [
+                          ['all', tCal(locale, 'cal.agenda.filterAll')],
+                          ['events', tCal(locale, 'cal.agenda.filterEvents')],
+                          ['tasks', tCal(locale, 'cal.agenda.filterTasks')],
+                          ['overdue', tCal(locale, 'cal.agenda.filterOverdue')],
+                        ] as const
+                      ).map(([fId, fLabel]) => {
+                        const active = agendaFilter === fId;
+                        return (
+                          <button
+                            key={fId}
+                            type="button"
+                            data-testid={`calendar-agenda-filter-${fId}`}
+                            onClick={() => setAgendaFilter(fId)}
+                            className={`k-interactive h-6.5 px-2.5 rounded-lg text-[11.5px] font-medium cursor-pointer transition-colors inline-flex items-center gap-1 ${
+                              active
+                                ? fId === 'overdue'
+                                  ? 'bg-[var(--k-danger-soft)] text-[var(--k-danger)] border border-[var(--k-danger)]/35'
+                                  : 'bg-[var(--k-accent-soft)] text-[var(--k-accent)] border border-[var(--k-accent)]/35'
+                                : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] border border-transparent'
+                            }`}
+                          >
+                            <span>{fLabel}</span>
+                            {fId === 'overdue' && overdueEntries.length > 0 ? (
+                              <span className="k-mono text-[10px] font-semibold">{overdueEntries.length}</span>
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {agendaFilter !== 'overdue' ? (
+                      <button
+                        type="button"
+                        onClick={() => setHidePastAgenda((v) => !v)}
+                        className="k-interactive text-[11.5px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
+                      >
+                        {hidePastAgenda ? t('cal.agenda.showPast') : t('cal.agenda.hidePast')}
+                      </button>
+                    ) : null}
                   </div>
                   <div
                     data-testid="calendar-agenda-list"
@@ -2217,7 +2809,9 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                     {agendaGroups.length === 0 ? (
                       <div className="py-16 text-center space-y-2">
                         <div className="text-[14px] font-medium text-[var(--k-ink-secondary)]">
-                          {t('cal.emptyPeriod')}
+                          {agendaFilter === 'all'
+                            ? t('cal.emptyPeriod')
+                            : tCal(locale, 'cal.agenda.emptyFiltered')}
                         </div>
                         <button
                           type="button"
@@ -2234,78 +2828,150 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                           <div className="sticky top-0 z-10 px-4 py-1.5 bg-[var(--k-bg-surface-2)]/95 backdrop-blur-sm text-[11px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
                             {group.label}
                           </div>
-                          {group.items.map((ev) => (
-                            <ContextMenuSurface key={ev.id} entries={buildEntryContextMenu(ev)}>
-                              <div
-                                onClick={() => handleEntryClick(ev)}
-                                className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-[var(--k-bg-surface-2)]/60 transition-colors cursor-pointer"
-                              >
-                                <div className="flex items-center gap-3 min-w-0">
-                                  {ev.sourceEvent ? (
-                                    <div onClick={(e) => e.stopPropagation()} className="shrink-0">
-                                      <AnimatedCheckbox
-                                        size="sm"
-                                        checked={ev.isDone}
-                                        onChange={() => void handleToggleEventDone(ev.sourceEvent!)}
+                          {group.items.map((ev) => {
+                            const isOverdue = isCalendarEntryOverdue(ev, nowTickMs);
+                            const isSelectedRow = selectedEntryId === ev.id;
+                            const rescheduleKey = `ag-${ev.id}`;
+                            return (
+                              <ContextMenuSurface key={ev.id} entries={buildEntryContextMenu(ev)}>
+                                <div
+                                  data-testid={`calendar-agenda-row-${ev.id}`}
+                                  tabIndex={0}
+                                  onFocus={() => setSelectedEntryId(ev.id)}
+                                  onClick={() => {
+                                    setSelectedEntryId(ev.id);
+                                    handleEntryClick(ev);
+                                  }}
+                                  className={`group/agrow flex items-center justify-between gap-3 px-4 py-3 hover:bg-[var(--k-bg-surface-2)]/60 transition-colors cursor-pointer ${
+                                    isSelectedRow ? 'bg-[var(--k-accent-soft)]/25' : ''
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    {ev.sourceEvent ? (
+                                      <div onClick={(e) => e.stopPropagation()} className="shrink-0">
+                                        <AnimatedCheckbox
+                                          size="sm"
+                                          checked={ev.isDone}
+                                          onChange={() => void handleToggleEventDone(ev.sourceEvent!)}
+                                        />
+                                      </div>
+                                    ) : ev.sourceTask ? (
+                                      <div onClick={(e) => e.stopPropagation()} className="shrink-0">
+                                        <AnimatedCheckbox
+                                          size="sm"
+                                          checked={ev.isDone}
+                                          onChange={() => void handleToggleVaultTaskEntry(ev.sourceTask!)}
+                                        />
+                                      </div>
+                                    ) : (
+                                      <span
+                                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                                        style={{ backgroundColor: ev.color }}
                                       />
-                                    </div>
-                                  ) : ev.sourceTask ? (
-                                    <div onClick={(e) => e.stopPropagation()} className="shrink-0">
-                                      <AnimatedCheckbox
-                                        size="sm"
-                                        checked={ev.isDone}
-                                        onChange={() => void handleToggleVaultTaskEntry(ev.sourceTask!)}
-                                      />
-                                    </div>
-                                  ) : (
-                                    <span
-                                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                                      style={{ backgroundColor: ev.color }}
-                                    />
-                                  )}
-                                  <div className="min-w-0">
-                                    <div
-                                      className={`text-[13.5px] font-medium truncate ${
-                                        ev.isDone ? 'line-through text-[var(--k-ink-muted)]' : ''
-                                      }`}
-                                    >
-                                      {ev.title}
-                                    </div>
-                                    <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-[var(--k-ink-muted)]">
-                                      <span className="k-mono">
-                                        {formatEntryTimeLabel(ev, dateLocale, t('common.allDay'))}
-                                      </span>
-                                      {ev.location ? (
-                                        <span className="inline-flex items-center gap-1 truncate max-w-[200px]">
-                                          <MapPin className="w-3 h-3 shrink-0" />
-                                          {ev.location}
+                                    )}
+                                    <div className="min-w-0">
+                                      <div className="flex items-center gap-2 min-w-0">
+                                        <span
+                                          className={`text-[13.5px] font-medium truncate ${
+                                            ev.isDone ? 'line-through text-[var(--k-ink-muted)]' : ''
+                                          }`}
+                                        >
+                                          {ev.title}
                                         </span>
-                                      ) : null}
-                                      {ev.checklistTotal > 0 ? (
-                                        <span className="inline-flex items-center gap-1">
-                                          <ListChecks className="w-3 h-3" />
-                                          {ev.checklistDone}/{ev.checklistTotal}
+                                        {isOverdue ? (
+                                          <span className="px-1.5 py-0.5 rounded-md bg-[var(--k-danger-soft)] text-[var(--k-danger)] text-[10px] font-semibold shrink-0">
+                                            {tCal(locale, 'cal.overdue.badge')}
+                                          </span>
+                                        ) : null}
+                                      </div>
+                                      <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-[var(--k-ink-muted)]">
+                                        <span className="k-mono">
+                                          {formatEntryTimeLabel(ev, dateLocale, t('common.allDay'))}
                                         </span>
-                                      ) : null}
+                                        {ev.location ? (
+                                          <span className="inline-flex items-center gap-1 truncate max-w-[200px]">
+                                            <MapPin className="w-3 h-3 shrink-0" />
+                                            {ev.location}
+                                          </span>
+                                        ) : null}
+                                        {ev.checklistTotal > 0 ? (
+                                          <span className="inline-flex items-center gap-1">
+                                            <ListChecks className="w-3 h-3" />
+                                            {ev.checklistDone}/{ev.checklistTotal}
+                                          </span>
+                                        ) : null}
+                                      </div>
                                     </div>
                                   </div>
-                                </div>
 
-                                {ev.linkedItemId ? (
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      onOpenItem(ev.linkedItemId!);
-                                    }}
-                                    className="k-interactive text-[11.5px] text-[var(--k-accent)] hover:underline shrink-0 cursor-pointer"
+                                  <div
+                                    className="flex items-center gap-1 shrink-0"
+                                    onClick={(e) => e.stopPropagation()}
                                   >
-                                    {t('cal.openItem')}
-                                  </button>
-                                ) : null}
-                              </div>
-                            </ContextMenuSurface>
-                          ))}
+                                    {ev.linkedItemId ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => onOpenItem(ev.linkedItemId!)}
+                                        className="k-interactive text-[11.5px] text-[var(--k-accent)] hover:underline mr-1 shrink-0 cursor-pointer"
+                                      >
+                                        {t('cal.openItem')}
+                                      </button>
+                                    ) : null}
+                                    {!ev.isRecurringInstance ? (
+                                      <div
+                                        className={`flex items-center gap-0.5 transition-opacity ${
+                                          openRescheduleEntryId === rescheduleKey
+                                            ? 'opacity-100'
+                                            : 'opacity-0 group-hover/agrow:opacity-100 focus-within:opacity-100'
+                                        }`}
+                                      >
+                                        <CalendarQuickReschedulePopover
+                                          open={openRescheduleEntryId === rescheduleKey}
+                                          onOpenChange={(next) =>
+                                            setOpenRescheduleEntryId(next ? rescheduleKey : null)
+                                          }
+                                          currentStartAt={ev.startAt}
+                                          onReschedule={(targetDay) => handleRescheduleEntryToDay(ev, targetDay)}
+                                          trigger={
+                                            <button
+                                              type="button"
+                                              data-testid={`agenda-reschedule-btn-${ev.id}`}
+                                              aria-label={tCal(locale, 'cal.aria.quickReschedule')}
+                                              title={tCal(locale, 'cal.aria.quickReschedule')}
+                                              className="k-interactive w-7 h-7 rounded-lg text-[var(--k-ink-muted)] hover:text-[var(--k-accent)] hover:bg-[var(--k-accent-soft)] inline-flex items-center justify-center cursor-pointer"
+                                            >
+                                              <CalendarCheck className="w-3.5 h-3.5" />
+                                            </button>
+                                          }
+                                        />
+                                        {ev.sourceEvent ? (
+                                          <button
+                                            type="button"
+                                            aria-label={tCal(locale, 'cal.aria.quickEdit')}
+                                            title={tCal(locale, 'cal.aria.quickEdit')}
+                                            onClick={() => openViewSheet(ev.sourceEvent!, 'edit')}
+                                            className="k-interactive w-7 h-7 rounded-lg text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-3)] inline-flex items-center justify-center cursor-pointer"
+                                          >
+                                            <PencilSimple className="w-3.5 h-3.5" />
+                                          </button>
+                                        ) : null}
+                                        <button
+                                          type="button"
+                                          data-testid={`agenda-delete-btn-${ev.id}`}
+                                          aria-label={tCal(locale, 'cal.aria.quickDelete')}
+                                          title={tCal(locale, 'cal.aria.quickDelete')}
+                                          onClick={() => void handleDeleteEntryWithUndo(ev)}
+                                          className="k-interactive w-7 h-7 rounded-lg text-[var(--k-ink-muted)] hover:text-[var(--k-danger)] hover:bg-[var(--k-danger-soft)] inline-flex items-center justify-center cursor-pointer"
+                                        >
+                                          <Trash className="w-3.5 h-3.5" />
+                                        </button>
+                                      </div>
+                                    ) : null}
+                                  </div>
+                                </div>
+                              </ContextMenuSurface>
+                            );
+                          })}
                         </div>
                       ))
                     )}
@@ -2351,15 +3017,31 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                 </button>
               </div>
             ) : (
-              <div className="space-y-2 max-h-[210px] overflow-y-auto pr-0.5">
+              <div className="space-y-2 max-h-[250px] overflow-y-auto pr-0.5">
                 {selectedDayEntries.map((entry) => {
                   const linkedNote = entry.linkedItemId ? itemMap.get(entry.linkedItemId) : undefined;
+                  const isOverdue = isCalendarEntryOverdue(entry, nowTickMs);
+                  const isSelectedCard = selectedEntryId === entry.id;
+                  const rescheduleKey = `day-${entry.id}`;
+                  const canDrag = !entry.isRecurringInstance && Boolean(entry.sourceEvent || entry.sourceTask || entry.linkedItemId);
                   return (
                     <ContextMenuSurface key={entry.id} entries={buildEntryContextMenu(entry)}>
                       <div
                         data-testid={`calendar-day-entry-${entry.id}`}
-                        onClick={() => handleEntryClick(entry)}
-                        className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/70 hover:border-[var(--k-border-strong)] p-3 space-y-2 transition-colors cursor-pointer"
+                        tabIndex={0}
+                        draggable={canDrag}
+                        onDragStart={(e) => startEntryDrag(entry, e)}
+                        onDragEnd={endEntryDrag}
+                        onFocus={() => setSelectedEntryId(entry.id)}
+                        onClick={() => {
+                          setSelectedEntryId(entry.id);
+                          handleEntryClick(entry);
+                        }}
+                        className={`group/daycard rounded-xl border bg-[var(--k-bg-surface-2)]/70 hover:border-[var(--k-border-strong)] p-3 space-y-2 transition-all cursor-pointer ${
+                          isSelectedCard
+                            ? 'border-[var(--k-accent)]/65 ring-1 ring-[var(--k-accent)]/35'
+                            : 'border-[var(--k-border-hairline)]'
+                        } ${draggingEntryId === entry.id ? 'opacity-45 scale-[0.98]' : ''}`}
                       >
                         <div className="flex items-start gap-2.5">
                           {entry.sourceEvent ? (
@@ -2385,62 +3067,187 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                             />
                           )}
 
-                        <div className="flex-1 min-w-0 space-y-1">
-                          <div
-                            className={`text-[13.5px] font-semibold leading-snug ${
-                              entry.isDone ? 'line-through text-[var(--k-ink-muted)]' : 'text-[var(--k-ink-primary)]'
-                            }`}
-                          >
-                            {entry.title}
-                          </div>
+                          <div className="flex-1 min-w-0 space-y-1">
+                            <div className="flex items-start justify-between gap-1.5">
+                              <div
+                                className={`text-[13.5px] font-semibold leading-snug break-words min-w-0 ${
+                                  entry.isDone ? 'line-through text-[var(--k-ink-muted)]' : 'text-[var(--k-ink-primary)]'
+                                }`}
+                              >
+                                {entry.title}
+                              </div>
 
-                          <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-[var(--k-ink-muted)]">
-                            <span className="k-mono">{formatEntryTimeLabel(entry, dateLocale, t('common.allDay'))}</span>
-                            {entry.location ? (
-                              <span className="inline-flex items-center gap-1 truncate max-w-[170px]">
-                                <MapPin className="w-3 h-3 shrink-0" />
-                                <span className="truncate">{entry.location}</span>
-                              </span>
-                            ) : null}
-                            {entry.checklistTotal > 0 ? (
-                              <span className="inline-flex items-center gap-1 text-[var(--k-ink-secondary)]">
-                                <ListChecks className="w-3 h-3" />
-                                {entry.checklistDone}/{entry.checklistTotal}
-                              </span>
-                            ) : null}
+                              {!entry.isRecurringInstance ? (
+                                <div
+                                  onClick={(e) => e.stopPropagation()}
+                                  className={`flex items-center gap-0.5 shrink-0 -mr-1 -mt-0.5 transition-opacity ${
+                                    openRescheduleEntryId === rescheduleKey
+                                      ? 'opacity-100'
+                                      : 'opacity-0 group-hover/daycard:opacity-100 focus-within:opacity-100'
+                                  }`}
+                                >
+                                  <CalendarQuickReschedulePopover
+                                    open={openRescheduleEntryId === rescheduleKey}
+                                    onOpenChange={(next) =>
+                                      setOpenRescheduleEntryId(next ? rescheduleKey : null)
+                                    }
+                                    currentStartAt={entry.startAt}
+                                    onReschedule={(targetDay) => handleRescheduleEntryToDay(entry, targetDay)}
+                                    trigger={
+                                      <button
+                                        type="button"
+                                        data-testid={`day-entry-reschedule-${entry.id}`}
+                                        aria-label={tCal(locale, 'cal.aria.quickReschedule')}
+                                        title={tCal(locale, 'cal.aria.quickReschedule')}
+                                        className="k-interactive w-6.5 h-6.5 rounded-lg text-[var(--k-ink-muted)] hover:text-[var(--k-accent)] hover:bg-[var(--k-accent-soft)] inline-flex items-center justify-center cursor-pointer"
+                                      >
+                                        <CalendarCheck className="w-3.5 h-3.5" />
+                                      </button>
+                                    }
+                                  />
+                                  {entry.sourceEvent ? (
+                                    <button
+                                      type="button"
+                                      data-testid={`day-entry-edit-${entry.id}`}
+                                      aria-label={tCal(locale, 'cal.aria.quickEdit')}
+                                      title={tCal(locale, 'cal.aria.quickEdit')}
+                                      onClick={() => openViewSheet(entry.sourceEvent!, 'edit')}
+                                      className="k-interactive w-6.5 h-6.5 rounded-lg text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-3)] inline-flex items-center justify-center cursor-pointer"
+                                    >
+                                      <PencilSimple className="w-3.5 h-3.5" />
+                                    </button>
+                                  ) : null}
+                                  <button
+                                    type="button"
+                                    data-testid={`day-entry-delete-${entry.id}`}
+                                    aria-label={tCal(locale, 'cal.aria.quickDelete')}
+                                    title={tCal(locale, 'cal.aria.quickDelete')}
+                                    onClick={() => void handleDeleteEntryWithUndo(entry)}
+                                    className="k-interactive w-6.5 h-6.5 rounded-lg text-[var(--k-ink-muted)] hover:text-[var(--k-danger)] hover:bg-[var(--k-danger-soft)] inline-flex items-center justify-center cursor-pointer"
+                                  >
+                                    <Trash className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              ) : null}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-[var(--k-ink-muted)]">
+                              <span className="k-mono">{formatEntryTimeLabel(entry, dateLocale, t('common.allDay'))}</span>
+                              {isOverdue ? (
+                                <span className="px-1.5 py-0.2 rounded bg-[var(--k-danger-soft)] text-[var(--k-danger)] text-[10px] font-semibold">
+                                  {tCal(locale, 'cal.overdue.badge')}
+                                </span>
+                              ) : null}
+                              {entry.location ? (
+                                <span className="inline-flex items-center gap-1 truncate max-w-[170px]">
+                                  <MapPin className="w-3 h-3 shrink-0" />
+                                  <span className="truncate">{entry.location}</span>
+                                </span>
+                              ) : null}
+                              {entry.checklistTotal > 0 ? (
+                                <span className="inline-flex items-center gap-1 text-[var(--k-ink-secondary)]">
+                                  <ListChecks className="w-3 h-3" />
+                                  {entry.checklistDone}/{entry.checklistTotal}
+                                </span>
+                              ) : null}
+                            </div>
                           </div>
                         </div>
+
+                        {linkedNote || entry.attachmentsCount > 0 ? (
+                          <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[var(--k-border-hairline)]/70">
+                            {linkedNote ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onOpenItem(linkedNote.id);
+                                }}
+                                className="k-interactive inline-flex items-center gap-1 text-[11px] text-[var(--k-accent)] hover:underline cursor-pointer truncate max-w-[220px]"
+                              >
+                                <LinkSimple className="w-3 h-3 shrink-0" />
+                                <span className="truncate">{linkedNote.title}</span>
+                              </button>
+                            ) : null}
+                            {entry.attachmentsCount > 1 ? (
+                              <span className="text-[10.5px] text-[var(--k-ink-muted)]">
+                                {t('cal.overflowMore', { count: entry.attachmentsCount - 1 })}
+                              </span>
+                            ) : null}
+                          </div>
+                        ) : null}
                       </div>
-
-                      {linkedNote || entry.attachmentsCount > 0 ? (
-                        <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[var(--k-border-hairline)]/70">
-                          {linkedNote ? (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onOpenItem(linkedNote.id);
-                              }}
-                              className="k-interactive inline-flex items-center gap-1 text-[11px] text-[var(--k-accent)] hover:underline cursor-pointer truncate max-w-[220px]"
-                            >
-                              <LinkSimple className="w-3 h-3 shrink-0" />
-                              <span className="truncate">{linkedNote.title}</span>
-                            </button>
-                          ) : null}
-                          {entry.attachmentsCount > 1 ? (
-                            <span className="text-[10.5px] text-[var(--k-ink-muted)]">
-                              {t('cal.overflowMore', { count: entry.attachmentsCount - 1 })}
-                            </span>
-                          ) : null}
-                        </div>
-                      ) : null}
-                    </div>
                     </ContextMenuSurface>
                   );
                 })}
               </div>
             )}
           </div>
+
+          {/* Overdue Section — instant 1-click "To today" rescue or delete */}
+          {overdueEntries.length > 0 ? (
+            <div data-testid="calendar-overdue-section" className="p-4 space-y-2.5 bg-[var(--k-danger-soft)]/20">
+              <div className="flex items-center justify-between">
+                <div className="inline-flex items-center gap-1.5 text-[10.5px] uppercase tracking-wider text-[var(--k-danger)] font-semibold">
+                  <WarningCircle weight="fill" className="w-3.5 h-3.5" />
+                  <span>{tCal(locale, 'cal.overdue.heading')}</span>
+                </div>
+                <span className="k-mono text-[11px] font-semibold text-[var(--k-danger)]">
+                  {overdueEntries.length}
+                </span>
+              </div>
+
+              <div className="space-y-1.5 max-h-[165px] overflow-y-auto pr-0.5">
+                {overdueEntries.map((ev) => {
+                  const isAlreadyToday = sameDay(new Date(ev.startAt), today);
+                  const rescueTarget = isAlreadyToday ? addLocalDays(today, 1) : today;
+                  return (
+                    <ContextMenuSurface key={`ov-${ev.id}`} entries={buildEntryContextMenu(ev)}>
+                      <div
+                        data-testid={`calendar-overdue-entry-${ev.id}`}
+                        onClick={() => handleEntryClick(ev)}
+                        className="group/ovrow rounded-xl border border-[var(--k-danger)]/25 bg-[var(--k-bg-surface-1)] hover:border-[var(--k-danger)]/50 px-2.5 py-2 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[12.5px] font-medium truncate text-[var(--k-ink-primary)]">
+                            {ev.title}
+                          </div>
+                          <div className="k-mono text-[10.5px] text-[var(--k-danger)]">
+                            {new Date(ev.startAt).toLocaleDateString(dateLocale, {
+                              day: 'numeric',
+                              month: 'short',
+                            })}
+                            {!ev.allDay ? ` · ${formatTimeShort(ev.startAt, dateLocale)}` : ''}
+                          </div>
+                        </div>
+                        <div
+                          className="flex items-center gap-1 shrink-0"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            data-testid={`overdue-to-today-${ev.id}`}
+                            onClick={() => void handleRescheduleEntryToDay(ev, rescueTarget)}
+                            className="k-interactive h-6 px-2 rounded-md bg-[var(--k-accent-soft)] hover:bg-[var(--k-accent)] text-[var(--k-accent)] hover:text-[var(--k-ink-on-accent)] text-[10.5px] font-semibold cursor-pointer transition-colors"
+                          >
+                            {isAlreadyToday ? tCal(locale, 'cal.shift.tomorrow') : tCal(locale, 'cal.shift.toToday')}
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={tCal(locale, 'cal.aria.quickDelete')}
+                            onClick={() => void handleDeleteEntryWithUndo(ev)}
+                            className="k-interactive w-6 h-6 rounded-md text-[var(--k-ink-muted)] hover:text-[var(--k-danger)] hover:bg-[var(--k-danger-soft)] inline-flex items-center justify-center cursor-pointer"
+                          >
+                            <Trash className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </ContextMenuSurface>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
 
           {/* Upcoming 14 Days */}
           <div className="p-4 space-y-2.5">
@@ -2460,37 +3267,91 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                 {t('cal.noUpcoming14Days')}
               </div>
             ) : (
-              <div className="space-y-1.5 max-h-[155px] overflow-y-auto pr-0.5">
-                {upcomingEntries.map((ev) => (
-                  <button
-                    key={`up-${ev.id}`}
-                    type="button"
-                    onClick={() => {
-                      const d = startOfDay(new Date(ev.startAt));
-                      setSelectedDay(d);
-                      setCursorDate(new Date(d.getFullYear(), d.getMonth(), 1));
-                      handleEntryClick(ev);
-                    }}
-                    className="w-full text-left rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/50 hover:bg-[var(--k-bg-surface-2)] px-2.5 py-2 flex items-center justify-between gap-2 transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className="w-2 h-2 rounded-full shrink-0"
-                        style={{ backgroundColor: ev.color }}
-                      />
-                      <span className="text-[12.5px] font-medium truncate text-[var(--k-ink-primary)]">
-                        {ev.title}
-                      </span>
-                    </div>
-                    <span className="k-mono text-[11px] text-[var(--k-ink-muted)] shrink-0">
-                      {new Date(ev.startAt).toLocaleDateString(dateLocale, {
-                        day: 'numeric',
-                        month: 'short',
-                      })}
-                      {!ev.allDay ? ` · ${formatTimeShort(ev.startAt, dateLocale)}` : ''}
-                    </span>
-                  </button>
-                ))}
+              <div className="space-y-1.5 max-h-[165px] overflow-y-auto pr-0.5">
+                {upcomingEntries.map((ev) => {
+                  const rescheduleKey = `up-${ev.id}`;
+                  return (
+                    <ContextMenuSurface key={`up-${ev.id}`} entries={buildEntryContextMenu(ev)}>
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => {
+                          const d = startOfDay(new Date(ev.startAt));
+                          setSelectedDay(d);
+                          setCursorDate(new Date(d.getFullYear(), d.getMonth(), 1));
+                          setSelectedEntryId(ev.id);
+                          handleEntryClick(ev);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            const d = startOfDay(new Date(ev.startAt));
+                            setSelectedDay(d);
+                            setCursorDate(new Date(d.getFullYear(), d.getMonth(), 1));
+                            setSelectedEntryId(ev.id);
+                            handleEntryClick(ev);
+                          }
+                        }}
+                        className="group/uprow w-full text-left rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/50 hover:bg-[var(--k-bg-surface-2)] px-2.5 py-2 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{ backgroundColor: ev.color }}
+                          />
+                          <span className="text-[12.5px] font-medium truncate text-[var(--k-ink-primary)]">
+                            {ev.title}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <span className="k-mono text-[11px] text-[var(--k-ink-muted)] group-hover/uprow:hidden">
+                            {new Date(ev.startAt).toLocaleDateString(dateLocale, {
+                              day: 'numeric',
+                              month: 'short',
+                            })}
+                            {!ev.allDay ? ` · ${formatTimeShort(ev.startAt, dateLocale)}` : ''}
+                          </span>
+                          {!ev.isRecurringInstance ? (
+                            <div
+                              onClick={(e) => e.stopPropagation()}
+                              className={`${
+                                openRescheduleEntryId === rescheduleKey
+                                  ? 'flex'
+                                  : 'hidden group-hover/uprow:flex'
+                              } items-center gap-0.5`}
+                            >
+                              <CalendarQuickReschedulePopover
+                                open={openRescheduleEntryId === rescheduleKey}
+                                onOpenChange={(next) =>
+                                  setOpenRescheduleEntryId(next ? rescheduleKey : null)
+                                }
+                                currentStartAt={ev.startAt}
+                                onReschedule={(targetDay) => handleRescheduleEntryToDay(ev, targetDay)}
+                                trigger={
+                                  <button
+                                    type="button"
+                                    aria-label={tCal(locale, 'cal.aria.quickReschedule')}
+                                    className="k-interactive w-6 h-6 rounded-md text-[var(--k-ink-muted)] hover:text-[var(--k-accent)] hover:bg-[var(--k-accent-soft)] inline-flex items-center justify-center cursor-pointer"
+                                  >
+                                    <CalendarCheck className="w-3.5 h-3.5" />
+                                  </button>
+                                }
+                              />
+                              <button
+                                type="button"
+                                aria-label={tCal(locale, 'cal.aria.quickDelete')}
+                                onClick={() => void handleDeleteEntryWithUndo(ev)}
+                                className="k-interactive w-6 h-6 rounded-md text-[var(--k-ink-muted)] hover:text-[var(--k-danger)] hover:bg-[var(--k-danger-soft)] inline-flex items-center justify-center cursor-pointer"
+                              >
+                                <Trash className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          ) : null}
+                        </div>
+                      </div>
+                    </ContextMenuSurface>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -2576,6 +3437,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
         open={sheetOpen}
         event={activeEvent}
         seed={sheetSeed}
+        initialMode={sheetInitialMode}
         vaultItems={items}
         onClose={() => {
           setSheetOpen(false);
@@ -2583,6 +3445,8 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
         }}
         onSave={handleSaveSheet}
         onQuickPatchEvent={handleQuickPatchEvent}
+        onReschedule={handleRescheduleEventToDay}
+        onDuplicate={handleDuplicateEvent}
         onDelete={handleDeleteEvent}
         onToggleDone={handleToggleEventDone}
         onOpenVaultItem={(id) => {

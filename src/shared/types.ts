@@ -94,6 +94,89 @@ export interface TaskBoardColumn {
   icon?: string;
 }
 
+export interface TaskFolder {
+  id: string;
+  name: string;
+  color: string;
+  icon: string;
+  orbitId: string | null;
+  sortOrder: number;
+  createdAt: number;
+  updatedAt: number;
+  deletedAt: number | null;
+}
+
+export interface TaskFolderInput {
+  name: string;
+  color?: string;
+  icon?: string;
+  orbitId?: string | null;
+}
+
+export interface TaskFolderUpdateInput {
+  name?: string;
+  color?: string;
+  icon?: string;
+  orbitId?: string | null;
+  sortOrder?: number;
+}
+
+export interface TaskLabel {
+  id: string;
+  name: string;
+  color: string;
+  scopeOrbitId: string | null;
+  scopeFolderId: string | null;
+  sortOrder: number;
+  createdAt: number;
+  updatedAt: number;
+  deletedAt: number | null;
+}
+
+export interface TaskLabelInput {
+  name: string;
+  color?: string;
+  scopeOrbitId?: string | null;
+  scopeFolderId?: string | null;
+}
+
+export interface TaskLabelUpdateInput {
+  name?: string;
+  color?: string;
+  scopeOrbitId?: string | null;
+  scopeFolderId?: string | null;
+  sortOrder?: number;
+}
+
+export interface TaskAttachment {
+  id: string;
+  filename: string;
+  originalName: string;
+  mimeType: string;
+  size: number;
+  kind: 'image' | 'file';
+  thumbFilename?: string;
+  addedAt: number;
+}
+
+export interface TaskLink {
+  id: string;
+  url: string;
+  title?: string;
+  domain?: string;
+  faviconUrl?: string | null;
+  ogImageUrl?: string | null;
+  addedAt: number;
+}
+
+export interface TaskUnfurlLinkResult {
+  url: string;
+  title: string;
+  domain: string;
+  faviconUrl: string | null;
+  ogImageUrl: string | null;
+}
+
 export interface TaskBoardItemMeta {
   columnId: string;
   prevColumnId?: string;
@@ -102,6 +185,11 @@ export interface TaskBoardItemMeta {
   priority?: TaskPriority;
   dueAt?: number | null;
   notes?: string;
+  folderId?: string | null;
+  attachments?: TaskAttachment[];
+  links?: TaskLink[];
+  tags?: string[];
+  labelIds?: string[];
   textHash?: string;
 }
 
@@ -569,6 +657,11 @@ export interface VaultTaskEntry {
   priority?: TaskPriority;
   dueAt?: number | null;
   notes?: string;
+  folderId?: string | null;
+  attachments?: TaskAttachment[];
+  links?: TaskLink[];
+  tags?: string[];
+  labelIds?: string[];
   isStandaloneTask?: boolean;
   focusBoardId?: string | null;
 }
@@ -577,10 +670,15 @@ export interface CreateTaskInput {
   text: string;
   orbit?: string | null;
   focusBoardId?: string | null;
+  folderId?: string | null;
   columnId?: string;
   priority?: TaskPriority;
   dueAt?: number | null;
   notes?: string;
+  attachments?: TaskAttachment[];
+  links?: TaskLink[];
+  tags?: string[];
+  labelIds?: string[];
 }
 
 export type SynthesizeMode = 'spec' | 'tasks' | 'table';
@@ -848,7 +946,10 @@ export interface BulkUpdateTasksMetaInput {
   dueAt?: number | null;
   columnId?: string;
   focusBoardId?: string | null;
+  folderId?: string | null;
   notes?: string | null;
+  tags?: string[];
+  labelIds?: string[];
 }
 
 export interface BulkTasksMutationResult {

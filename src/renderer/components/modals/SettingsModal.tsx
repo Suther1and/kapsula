@@ -533,21 +533,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       maxWidthClass="max-w-[860px]"
     >
       <div className="px-5 pt-3.5 pb-5 flex flex-col gap-4">
-        <SegmentedControl<Exclude<SettingsTab, 'general'>>
-          value={tab}
-          onChange={setTab}
-          size="sm"
-          fullWidth
-          options={[
-            { value: 'appearance', label: t('settings.tab.appearance'), icon: <LiveIcon icon={PaletteIcon} size={14} active={tab === 'appearance'} /> },
-            { value: 'sync', label: t('settings.tab.sync'), icon: <LiveIcon icon={CloudSyncIcon} size={14} active={tab === 'sync'} /> },
-            { value: 'security', label: t('settings.tab.security'), icon: <LiveIcon icon={ShieldCheckIcon} size={14} active={tab === 'security'} /> },
-            { value: 'ai', label: t('settings.tab.ai'), icon: <Cpu className="w-3.5 h-3.5" /> },
-            { value: 'integrations', label: t('settings.tab.integrations'), icon: <PlugsConnected className="w-3.5 h-3.5" /> },
-            { value: 'data', label: t('settings.tab.data'), icon: <Database className="w-3.5 h-3.5" /> },
-            { value: 'shortcuts', label: t('settings.tab.shortcuts'), icon: <Keyboard className="w-3.5 h-3.5" /> },
-          ]}
-        />
+        <div className="overflow-x-auto k-scroll-hidden -mx-1 px-1">
+          <SegmentedControl<Exclude<SettingsTab, 'general'>>
+            value={tab}
+            onChange={setTab}
+            size="sm"
+            fullWidth
+            className="min-w-max"
+            options={[
+              { value: 'appearance', label: t('settings.tab.appearance'), icon: <LiveIcon icon={PaletteIcon} size={14} active={tab === 'appearance'} /> },
+              { value: 'sync', label: t('settings.tab.sync'), icon: <LiveIcon icon={CloudSyncIcon} size={14} active={tab === 'sync'} /> },
+              { value: 'security', label: t('settings.tab.security'), icon: <LiveIcon icon={ShieldCheckIcon} size={14} active={tab === 'security'} /> },
+              { value: 'ai', label: t('settings.tab.ai'), icon: <Cpu className="w-3.5 h-3.5" /> },
+              { value: 'integrations', label: t('settings.tab.integrations'), icon: <PlugsConnected className="w-3.5 h-3.5" /> },
+              { value: 'data', label: t('settings.tab.data'), icon: <Database className="w-3.5 h-3.5" /> },
+              { value: 'shortcuts', label: t('settings.tab.shortcuts'), icon: <Keyboard className="w-3.5 h-3.5" /> },
+            ]}
+          />
+        </div>
 
         {/* Fixed-height tab body with crisp directional slide & zero modal height jump */}
         <div className="relative h-[460px] overflow-hidden">

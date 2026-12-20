@@ -30,9 +30,18 @@ import {
   extractWikiLinkTitles,
   getDefaultTaskBoardColumns,
   isDoneColumn,
+  mergeTaskFoldersByLww,
+  mergeTaskLabelsByLww,
   normalizeTaskTextHash,
   parseMarkdownTasks,
   reconcileTaskMeta,
+  resolveTaskFolderIconId,
+  sanitizeTaskAttachments,
+  sanitizeTaskColor,
+  sanitizeTaskFolderId,
+  sanitizeTaskLabelIds,
+  sanitizeTaskLinks,
+  sanitizeTaskTags,
   toggleMarkdownTaskInBody,
 } from '@shared/task-helpers';
 import type {
@@ -66,8 +75,16 @@ import type {
   OrbitDef,
   OrbitUpdateInput,
   SecretMeta,
+  TaskAttachment,
   TaskBoardColumn,
   TaskBoardItemMeta,
+  TaskFolder,
+  TaskFolderInput,
+  TaskFolderUpdateInput,
+  TaskLabel,
+  TaskLabelInput,
+  TaskLabelUpdateInput,
+  TaskLink,
   TaskPriority,
   VaultInventorySummary,
   VaultItem,
@@ -76,6 +93,7 @@ import type {
 } from '@shared/types';
 import {
   extractInlineMediaFilenames,
+  extractTaskMediaFilenames,
   type SyncedCalendarEventPayload,
   type SyncedFocusBoardPayload,
   type SyncedItemPayload,
@@ -1703,6 +1721,9 @@ export class VaultRepository {
     }
     for (const inlineFile of extractInlineMediaFilenames(row.body)) {
       refs.add(inlineFile);
+    }
+    for (const taskAttFile of extractTaskMediaFilenames(meta)) {
+      refs.add(taskAttFile);
     }
     return Array.from(refs);
   }
@@ -5239,6 +5260,408 @@ export class VaultRepository {
     return normalized;
   }
 
+  // ==================== Task Folders & Scoped Task Labels ====================
+
+  private rowToTaskFolder(row: {
+    id: string;
+    name: string;
+    color: string;
+    icon: string;
+    orbit_id: string | null;
+    sort_order: number;
+    created_at: number;
+    updated_at: number;
+    deleted_at: number | null;
+  }): TaskFolder {
+    return {
+      id: row.id,
+      name: row.name,
+      color: row.color || '#E86A33',
+      icon: resolveTaskFolderIconId(row.icon),
+      orbitId: row.orbit_id || null,
+      sortOrder: Number.isFinite(row.sort_order) ? row.sort_order : 0,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      deletedAt: row.deleted_at ?? null,
+    };
+  }
+
+  public listTaskFolders(opts?: { includeDeleted?: boolean }): TaskFolder[] {
+    const sql = opts?.includeDeleted
+      ? 'SELECT * FROM task_folders ORDER BY sort_order ASC, created_at ASC'
+      : 'SELECT * FROM task_folders WHERE deleted_at IS NULL ORDER BY sort_order ASC, created_at ASC';
+    const rows = this.db.prepare(sql).all() as Array<{
+      id: string;
+      name: string;
+      color: string;
+      icon: string;
+      orbit_id: string | null;
+      sort_order: number;
+      created_at: number;
+      updated_at: number;
+      deleted_at: number | null;
+    }>;
+    return rows.map((r) => this.rowToTaskFolder(r));
+  }
+
+  public createTaskFolder(input: TaskFolderInput): TaskFolder {
+    const name = String(input?.name ?? '').trim().slice(0, 80);
+    if (!name) {
+      throw new Error(
+        this.getLocale() === 'en'
+          ? 'Folder name cannot be empty'
+          : 'Название папки не может быть пустым'
+      );
+    }
+    const maxRow = this.db
+      .prepare('SELECT COALESCE(MAX(sort_order), -1) AS max_ord FROM task_folders WHERE deleted_at IS NULL')
+      .get() as { max_ord: number };
+    const id = `tf_${crypto.randomUUID().slice(0, 12)}`;
+    const now = Date.now();
+    const color = sanitizeTaskColor(input.color, '#E86A33');
+    const icon = resolveTaskFolderIconId(input.icon);
+    const orbitId = sanitizeTaskFolderId(input.orbitId);
+    const sortOrder = (Number(maxRow?.max_ord ?? -1) || 0) + 1;
+
+    this.inTx(() => {
+      this.db
+        .prepare(
+          `INSERT INTO task_folders (id, name, color, icon, orbit_id, sort_order, created_at, updated_at, deleted_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)`
+        )
+        .run(id, name, color, icon, orbitId, sortOrder, now, now);
+      this.bumpWorkspacePrefsSyncMeta();
+    });
+
+    return {
+      id,
+      name,
+      color,
+      icon,
+      orbitId,
+      sortOrder,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+    };
+  }
+
+  public updateTaskFolder(id: string, patch: TaskFolderUpdateInput): TaskFolder | null {
+    const existing = this.db
+      .prepare('SELECT * FROM task_folders WHERE id = ? AND deleted_at IS NULL')
+      .get(id) as
+      | {
+          id: string;
+          name: string;
+          color: string;
+          icon: string;
+          orbit_id: string | null;
+          sort_order: number;
+          created_at: number;
+          updated_at: number;
+          deleted_at: number | null;
+        }
+      | undefined;
+    if (!existing) return null;
+
+    const nextName =
+      patch.name !== undefined ? String(patch.name).trim().slice(0, 80) : existing.name;
+    if (!nextName) return null;
+    const nextColor =
+      patch.color !== undefined ? sanitizeTaskColor(patch.color, existing.color) : existing.color;
+    const nextIcon =
+      patch.icon !== undefined ? resolveTaskFolderIconId(patch.icon) : resolveTaskFolderIconId(existing.icon);
+    const nextOrbitId =
+      patch.orbitId !== undefined ? sanitizeTaskFolderId(patch.orbitId) : existing.orbit_id;
+    const nextSortOrder =
+      typeof patch.sortOrder === 'number' && Number.isFinite(patch.sortOrder)
+        ? Math.round(patch.sortOrder)
+        : existing.sort_order;
+    const now = this.monotonicTimestamp(existing.updated_at);
+
+    this.inTx(() => {
+      this.db
+        .prepare(
+          `UPDATE task_folders
+           SET name = ?, color = ?, icon = ?, orbit_id = ?, sort_order = ?, updated_at = ?
+           WHERE id = ?`
+        )
+        .run(nextName, nextColor, nextIcon, nextOrbitId, nextSortOrder, now, id);
+      this.bumpWorkspacePrefsSyncMeta();
+    });
+
+    return {
+      id: existing.id,
+      name: nextName,
+      color: nextColor,
+      icon: nextIcon,
+      orbitId: nextOrbitId,
+      sortOrder: nextSortOrder,
+      createdAt: existing.created_at,
+      updatedAt: now,
+      deletedAt: null,
+    };
+  }
+
+  public reorderTaskFolders(orderedIds: string[]): TaskFolder[] {
+    const active = this.listTaskFolders();
+    if (active.length === 0) return [];
+    const byId = new Map(active.map((f) => [f.id, f]));
+    const finalOrder: TaskFolder[] = [];
+    for (const rawId of orderedIds ?? []) {
+      const f = byId.get(rawId);
+      if (f) {
+        finalOrder.push(f);
+        byId.delete(rawId);
+      }
+    }
+    for (const rem of byId.values()) {
+      finalOrder.push(rem);
+    }
+    const now = Date.now();
+    this.inTx(() => {
+      const stmt = this.db.prepare(
+        'UPDATE task_folders SET sort_order = ?, updated_at = ? WHERE id = ?'
+      );
+      finalOrder.forEach((f, idx) => {
+        stmt.run(idx, Math.max(now, f.updatedAt + 1), f.id);
+      });
+      this.bumpWorkspacePrefsSyncMeta();
+    });
+    return this.listTaskFolders();
+  }
+
+  public deleteTaskFolder(id: string): boolean {
+    const existing = this.db
+      .prepare('SELECT id, updated_at FROM task_folders WHERE id = ? AND deleted_at IS NULL')
+      .get(id) as { id: string; updated_at: number } | undefined;
+    if (!existing) return false;
+    const now = this.monotonicTimestamp(existing.updated_at);
+
+    this.inTx(() => {
+      this.db
+        .prepare('UPDATE task_folders SET deleted_at = ?, updated_at = ? WHERE id = ?')
+        .run(now, now, id);
+
+      // Detach any tasks pointing to this deleted folder so they fall back cleanly to Inbox
+      const rows = this.db
+        .prepare(
+          `SELECT id, media_meta_json FROM items
+           WHERE deleted_at IS NULL AND purged_at IS NULL AND COALESCE(media_meta_json, '') LIKE ? ESCAPE '\\'`
+        )
+        .all(`%${escapeSqlLike(id)}%`) as Array<{ id: string; media_meta_json: string | null }>;
+      for (const row of rows) {
+        const meta = safeParseJson<MediaMeta | null>(row.media_meta_json, null);
+        if (!meta?.taskMeta) continue;
+        let changed = false;
+        const nextTaskMeta: Record<string, TaskBoardItemMeta> = { ...meta.taskMeta };
+        for (const [k, entry] of Object.entries(nextTaskMeta)) {
+          if (entry?.folderId === id) {
+            const copy = { ...entry };
+            delete copy.folderId;
+            nextTaskMeta[k] = copy;
+            changed = true;
+          }
+        }
+        if (changed) {
+          this.updateItem(row.id, { mediaMeta: { ...meta, taskMeta: nextTaskMeta } }, { preserveContentUpdatedAt: true });
+        }
+      }
+
+      // Unscope labels tied to this deleted folder (turn them into orbit-scoped or global labels)
+      this.db
+        .prepare('UPDATE task_labels SET scope_folder_id = NULL, updated_at = ? WHERE scope_folder_id = ?')
+        .run(now, id);
+
+      this.bumpWorkspacePrefsSyncMeta();
+    });
+    return true;
+  }
+
+  private rowToTaskLabel(row: {
+    id: string;
+    name: string;
+    color: string;
+    scope_orbit_id: string | null;
+    scope_folder_id: string | null;
+    sort_order: number;
+    created_at: number;
+    updated_at: number;
+    deleted_at: number | null;
+  }): TaskLabel {
+    return {
+      id: row.id,
+      name: row.name,
+      color: row.color || '#3B82F6',
+      scopeOrbitId: row.scope_orbit_id || null,
+      scopeFolderId: row.scope_folder_id || null,
+      sortOrder: Number.isFinite(row.sort_order) ? row.sort_order : 0,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      deletedAt: row.deleted_at ?? null,
+    };
+  }
+
+  public listTaskLabels(opts?: { includeDeleted?: boolean }): TaskLabel[] {
+    const sql = opts?.includeDeleted
+      ? 'SELECT * FROM task_labels ORDER BY sort_order ASC, created_at ASC'
+      : 'SELECT * FROM task_labels WHERE deleted_at IS NULL ORDER BY sort_order ASC, created_at ASC';
+    const rows = this.db.prepare(sql).all() as Array<{
+      id: string;
+      name: string;
+      color: string;
+      scope_orbit_id: string | null;
+      scope_folder_id: string | null;
+      sort_order: number;
+      created_at: number;
+      updated_at: number;
+      deleted_at: number | null;
+    }>;
+    return rows.map((r) => this.rowToTaskLabel(r));
+  }
+
+  public createTaskLabel(input: TaskLabelInput): TaskLabel {
+    const name = String(input?.name ?? '').trim().slice(0, 48);
+    if (!name) {
+      throw new Error(
+        this.getLocale() === 'en'
+          ? 'Label name cannot be empty'
+          : 'Название метки не может быть пустым'
+      );
+    }
+    const maxRow = this.db
+      .prepare('SELECT COALESCE(MAX(sort_order), -1) AS max_ord FROM task_labels WHERE deleted_at IS NULL')
+      .get() as { max_ord: number };
+    const id = `tl_${crypto.randomUUID().slice(0, 12)}`;
+    const now = Date.now();
+    const color = sanitizeTaskColor(input.color, '#3B82F6');
+    const scopeOrbitId = sanitizeTaskFolderId(input.scopeOrbitId);
+    const scopeFolderId = sanitizeTaskFolderId(input.scopeFolderId);
+    const sortOrder = (Number(maxRow?.max_ord ?? -1) || 0) + 1;
+
+    this.inTx(() => {
+      this.db
+        .prepare(
+          `INSERT INTO task_labels (id, name, color, scope_orbit_id, scope_folder_id, sort_order, created_at, updated_at, deleted_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)`
+        )
+        .run(id, name, color, scopeOrbitId, scopeFolderId, sortOrder, now, now);
+      this.bumpWorkspacePrefsSyncMeta();
+    });
+
+    return {
+      id,
+      name,
+      color,
+      scopeOrbitId,
+      scopeFolderId,
+      sortOrder,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+    };
+  }
+
+  public updateTaskLabel(id: string, patch: TaskLabelUpdateInput): TaskLabel | null {
+    const existing = this.db
+      .prepare('SELECT * FROM task_labels WHERE id = ? AND deleted_at IS NULL')
+      .get(id) as
+      | {
+          id: string;
+          name: string;
+          color: string;
+          scope_orbit_id: string | null;
+          scope_folder_id: string | null;
+          sort_order: number;
+          created_at: number;
+          updated_at: number;
+          deleted_at: number | null;
+        }
+      | undefined;
+    if (!existing) return null;
+
+    const nextName =
+      patch.name !== undefined ? String(patch.name).trim().slice(0, 48) : existing.name;
+    if (!nextName) return null;
+    const nextColor =
+      patch.color !== undefined ? sanitizeTaskColor(patch.color, existing.color) : existing.color;
+    const nextScopeOrbit =
+      patch.scopeOrbitId !== undefined ? sanitizeTaskFolderId(patch.scopeOrbitId) : existing.scope_orbit_id;
+    const nextScopeFolder =
+      patch.scopeFolderId !== undefined ? sanitizeTaskFolderId(patch.scopeFolderId) : existing.scope_folder_id;
+    const nextSortOrder =
+      typeof patch.sortOrder === 'number' && Number.isFinite(patch.sortOrder)
+        ? Math.round(patch.sortOrder)
+        : existing.sort_order;
+    const now = this.monotonicTimestamp(existing.updated_at);
+
+    this.inTx(() => {
+      this.db
+        .prepare(
+          `UPDATE task_labels
+           SET name = ?, color = ?, scope_orbit_id = ?, scope_folder_id = ?, sort_order = ?, updated_at = ?
+           WHERE id = ?`
+        )
+        .run(nextName, nextColor, nextScopeOrbit, nextScopeFolder, nextSortOrder, now, id);
+      this.bumpWorkspacePrefsSyncMeta();
+    });
+
+    return {
+      id: existing.id,
+      name: nextName,
+      color: nextColor,
+      scopeOrbitId: nextScopeOrbit,
+      scopeFolderId: nextScopeFolder,
+      sortOrder: nextSortOrder,
+      createdAt: existing.created_at,
+      updatedAt: now,
+      deletedAt: null,
+    };
+  }
+
+  public deleteTaskLabel(id: string): boolean {
+    const existing = this.db
+      .prepare('SELECT id, updated_at FROM task_labels WHERE id = ? AND deleted_at IS NULL')
+      .get(id) as { id: string; updated_at: number } | undefined;
+    if (!existing) return false;
+    const now = this.monotonicTimestamp(existing.updated_at);
+
+    this.inTx(() => {
+      this.db
+        .prepare('UPDATE task_labels SET deleted_at = ?, updated_at = ? WHERE id = ?')
+        .run(now, now, id);
+
+      const rows = this.db
+        .prepare(
+          `SELECT id, media_meta_json FROM items
+           WHERE deleted_at IS NULL AND purged_at IS NULL AND COALESCE(media_meta_json, '') LIKE ? ESCAPE '\\'`
+        )
+        .all(`%${escapeSqlLike(id)}%`) as Array<{ id: string; media_meta_json: string | null }>;
+      for (const row of rows) {
+        const meta = safeParseJson<MediaMeta | null>(row.media_meta_json, null);
+        if (!meta?.taskMeta) continue;
+        let changed = false;
+        const nextTaskMeta: Record<string, TaskBoardItemMeta> = { ...meta.taskMeta };
+        for (const [k, entry] of Object.entries(nextTaskMeta)) {
+          if (Array.isArray(entry?.labelIds) && entry.labelIds.includes(id)) {
+            const nextLabels = entry.labelIds.filter((lid) => lid !== id);
+            const copy = { ...entry };
+            if (nextLabels.length > 0) copy.labelIds = nextLabels;
+            else delete copy.labelIds;
+            nextTaskMeta[k] = copy;
+            changed = true;
+          }
+        }
+        if (changed) {
+          this.updateItem(row.id, { mediaMeta: { ...meta, taskMeta: nextTaskMeta } }, { preserveContentUpdatedAt: true });
+        }
+      }
+
+      this.bumpWorkspacePrefsSyncMeta();
+    });
+    return true;
+  }
+
   // ==================== Kanban & Vault Tasks ====================
 
   private collectItemTasksForReconcile(
@@ -5332,6 +5755,8 @@ export class VaultRepository {
     }>;
 
     const columns = this.listTaskBoardColumns();
+    const activeFolderIds = new Set(this.listTaskFolders().map((f) => f.id));
+    const activeLabelIds = new Set(this.listTaskLabels().map((l) => l.id));
     const tasks: VaultTaskEntry[] = [];
 
     for (const row of rows) {
@@ -5345,6 +5770,11 @@ export class VaultRepository {
       for (const entry of parsed) {
         const tm = reconciled[entry.taskKey];
         const dueAt = tm?.dueAt ?? null;
+        const folderId = tm?.folderId && activeFolderIds.has(tm.folderId) ? tm.folderId : null;
+        const labelIds = (tm?.labelIds ?? []).filter((lid) => activeLabelIds.has(lid));
+        const attachments = tm?.attachments ?? [];
+        const links = tm?.links ?? [];
+        const tags = tm?.tags ?? [];
         tasks.push({
           id: `${row.id}:${entry.taskKey}`,
           itemId: row.id,
@@ -5364,6 +5794,11 @@ export class VaultRepository {
           priority: tm?.priority ?? 'none',
           dueAt,
           ...(tm?.notes ? { notes: tm.notes } : {}),
+          folderId,
+          ...(attachments.length > 0 ? { attachments } : {}),
+          ...(links.length > 0 ? { links } : {}),
+          ...(tags.length > 0 ? { tags } : {}),
+          ...(labelIds.length > 0 ? { labelIds } : {}),
           ...(isStandaloneTask ? { isStandaloneTask: true } : {}),
         });
       }
@@ -5533,6 +5968,11 @@ export class VaultRepository {
       input.priority && VALID_TASK_PRIORITIES.has(input.priority) ? input.priority : 'none';
     const dueAt = typeof input.dueAt === 'number' && Number.isFinite(input.dueAt) ? input.dueAt : null;
     const notes = typeof input.notes === 'string' && input.notes.trim() ? input.notes.trim() : undefined;
+    const folderId = sanitizeTaskFolderId(input.folderId);
+    const attachments = sanitizeTaskAttachments(input.attachments);
+    const links = sanitizeTaskLinks(input.links);
+    const tags = sanitizeTaskTags(input.tags);
+    const labelIds = sanitizeTaskLabelIds(input.labelIds);
     const orbit = typeof input.orbit === 'string' ? input.orbit.trim() : '';
     const focusBoardId =
       typeof input.focusBoardId === 'string' && input.focusBoardId.trim()
@@ -5552,6 +5992,7 @@ export class VaultRepository {
       modeCaptured: 'buffer',
       title,
       body,
+      tags,
       mediaMeta: {
         isStandaloneTask: true,
         taskMeta: {
@@ -5561,6 +6002,11 @@ export class VaultRepository {
             priority,
             dueAt,
             ...(notes ? { notes } : {}),
+            ...(folderId ? { folderId } : {}),
+            ...(attachments.length > 0 ? { attachments } : {}),
+            ...(links.length > 0 ? { links } : {}),
+            ...(tags.length > 0 ? { tags } : {}),
+            ...(labelIds.length > 0 ? { labelIds } : {}),
             textHash: normalizeTaskTextHash(clean),
           },
         },
@@ -5580,7 +6026,12 @@ export class VaultRepository {
     columnId?: string;
     orbit?: string | null;
     focusBoardId?: string | null;
+    folderId?: string | null;
     notes?: string | null;
+    attachments?: TaskAttachment[];
+    links?: TaskLink[];
+    tags?: string[];
+    labelIds?: string[];
   }): VaultItem | null {
     const current = this.getItemById(input.itemId);
     if (!current || current.dna === 'secret') return null;
@@ -5648,6 +6099,26 @@ export class VaultRepository {
           ? input.notes.trim()
           : undefined
         : prevEntry.notes;
+    const nextFolderId =
+      input.folderId !== undefined
+        ? sanitizeTaskFolderId(input.folderId)
+        : sanitizeTaskFolderId(prevEntry.folderId);
+    const nextAttachments =
+      input.attachments !== undefined
+        ? sanitizeTaskAttachments(input.attachments)
+        : sanitizeTaskAttachments(prevEntry.attachments);
+    const nextLinks =
+      input.links !== undefined
+        ? sanitizeTaskLinks(input.links)
+        : sanitizeTaskLinks(prevEntry.links);
+    const nextTags =
+      input.tags !== undefined
+        ? sanitizeTaskTags(input.tags)
+        : sanitizeTaskTags(prevEntry.tags);
+    const nextLabelIds =
+      input.labelIds !== undefined
+        ? sanitizeTaskLabelIds(input.labelIds)
+        : sanitizeTaskLabelIds(prevEntry.labelIds);
 
     const nextEntry: TaskBoardItemMeta = {
       columnId: nextColumnId,
@@ -5657,6 +6128,11 @@ export class VaultRepository {
       priority: nextPriority,
       dueAt: nextDueAt,
       ...(nextNotes ? { notes: nextNotes } : {}),
+      ...(nextFolderId ? { folderId: nextFolderId } : {}),
+      ...(nextAttachments.length > 0 ? { attachments: nextAttachments } : {}),
+      ...(nextLinks.length > 0 ? { links: nextLinks } : {}),
+      ...(nextTags.length > 0 ? { tags: nextTags } : {}),
+      ...(nextLabelIds.length > 0 ? { labelIds: nextLabelIds } : {}),
       textHash: targetBefore.textHash,
     };
 
@@ -5989,15 +6465,31 @@ export class VaultRepository {
                 ? input.notes.trim()
                 : undefined
               : prevEntry.notes;
+          const nextFolderId =
+            input.folderId !== undefined
+              ? sanitizeTaskFolderId(input.folderId)
+              : sanitizeTaskFolderId(prevEntry.folderId);
+          const nextTags =
+            input.tags !== undefined
+              ? sanitizeTaskTags(input.tags)
+              : sanitizeTaskTags(prevEntry.tags);
+          const nextLabelIds =
+            input.labelIds !== undefined
+              ? sanitizeTaskLabelIds(input.labelIds)
+              : sanitizeTaskLabelIds(prevEntry.labelIds);
 
           workingMap[taskKey] = {
+            ...prevEntry,
             columnId: nextColumnId,
             ...(nextPrevColumnId ? { prevColumnId: nextPrevColumnId } : {}),
             boardOrder: prevEntry.boardOrder,
             ...(prevEntry.customOrder ? { customOrder: true } : {}),
             priority: nextPriority,
             dueAt: nextDueAt,
-            ...(nextNotes ? { notes: nextNotes } : {}),
+            ...(nextNotes ? { notes: nextNotes } : { notes: undefined }),
+            ...(nextFolderId ? { folderId: nextFolderId } : { folderId: undefined }),
+            ...(nextTags.length > 0 ? { tags: nextTags } : { tags: undefined }),
+            ...(nextLabelIds.length > 0 ? { labelIds: nextLabelIds } : { labelIds: undefined }),
             textHash: targetBefore.textHash,
           };
         }
@@ -6989,11 +7481,23 @@ export class VaultRepository {
     const hasAppearance = Boolean(this.getSetting('appearance_config_json'));
     const storedLocale = this.getSetting('locale');
     const hasLocale = storedLocale === 'ru' || storedLocale === 'en';
-    if (!hasColumns && !hasAppearance && !hasLocale) return null;
+    const taskFolders = this.listTaskFolders({ includeDeleted: true });
+    const taskLabels = this.listTaskLabels({ includeDeleted: true });
+    if (
+      !hasColumns &&
+      !hasAppearance &&
+      !hasLocale &&
+      taskFolders.length === 0 &&
+      taskLabels.length === 0
+    ) {
+      return null;
+    }
     return {
       v: 1,
       id: 'default',
       ...(hasColumns ? { taskBoardColumns: this.listTaskBoardColumns() } : {}),
+      ...(taskFolders.length > 0 ? { taskFolders } : {}),
+      ...(taskLabels.length > 0 ? { taskLabels } : {}),
       ...(hasAppearance ? { appearance: this.getAppearanceConfig() } : {}),
       ...(hasLocale ? { locale: storedLocale } : {}),
       updatedAt,
@@ -7023,15 +7527,108 @@ export class VaultRepository {
       deletedAt: payload.deletedAt ?? null,
       deviceId: remoteDeviceId,
     });
+
+    const canonicalizeEntities = <T extends { id: string }>(list: T[]): string =>
+      JSON.stringify([...list].sort((a, b) => a.id.localeCompare(b.id)));
+
+    const upsertMergedTaskMeta = (folders: TaskFolder[] | null, labels: TaskLabel[] | null) => {
+      if (folders) {
+        const upsertFolder = this.db.prepare(
+          `INSERT OR REPLACE INTO task_folders
+            (id, name, color, icon, orbit_id, sort_order, created_at, updated_at, deleted_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        );
+        for (const f of folders) {
+          upsertFolder.run(
+            f.id,
+            f.name,
+            f.color,
+            f.icon,
+            f.orbitId,
+            f.sortOrder,
+            f.createdAt,
+            f.updatedAt,
+            f.deletedAt
+          );
+        }
+      }
+      if (labels) {
+        const upsertLabel = this.db.prepare(
+          `INSERT OR REPLACE INTO task_labels
+            (id, name, color, scope_orbit_id, scope_folder_id, sort_order, created_at, updated_at, deleted_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        );
+        for (const l of labels) {
+          upsertLabel.run(
+            l.id,
+            l.name,
+            l.color,
+            l.scopeOrbitId,
+            l.scopeFolderId,
+            l.sortOrder,
+            l.createdAt,
+            l.updatedAt,
+            l.deletedAt
+          );
+        }
+      }
+    };
+
+    const localFolders = this.listTaskFolders({ includeDeleted: true });
+    const localLabels = this.listTaskLabels({ includeDeleted: true });
+    const mergedFolders = Array.isArray(payload.taskFolders)
+      ? mergeTaskFoldersByLww(localFolders, payload.taskFolders)
+      : null;
+    const mergedLabels = Array.isArray(payload.taskLabels)
+      ? mergeTaskLabelsByLww(localLabels, payload.taskLabels)
+      : null;
+
     if (cmp !== 'remote') {
+      const remoteContributedFolders =
+        mergedFolders !== null &&
+        canonicalizeEntities(mergedFolders) !== canonicalizeEntities(localFolders);
+      const remoteContributedLabels =
+        mergedLabels !== null &&
+        canonicalizeEntities(mergedLabels) !== canonicalizeEntities(localLabels);
+      if (remoteContributedFolders || remoteContributedLabels) {
+        this.inTx(() => {
+          upsertMergedTaskMeta(
+            remoteContributedFolders ? mergedFolders : null,
+            remoteContributedLabels ? mergedLabels : null
+          );
+          const nextUpdatedAt = Math.max(
+            Date.now(),
+            (localMeta?.updatedAt ?? 0) + 1,
+            payload.updatedAt + 1
+          );
+          const nextVersion = Math.max(localMeta?.syncVersion ?? 1, payload.syncVersion) + 1;
+          this.setSetting('workspace_prefs_updated_at', String(nextUpdatedAt));
+          this.setSetting('workspace_prefs_sync_version', String(nextVersion));
+          this.setSetting('workspace_prefs_last_device_id', localDeviceId);
+          this.markDirty('workspace_prefs', 'default');
+        });
+        this.bumpVaultMutationVersion();
+        return { applied: true, localStrictlyNewer: false };
+      }
       return { applied: false, localStrictlyNewer: cmp === 'local' };
     }
+
+    const localContributedUnmerged =
+      (mergedFolders !== null &&
+        canonicalizeEntities(mergedFolders) !==
+          canonicalizeEntities(payload.taskFolders ?? [])) ||
+      (mergedLabels !== null &&
+        canonicalizeEntities(mergedLabels) !==
+          canonicalizeEntities(payload.taskLabels ?? [])) ||
+      (!Array.isArray(payload.taskFolders) && localFolders.length > 0) ||
+      (!Array.isArray(payload.taskLabels) && localLabels.length > 0);
 
     this.inTx(() => {
       if (Array.isArray(payload.taskBoardColumns) && payload.taskBoardColumns.length > 0) {
         const sanitized = this.sanitizeTaskBoardColumns(payload.taskBoardColumns);
         this.setSetting('task_board_columns_json', JSON.stringify(sanitized));
       }
+      upsertMergedTaskMeta(mergedFolders, mergedLabels);
       if (payload.appearance && typeof payload.appearance === 'object') {
         const merged: AppearanceConfig = {
           ...this.getAppearanceConfig(),
@@ -7042,12 +7639,21 @@ export class VaultRepository {
       if (payload.locale === 'ru' || payload.locale === 'en') {
         this.setSetting('locale', payload.locale);
       }
-      this.setSetting('workspace_prefs_updated_at', String(payload.updatedAt));
-      this.setSetting('workspace_prefs_sync_version', String(payload.syncVersion));
-      this.setSetting('workspace_prefs_last_device_id', remoteDeviceId);
-      this.db
-        .prepare("DELETE FROM sync_dirty WHERE entity_type = 'workspace_prefs' AND entity_id = 'default'")
-        .run();
+      if (localContributedUnmerged) {
+        const nextUpdatedAt = Math.max(Date.now(), payload.updatedAt + 1);
+        const nextVersion = payload.syncVersion + 1;
+        this.setSetting('workspace_prefs_updated_at', String(nextUpdatedAt));
+        this.setSetting('workspace_prefs_sync_version', String(nextVersion));
+        this.setSetting('workspace_prefs_last_device_id', localDeviceId);
+        this.markDirty('workspace_prefs', 'default');
+      } else {
+        this.setSetting('workspace_prefs_updated_at', String(payload.updatedAt));
+        this.setSetting('workspace_prefs_sync_version', String(payload.syncVersion));
+        this.setSetting('workspace_prefs_last_device_id', remoteDeviceId);
+        this.db
+          .prepare("DELETE FROM sync_dirty WHERE entity_type = 'workspace_prefs' AND entity_id = 'default'")
+          .run();
+      }
     });
 
     this.bumpVaultMutationVersion();
@@ -7284,6 +7890,7 @@ export class VaultRepository {
       if (row.media_meta_json && row.media_meta_json.includes(localName)) {
         const meta = safeParseJson<MediaMeta | null>(row.media_meta_json, null);
         if (meta?.galleryPaths?.includes(localName)) return true;
+        if (extractTaskMediaFilenames(meta).includes(localName)) return true;
       }
       if (row.body && row.body.includes(localName)) {
         if (extractInlineMediaFilenames(row.body).includes(localName)) return true;
@@ -7366,6 +7973,8 @@ export class VaultRepository {
         DELETE FROM orbits;
         DELETE FROM focus_boards;
         DELETE FROM calendar_events;
+        DELETE FROM task_folders;
+        DELETE FROM task_labels;
         DELETE FROM ai_cache;
         DELETE FROM ai_usage_log;
         DELETE FROM sync_dirty;

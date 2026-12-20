@@ -30,8 +30,13 @@ import type {
   VaultItem,
 } from '@shared/types';
 import { useI18n } from '@shared/i18n/react';
+import { tCal, type CalendarExtraKey } from '@shared/i18n/calendar-extra';
 import { matchesBilingualHaystack } from '@shared/bilingual-search';
 import { buildDstSafeAllDayEnd } from '@shared/calendar-recurrence';
+import {
+  buildQuickRescheduleOptions,
+  rescheduleEventToDate,
+} from '@shared/calendar-reschedule';
 import { parseRussianEvent } from '@shared/russian-event-parser';
 import { getDnaHumanLabel } from '../../lib/format';
 import { AnimatedCheckbox } from '../ui/AnimatedCheckbox';
@@ -48,6 +53,7 @@ export interface CalendarEventSheetSeed {
   durationMin?: number;
   location?: string;
   notes?: string;
+  color?: string;
   kind?: CalendarEventKind;
   recurrence?: CalendarRecurrence;
 }
@@ -56,16 +62,31 @@ interface CalendarEventSheetProps {
   open: boolean;
   event: CalendarEvent | null;
   seed?: CalendarEventSheetSeed | null;
+  initialMode?: 'view' | 'edit';
   vaultItems: VaultItem[];
   onClose: () => void;
   onSave: (input: CalendarEventInput) => Promise<void>;
   onQuickPatchEvent?: (input: CalendarEventInput) => Promise<void>;
+  onReschedule?: (event: CalendarEvent, targetDay: Date) => Promise<void>;
+  onDuplicate?: (event: CalendarEvent) => Promise<void>;
   onDelete?: (id: string) => Promise<void>;
   onToggleDone?: (event: CalendarEvent) => Promise<void>;
   onOpenVaultItem?: (id: string) => void;
 }
 
 const EVENT_COLORS = ['#E86A33', '#10B981', '#3B82F6', '#A855F7', '#F59E0B', '#EF4444'];
+const TIME_PRESETS = ['09:00', '11:00', '14:00', '18:00', '19:00'] as const;
+
+const SHIFT_LABEL_KEYS: Record<
+  'today' | 'tomorrow' | 'plus1d' | 'plus1w' | 'weekend',
+  CalendarExtraKey
+> = {
+  today: 'cal.shift.today',
+  tomorrow: 'cal.shift.tomorrow',
+  plus1d: 'cal.shift.plus1d',
+  plus1w: 'cal.shift.plus1w',
+  weekend: 'cal.shift.weekend',
+};
 
 const DURATION_OPTIONS = [
   { value: 'none' as DurationPreset, labelKey: 'cal.duration.none' },
@@ -163,10 +184,13 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
   open,
   event,
   seed,
+  initialMode = 'view',
   vaultItems,
   onClose,
   onSave,
   onQuickPatchEvent,
+  onReschedule,
+  onDuplicate,
   onDelete,
   onToggleDone,
   onOpenVaultItem,
@@ -174,8 +198,8 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
   const { t, locale, dateLocale } = useI18n();
   const prefersReduced = useReducedMotion();
 
-  // Existing events open in View Mode by default; new events open directly in Edit Mode
-  const [mode, setMode] = useState<'view' | 'edit'>(event ? 'view' : 'edit');
+  // Existing events open in View Mode by default (or Edit if requested); new events open in Edit Mode
+  const [mode, setMode] = useState<'view' | 'edit'>(event ? initialMode : 'edit');
 
   const [smartText, setSmartText] = useState('');
   const [title, setTitle] = useState('');
@@ -217,7 +241,7 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
     setAttachPickerOpen(false);
 
     if (event) {
-      setMode('view');
+      setMode(initialMode);
       setTitle(event.title);
       setDateStr(toDateInputValue(event.startAt));
       setStartTime(toTimeInputValue(event.startAt));
@@ -262,12 +286,12 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
     }
     setKind(seed?.kind || 'event');
     setRecurrence(seed?.recurrence || 'none');
-    setColor('#E86A33');
+    setColor(seed?.color || '#E86A33');
     setLocation(seed?.location || '');
     setNotes(seed?.notes || '');
     setChecklist([]);
     setAttachments([]);
-  }, [open, event, seed]);
+  }, [open, event, seed, initialMode]);
 
   useEffect(() => {
     if (!open) return;
@@ -369,6 +393,90 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
     for (const i of vaultItems) map.set(i.id, i);
     return map;
   }, [vaultItems]);
+
+  const currentShiftBaseMs = useMemo(() => {
+    if (mode === 'edit') {
+      const d = new Date(`${dateStr}T00:00:00`);
+      if (Number.isFinite(d.getTime())) return d.getTime();
+    }
+    return event?.startAt ?? Date.now();
+  }, [mode, dateStr, event?.startAt]);
+
+  const quickShiftOptions = useMemo(
+    () => buildQuickRescheduleOptions(currentShiftBaseMs),
+    [currentShiftBaseMs]
+  );
+
+  // Sync display fields when an open event is quick-rescheduled or recolored while in View Mode
+  // (never clobber unsaved user drafts while in Edit Mode!)
+  useEffect(() => {
+    if (!open || !event || mode !== 'view') return;
+    setDateStr(toDateInputValue(event.startAt));
+    setStartTime(toTimeInputValue(event.startAt));
+    setColor(event.color || '#E86A33');
+  }, [open, event?.startAt, event?.color, mode]);
+
+  const handleQuickRescheduleInView = async (targetDay: Date) => {
+    if (!event) return;
+    if (onReschedule) {
+      await onReschedule(event, targetDay);
+      return;
+    }
+    const shifted = rescheduleEventToDate(event, targetDay);
+    const payload: CalendarEventInput = {
+      id: event.id,
+      title: event.title,
+      notes: event.notes,
+      location: event.location,
+      startAt: shifted.startAt,
+      endAt: shifted.endAt,
+      allDay: shifted.allDay,
+      hasEndTime: shifted.hasEndTime,
+      kind: event.kind,
+      recurrence: event.recurrence ?? 'none',
+      color: event.color,
+      linkedItemId: event.linkedItemId,
+      checklist: event.checklist,
+      attachments: event.attachments,
+      isDone: event.isDone,
+      externalSource: event.externalSource,
+      externalId: event.externalId,
+    };
+    if (onQuickPatchEvent) {
+      await onQuickPatchEvent(payload);
+    } else {
+      await onSave(payload);
+    }
+  };
+
+  const handleQuickColorInView = async (nextColor: string) => {
+    setColor(nextColor);
+    if (!event) return;
+    const payload: CalendarEventInput = {
+      id: event.id,
+      title: event.title,
+      notes: event.notes,
+      location: event.location,
+      startAt: event.startAt,
+      endAt: event.endAt,
+      allDay: event.allDay,
+      hasEndTime: event.hasEndTime,
+      kind: event.kind,
+      recurrence: event.recurrence ?? 'none',
+      color: nextColor,
+      linkedItemId: event.linkedItemId,
+      checklist: event.checklist,
+      attachments: event.attachments,
+      isDone: event.isDone,
+      externalSource: event.externalSource,
+      externalId: event.externalId,
+    };
+    if (onQuickPatchEvent) {
+      await onQuickPatchEvent(payload);
+    } else {
+      await onSave(payload);
+    }
+  };
 
   const attachableItems = useMemo(() => {
     const attachedSet = new Set(attachments);
@@ -521,12 +629,26 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
               </div>
 
               <div className="flex items-center gap-1 shrink-0">
+                {event && onDuplicate ? (
+                  <button
+                    type="button"
+                    data-testid="calendar-event-duplicate-btn"
+                    onClick={() => void onDuplicate(event)}
+                    aria-label={tCal(locale, 'cal.sheet.duplicateAria')}
+                    title={tCal(locale, 'cal.sheet.duplicateAria')}
+                    className="k-interactive inline-flex items-center justify-center w-8 h-8 rounded-lg text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer"
+                  >
+                    <Copy className="w-4 h-4" />
+                  </button>
+                ) : null}
+
                 {event && onDelete ? (
                   <button
                     type="button"
                     data-testid="calendar-event-delete-btn"
                     onClick={() => void onDelete(event.id)}
                     aria-label={t('cal.sheet.deleteAria')}
+                    title={t('cal.sheet.deleteAria')}
                     className="k-interactive inline-flex items-center justify-center w-8 h-8 rounded-lg text-[var(--k-ink-muted)] hover:text-[var(--k-danger)] hover:bg-[var(--k-danger-soft)] cursor-pointer"
                   >
                     <Trash className="w-4 h-4" />
@@ -583,6 +705,53 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                             <span>{recurrenceLabel}</span>
                           </span>
                         ) : null}
+                      </div>
+
+                      {/* 1-Click Quick Reschedule Strip + Quick Color Switcher */}
+                      <div
+                        data-testid="sheet-quick-reschedule-bar"
+                        className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/55 p-3 space-y-2.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
+                            {tCal(locale, 'cal.sheet.quickReschedule')}
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            {EVENT_COLORS.map((hex) => (
+                              <button
+                                key={hex}
+                                type="button"
+                                aria-label={t('nav.pickColor', { hex })}
+                                onClick={() => void handleQuickColorInView(hex)}
+                                className={`w-4 h-4 rounded-full transition-transform cursor-pointer ${
+                                  color === hex
+                                    ? 'scale-115 ring-2 ring-[var(--k-ink-primary)]/45'
+                                    : 'opacity-65 hover:opacity-100'
+                                }`}
+                                style={{ backgroundColor: hex }}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {quickShiftOptions.map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              data-testid={`sheet-reschedule-${opt.id}`}
+                              onClick={() => void handleQuickRescheduleInView(opt.targetDay)}
+                              className="k-interactive h-7 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] hover:border-[var(--k-accent)]/50 hover:bg-[var(--k-accent-soft)] hover:text-[var(--k-accent)] text-[11.5px] font-medium text-[var(--k-ink-primary)] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                            >
+                              <span>{tCal(locale, SHIFT_LABEL_KEYS[opt.id])}</span>
+                              <span className="k-mono text-[10px] text-[var(--k-ink-muted)]">
+                                {opt.targetDay.toLocaleDateString(dateLocale, {
+                                  day: 'numeric',
+                                  month: 'short',
+                                })}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     </div>
 
@@ -873,6 +1042,29 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
 
                     {/* Date, Start time, Duration & Recurrence */}
                     <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/60 p-3.5 space-y-3">
+                      {/* 1-Click Date Reschedule Chips right in Edit Mode */}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {quickShiftOptions.map((opt) => {
+                          const targetIso = toDateInputValue(opt.targetDay.getTime());
+                          const isCurrent = dateStr === targetIso;
+                          return (
+                            <button
+                              key={`edit-shift-${opt.id}`}
+                              type="button"
+                              data-testid={`sheet-edit-shift-${opt.id}`}
+                              onClick={() => setDateStr(targetIso)}
+                              className={`k-interactive h-6.5 px-2 rounded-lg border text-[11px] font-medium cursor-pointer transition-colors ${
+                                isCurrent
+                                  ? 'bg-[var(--k-accent-soft)] border-[var(--k-accent)]/45 text-[var(--k-accent)]'
+                                  : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:border-[var(--k-border-strong)]'
+                              }`}
+                            >
+                              {tCal(locale, SHIFT_LABEL_KEYS[opt.id])}
+                            </button>
+                          );
+                        })}
+                      </div>
+
                       <div className="flex flex-wrap items-center gap-2.5">
                         <label className="flex-1 min-w-[140px] space-y-1">
                           <span className="text-[11px] font-medium text-[var(--k-ink-muted)] flex items-center gap-1">
@@ -916,6 +1108,28 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                           </button>
                         </div>
                       </div>
+
+                      {!allDay ? (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[10.5px] font-medium text-[var(--k-ink-muted)] mr-0.5">
+                            {tCal(locale, 'cal.sheet.timePresets')}:
+                          </span>
+                          {TIME_PRESETS.map((preset) => (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() => setStartTime(preset)}
+                              className={`k-interactive k-mono h-6.5 px-2 rounded-lg border text-[11px] font-medium cursor-pointer ${
+                                startTime === preset
+                                  ? 'bg-[var(--k-accent-soft)] border-[var(--k-accent)]/45 text-[var(--k-accent)]'
+                                  : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
+                              }`}
+                            >
+                              {preset}
+                            </button>
+                          ))}
+                        </div>
+                      ) : null}
 
                       {!allDay ? (
                         <div className="space-y-1.5">

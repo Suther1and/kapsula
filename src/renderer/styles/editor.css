@@ -209,13 +209,28 @@
   font-size: inherit;
 }
 
+.k-prose pre[data-k-wrap="true"] {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  overflow-x: hidden;
+}
+
+.k-prose pre[data-k-wrap="true"] code {
+  white-space: inherit;
+}
+
 .k-prose mark {
-  background: color-mix(in srgb, var(--k-accent) 18%, transparent);
+  background: color-mix(in srgb, var(--k-accent) 16%, transparent);
   color: inherit;
   border-radius: 3px;
   padding: 0.02em 0.05em;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
+}
+
+:root[data-theme="light"] .k-prose mark {
+  background: color-mix(in srgb, var(--k-accent) 14%, transparent);
 }
 
 .k-prose ::selection {
@@ -226,7 +241,19 @@
 .k-prose mark::selection,
 .k-prose mark *::selection {
   background: var(--k-mark-selection-bg);
-  color: inherit;
+  color: var(--k-ink-primary);
+}
+
+.k-prose mark[data-k-bg]::selection,
+.k-prose mark[data-k-bg] *::selection {
+  background: rgba(244, 244, 246, 0.22);
+  color: #ffffff;
+}
+
+:root[data-theme="light"] .k-prose mark[data-k-bg]::selection,
+:root[data-theme="light"] .k-prose mark[data-k-bg] *::selection {
+  background: rgba(15, 23, 42, 0.14);
+  color: var(--k-ink-primary);
 }
 
 .k-prose u {

@@ -950,7 +950,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
           <div className="flex items-center justify-between gap-2">
             {/* Animated Segmented Toggle */}
             <LayoutGroup id="k-feed-mode-toggle">
-              <div className="inline-flex p-0.5 rounded-xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)]">
+              <div className="inline-flex p-0.5 rounded-xl bg-[var(--k-seg-track-bg)] border border-[var(--k-seg-track-border)]">
                 {(
                   [
                     { id: 'feed', label: t('feed.modeFeed'), testId: 'feed-mode-all' },
@@ -967,8 +967,8 @@ export const FeedView: React.FC<FeedViewProps> = ({
                         mobileBridge.haptic('light');
                         setFeedMode(m.id);
                       }}
-                      className={`relative px-3 py-1 rounded-[10px] text-[12.5px] font-medium transition-colors ${
-                        active ? 'text-[var(--k-ink-primary)]' : 'text-[var(--k-ink-muted)]'
+                      className={`relative px-3 py-1 rounded-[10px] text-[12.5px] transition-colors ${
+                        active ? 'font-semibold text-[var(--k-ink-primary)]' : 'font-medium text-[var(--k-ink-muted)]'
                       }`}
                     >
                       {active ? (
@@ -980,7 +980,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
                               ? { duration: 0.01 }
                               : { type: 'spring', stiffness: 560, damping: 38, mass: 0.65 }
                           }
-                          className="pointer-events-none absolute inset-0 bg-[var(--k-bg-surface-1)] shadow-xs"
+                          className="pointer-events-none absolute inset-0 bg-[var(--k-seg-thumb-bg)] border border-[var(--k-seg-thumb-border)] shadow-[var(--k-seg-thumb-shadow)]"
                         />
                       ) : null}
                       <span className="relative z-10">{m.label}</span>

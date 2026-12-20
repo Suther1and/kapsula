@@ -683,7 +683,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
       >
         {/* Animated Segmented Tabs */}
         <LayoutGroup id="k-mobile-settings-tabs">
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)]">
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-[var(--k-seg-track-bg)] border border-[var(--k-seg-track-border)]">
             {(
               [
                 { id: 'cloud', label: t('settings.tabCloud') },
@@ -720,7 +720,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                           ? { duration: 0.01 }
                           : { type: 'spring', stiffness: 560, damping: 38, mass: 0.65 }
                       }
-                      className="pointer-events-none absolute inset-0 bg-[var(--k-bg-surface-1)] shadow-xs"
+                      className="pointer-events-none absolute inset-0 bg-[var(--k-seg-thumb-bg)] border border-[var(--k-seg-thumb-border)] shadow-[var(--k-seg-thumb-shadow)]"
                     />
                   ) : null}
                   <span className="relative z-10 truncate block">{tabItem.label}</span>

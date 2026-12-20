@@ -1,4 +1,7 @@
 import type { TranslationDict } from './types';
+import { calendarExtraEn } from './calendar-extra';
+import { polishExtraEn } from './polish-extra';
+import { tasksExtraEn } from './tasks-extra';
 
 export const en: TranslationDict = {
   // Language names
@@ -1773,4 +1776,7 @@ export const en: TranslationDict = {
   'main.repo.reasonTags': 'Tags: {tags}',
   'main.repo.reasonTopic': 'Shared topic: {tokens}',
   'main.repo.reasonSimilar': 'Related context',
+  ...calendarExtraEn,
+  ...polishExtraEn,
+  ...tasksExtraEn,
 };

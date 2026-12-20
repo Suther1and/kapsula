@@ -1,4 +1,5 @@
 import {
+  Extension,
   Mark,
   mergeAttributes,
   type JSONContent,
@@ -6,6 +7,7 @@ import {
   type MarkdownRendererHelpers,
   type RenderContext,
 } from '@tiptap/core';
+import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import Highlight from '@tiptap/extension-highlight';
 import HorizontalRule from '@tiptap/extension-horizontal-rule';
 
@@ -441,5 +443,138 @@ export const KapsulaHorizontalRule = HorizontalRule.extend({
       return `<hr data-k-hr="${variant}" />`;
     }
     return '---';
+  },
+});
+
+/**
+ * Adds an optional `wrap` attribute (`data-k-wrap="true"`) to `codeBlock` nodes so
+ * users can toggle soft line-wrapping per code block via right-click without altering
+ * standard fenced Markdown serialization.
+ */
+export const KapsulaCodeBlockWrap = Extension.create({
+  name: 'kapsulaCodeBlockWrap',
+
+  addGlobalAttributes() {
+    return [
+      {
+        types: ['codeBlock'],
+        attributes: {
+          wrap: {
+            default: false,
+            parseHTML: (el) => {
+              if (typeof el === 'string') return false;
+              return el.getAttribute('data-k-wrap') === 'true';
+            },
+            renderHTML: (attrs) => {
+              if (!attrs.wrap) return {};
+              return { 'data-k-wrap': 'true' };
+            },
+          },
+        },
+      },
+    ];
+  },
+});
+
+/**
+ * Ensures Backspace and Delete remove structural blocks (`horizontalRule`, `kapsulaImage`,
+ * empty `codeBlock`, empty `blockquote`) predictably without trapping the caret.
+ */
+export const KapsulaBlockKeyboardShortcuts = Extension.create({
+  name: 'kapsulaBlockKeyboardShortcuts',
+  priority: 120,
+
+  addKeyboardShortcuts() {
+    const deleteSelectedBlock = (): boolean => {
+      const { state, view } = this.editor;
+      const { selection } = state;
+      if (!(selection instanceof NodeSelection)) return false;
+      const nodeName = selection.node.type.name;
+      if (
+        nodeName !== 'horizontalRule' &&
+        nodeName !== 'kapsulaImage' &&
+        nodeName !== 'codeBlock' &&
+        nodeName !== 'blockquote'
+      ) {
+        return false;
+      }
+      const from = selection.from;
+      const tr = state.tr.delete(from, selection.to);
+      if (tr.doc.childCount === 0 && state.schema.nodes.paragraph) {
+        tr.insert(0, state.schema.nodes.paragraph.create());
+      }
+      const safePos = Math.max(0, Math.min(from, tr.doc.content.size));
+      try {
+        tr.setSelection(TextSelection.near(tr.doc.resolve(safePos)));
+      } catch {
+        // Fallback to default selection
+      }
+      view.dispatch(tr.scrollIntoView());
+      return true;
+    };
+
+    return {
+      Backspace: () => {
+        if (deleteSelectedBlock()) return true;
+        const { state, view } = this.editor;
+        const { selection } = state;
+        if (!selection.empty) return false;
+        const { $from } = selection;
+
+        // Unwrap empty codeBlock cleanly on Backspace
+        if ($from.parent.type.name === 'codeBlock' && $from.parent.textContent.length === 0) {
+          return this.editor.commands.setParagraph();
+        }
+
+        // Unwrap empty single-paragraph blockquote cleanly on Backspace
+        if ($from.depth >= 2 && $from.parent.textContent.length === 0 && $from.parentOffset === 0) {
+          const parentBlock = $from.node($from.depth - 1);
+          if (parentBlock.type.name === 'blockquote' && parentBlock.childCount === 1) {
+            return this.editor.commands.lift('blockquote');
+          }
+        }
+
+        // Delete a horizontalRule directly preceding the current top-level block at offset 0
+        if ($from.depth === 1 && $from.parentOffset === 0) {
+          const idxBefore = $from.index(0) - 1;
+          if (idxBefore >= 0) {
+            const prevNode = state.doc.child(idxBefore);
+            if (prevNode.type.name === 'horizontalRule') {
+              const hrEnd = $from.before(1);
+              const hrStart = hrEnd - prevNode.nodeSize;
+              const tr = state.tr.delete(hrStart, hrEnd);
+              view.dispatch(tr.scrollIntoView());
+              return true;
+            }
+          }
+        }
+
+        return false;
+      },
+
+      Delete: () => {
+        if (deleteSelectedBlock()) return true;
+        const { state, view } = this.editor;
+        const { selection } = state;
+        if (!selection.empty) return false;
+        const { $from } = selection;
+
+        // Delete a horizontalRule directly following the current top-level block at end of line
+        if ($from.depth === 1 && $from.parentOffset === $from.parent.content.size) {
+          const idxAfter = $from.index(0) + 1;
+          if (idxAfter < state.doc.childCount) {
+            const nextNode = state.doc.child(idxAfter);
+            if (nextNode.type.name === 'horizontalRule') {
+              const hrStart = $from.after(1);
+              const tr = state.tr.delete(hrStart, hrStart + nextNode.nodeSize);
+              view.dispatch(tr.scrollIntoView());
+              return true;
+            }
+          }
+        }
+
+        return false;
+      },
+    };
   },
 });

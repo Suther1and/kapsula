@@ -12,37 +12,62 @@ import {
   Clock,
   Columns,
   DotsThree,
+  File,
   Flag,
   Flame,
+  FolderOpen,
   FolderSimple,
+  GlobeSimple,
+  Hash,
   Lightning,
+  LinkSimple,
   ListBullets,
   Microphone,
   NotePencil,
+  Paperclip,
   PencilSimple,
   Plus,
   Sparkle,
   Star,
+  Tag,
   Trash,
   Tray,
+  UploadSimple,
   X,
 } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { SECTION_COLOR_PALETTE } from '@shared/constants';
 import { matchesBilingualHaystack } from '@shared/bilingual-search';
-import { isDoneColumn, sortColumnTasks } from '@shared/task-helpers';
+import {
+  TASK_FOLDER_COLOR_SWATCHES,
+  TASK_LABEL_COLOR_SWATCHES,
+  extractDomainFromUrl,
+  formatTaskAttachmentSize,
+  getScopedTaskLabels,
+  isDoneColumn,
+  normalizeTaskLinkUrl,
+  normalizeTaskTag,
+  sortColumnTasks,
+} from '@shared/task-helpers';
 import type {
   OrbitDef,
+  TaskAttachment,
   TaskBoardColumn,
+  TaskFolder,
+  TaskLabel,
+  TaskLink,
   TaskPriority,
   VaultItem,
   VaultTaskEntry,
 } from '@shared/types';
 import type { MobileDictKey } from '@shared/i18n/mobile-dict';
 import { useMobileI18n } from '../lib/mobile-i18n';
+import { unfurlMobileLink } from '../lib/mobile-link-unfurl';
 import { mobileBridge } from '../native/bridge';
+import { MobileVaultStore } from '../storage/mobile-store';
 import { BottomSheet } from './BottomSheet';
 import { ItemActionSheet, type ActionSheetEntry } from './ItemActionSheet';
+import { MobileMediaImage } from './MobileMediaImage';
 import { MobilePickerSheet, PickerTriggerChip } from './MobilePickerSheet';
 import { SwipeableRow } from './SwipeableRow';
 
@@ -51,6 +76,7 @@ interface TasksViewProps {
   items: VaultItem[];
   orbits: OrbitDef[];
   columns: TaskBoardColumn[];
+  store?: MobileVaultStore | null;
   isExpanded: boolean;
   hingeRightOffsetPx?: number;
   searchQuery: string;
@@ -78,6 +104,13 @@ interface TasksViewProps {
     priority?: TaskPriority;
     dueAt?: number | null;
     columnId?: string;
+    orbit?: string | null;
+    folderId?: string | null;
+    notes?: string | null;
+    attachments?: TaskAttachment[];
+    links?: TaskLink[];
+    tags?: string[];
+    labelIds?: string[];
   }) => Promise<void>;
   onSaveColumns: (columns: TaskBoardColumn[]) => Promise<void>;
   onOpenNote: (itemId: string) => void;
@@ -248,6 +281,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
   items,
   orbits,
   columns,
+  store: storeProp,
   isExpanded,
   hingeRightOffsetPx = 0,
   searchQuery,
@@ -263,8 +297,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
   onOpenNote,
   onCreateOrbit,
 }) => {
-  const { t, formatReminderStamp, getColumnTitle } = useMobileI18n();
+  const { t, locale, formatReminderStamp, getColumnTitle } = useMobileI18n();
   const prefersReduced = useReducedMotion();
+  const activeStore = storeProp ?? MobileVaultStore.getActiveInstance();
   const [viewMode, setViewMode] = useState<'list' | 'board'>(readInitialViewMode);
   const [filter, setFilter] = useState<'active' | 'all' | 'done'>('active');
   const [sectionFilter, setSectionFilter] = useState<string>('all');
@@ -274,6 +309,40 @@ export const TasksView: React.FC<TasksViewProps> = ({
   const [quickOrbit, setQuickOrbit] = useState('');
   const [orbitPickerOpen, setOrbitPickerOpen] = useState(false);
   const [adding, setAdding] = useState(false);
+
+  // Tasks 2.5 mobile folders, labels, attachments, links & notes state
+  const [taskFolders, setTaskFolders] = useState<TaskFolder[]>(() =>
+    activeStore ? activeStore.listTaskFolders() : []
+  );
+  const [taskLabels, setTaskLabels] = useState<TaskLabel[]>(() =>
+    activeStore ? activeStore.listTaskLabels() : []
+  );
+  const [folderFilter, setFolderFilter] = useState<'all' | 'inbox' | 'today' | `folder:${string}`>('all');
+  const [labelFilterId, setLabelFilterId] = useState<string | null>(null);
+  const [tagFilter, setTagFilter] = useState<string | null>(null);
+  const [folderSheetOpen, setFolderSheetOpen] = useState(false);
+  const [editingFolder, setEditingFolder] = useState<TaskFolder | null>(null);
+  const [folderNameDraft, setFolderNameDraft] = useState('');
+  const [folderColorDraft, setFolderColorDraft] = useState<string>(TASK_FOLDER_COLOR_SWATCHES[0]);
+
+  const [notesDraft, setNotesDraft] = useState('');
+  const [linkDraft, setLinkDraft] = useState('');
+  const [tagDraft, setTagDraft] = useState('');
+  const [newLabelOpen, setNewLabelOpen] = useState(false);
+  const [newLabelName, setNewLabelName] = useState('');
+  const [newLabelColor, setNewLabelColor] = useState<string>(TASK_LABEL_COLOR_SWATCHES[5]!);
+  const [previewImgSrc, setPreviewImgSrc] = useState<string | null>(null);
+  const mobileAttachInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!activeStore) return;
+    const syncLists = () => {
+      setTaskFolders(activeStore.listTaskFolders());
+      setTaskLabels(activeStore.listTaskLabels());
+    };
+    syncLists();
+    return activeStore.subscribe(syncLists);
+  }, [activeStore]);
 
   // Board state
   const [showColumnIcons, setShowColumnIcons] = useState<boolean>(readInitialShowColumnIcons);
@@ -424,9 +493,55 @@ export const TasksView: React.FC<TasksViewProps> = ({
     });
   }, [tasks, optimisticToggleMap]);
 
+  const tasksRef = useRef<VaultTaskEntry[]>(effectiveTasks);
+  tasksRef.current = effectiveTasks;
+
+  const activeCustomFolderId = folderFilter.startsWith('folder:')
+    ? folderFilter.slice('folder:'.length)
+    : null;
+  const folderMap = useMemo(() => new Map(taskFolders.map((f) => [f.id, f])), [taskFolders]);
+  const labelMap = useMemo(() => new Map(taskLabels.map((l) => [l.id, l])), [taskLabels]);
+
+  const folderCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const tk of effectiveTasks) {
+      if (!tk.done && tk.folderId) {
+        map.set(tk.folderId, (map.get(tk.folderId) ?? 0) + 1);
+      }
+    }
+    return map;
+  }, [effectiveTasks]);
+
+  const scopedMobileLabels = useMemo(
+    () =>
+      getScopedTaskLabels(taskLabels, {
+        orbitId: sectionFilter !== 'all' && sectionFilter !== '__none__' ? sectionFilter : null,
+        folderId: activeCustomFolderId,
+      }),
+    [taskLabels, sectionFilter, activeCustomFolderId]
+  );
+
+  const visibleMobileTags = useMemo(() => {
+    const set = new Set<string>();
+    for (const tk of effectiveTasks) {
+      if (activeCustomFolderId && tk.folderId !== activeCustomFolderId) continue;
+      for (const tg of tk.tags ?? []) set.add(tg);
+    }
+    return Array.from(set).sort();
+  }, [effectiveTasks, activeCustomFolderId]);
+
   const searchFilteredTasks = useMemo(() => {
     const q = searchQuery.trim();
+    const todayEnd = startOfTodayMs() + 86_400_000;
     return effectiveTasks.filter((tItem) => {
+      if (folderFilter === 'inbox' && tItem.folderId) return false;
+      if (folderFilter === 'today') {
+        const due = getEffectiveDueAt(tItem);
+        if (tItem.done || due === null || due >= todayEnd) return false;
+      }
+      if (activeCustomFolderId && tItem.folderId !== activeCustomFolderId) return false;
+      if (labelFilterId && !(tItem.labelIds ?? []).includes(labelFilterId)) return false;
+      if (tagFilter && !(tItem.tags ?? []).includes(tagFilter)) return false;
       if (sectionFilter === '__none__' && tItem.orbit) return false;
       if (sectionFilter !== 'all' && sectionFilter !== '__none__' && tItem.orbit !== sectionFilter) {
         return false;
@@ -434,12 +549,29 @@ export const TasksView: React.FC<TasksViewProps> = ({
       if (priorityFilter !== 'all' && (tItem.priority ?? 'none') !== priorityFilter) {
         return false;
       }
-      if (q && !matchesBilingualHaystack(`${tItem.text} ${tItem.itemTitle}`, q)) {
-        return false;
+      if (q) {
+        const extra = [
+          tItem.notes ?? '',
+          ...(tItem.tags ?? []),
+          ...(tItem.attachments ?? []).map((a) => a.originalName),
+          ...(tItem.links ?? []).map((l) => `${l.title ?? ''} ${l.domain ?? ''}`),
+        ].join(' ');
+        if (!matchesBilingualHaystack(`${tItem.text} ${tItem.itemTitle} ${extra}`, q)) {
+          return false;
+        }
       }
       return true;
     });
-  }, [effectiveTasks, searchQuery, sectionFilter, priorityFilter]);
+  }, [
+    effectiveTasks,
+    searchQuery,
+    folderFilter,
+    activeCustomFolderId,
+    labelFilterId,
+    tagFilter,
+    sectionFilter,
+    priorityFilter,
+  ]);
 
   const filteredTasks = useMemo(() => {
     return searchFilteredTasks.filter((t) => {
@@ -516,7 +648,10 @@ export const TasksView: React.FC<TasksViewProps> = ({
   useEffect(() => {
     setEditingText(false);
     setEditDraft(selectedTask?.text ?? '');
-  }, [selectedTask?.id, selectedTask?.text]);
+    setNotesDraft(selectedTask?.notes ?? '');
+    setLinkDraft('');
+    setTagDraft('');
+  }, [selectedTask?.id, selectedTask?.text, selectedTask?.notes]);
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -524,12 +659,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
     if (!clean || adding) return;
     setAdding(true);
     try {
-      await onAddQuickTask(
-        clean,
-        quickOrbit,
-        buildPresetReminder(quickDue),
-        viewMode === 'board' ? activeBoardColId : undefined
-      );
+      const targetDue = buildPresetReminder(quickDue);
+      const targetCol = viewMode === 'board' ? activeBoardColId : undefined;
+      if (activeCustomFolderId && activeStore) {
+        await activeStore.addQuickTask(clean, quickOrbit, targetDue, targetCol, 'none', activeCustomFolderId);
+      } else {
+        await onAddQuickTask(clean, quickOrbit, targetDue, targetCol);
+      }
       setNewTaskText('');
       mobileBridge.haptic('success');
       toast.success(t('tasks.added'));
@@ -544,7 +680,11 @@ export const TasksView: React.FC<TasksViewProps> = ({
     if (!clean || adding) return;
     setAdding(true);
     try {
-      await onAddQuickTask(clean, quickOrbit, null, colId);
+      if (activeCustomFolderId && activeStore) {
+        await activeStore.addQuickTask(clean, quickOrbit, null, colId, 'none', activeCustomFolderId);
+      } else {
+        await onAddQuickTask(clean, quickOrbit, null, colId);
+      }
       setInlineAddText('');
       setInlineAddColId(null);
       mobileBridge.haptic('success');
@@ -552,6 +692,212 @@ export const TasksView: React.FC<TasksViewProps> = ({
     } finally {
       setAdding(false);
     }
+  };
+
+  const openFolderCreate = () => {
+    setEditingFolder(null);
+    setFolderNameDraft('');
+    setFolderColorDraft(TASK_FOLDER_COLOR_SWATCHES[taskFolders.length % TASK_FOLDER_COLOR_SWATCHES.length]!);
+    setFolderSheetOpen(true);
+  };
+
+  const openFolderEdit = (folder: TaskFolder) => {
+    setEditingFolder(folder);
+    setFolderNameDraft(folder.name);
+    setFolderColorDraft(folder.color);
+    setFolderSheetOpen(true);
+  };
+
+  const handleSaveFolderForm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = folderNameDraft.trim();
+    if (!clean || !activeStore) return;
+    if (editingFolder) {
+      await activeStore.updateTaskFolder(editingFolder.id, { name: clean, color: folderColorDraft });
+      toast.success(t('tasks.foldersUpdatedToast'));
+    } else {
+      const created = await activeStore.createTaskFolder({
+        name: clean,
+        color: folderColorDraft,
+        icon: 'folder',
+      });
+      setFolderFilter(`folder:${created.id}`);
+      toast.success(t('tasks.foldersCreatedToast'));
+    }
+    setFolderSheetOpen(false);
+  };
+
+  const handleDeleteFolder = async (folder: TaskFolder) => {
+    if (!activeStore) return;
+    await activeStore.deleteTaskFolder(folder.id);
+    if (folderFilter === `folder:${folder.id}`) setFolderFilter('all');
+    setFolderSheetOpen(false);
+    toast(t('tasks.foldersDeletedToast'));
+  };
+
+  const handleMobileAttachFiles = async (task: VaultTaskEntry, filesList: FileList | null) => {
+    if (!filesList || filesList.length === 0) return;
+    const MAX_MOBILE_TASK_ATTACHMENT_BYTES = 48 * 1024 * 1024;
+    const files = Array.from(filesList);
+    try {
+      const added: TaskAttachment[] = [];
+      for (const file of files) {
+        if (file.size > MAX_MOBILE_TASK_ATTACHMENT_BYTES) {
+          toast.error(t('tasks.attachmentsTooLarge'));
+          continue;
+        }
+        const buf = new Uint8Array(await file.arrayBuffer());
+        if (buf.byteLength === 0) continue;
+        if (buf.byteLength > MAX_MOBILE_TASK_ATTACHMENT_BYTES) {
+          toast.error(t('tasks.attachmentsTooLarge'));
+          continue;
+        }
+        if (activeStore) {
+          const saved = await activeStore.saveTaskAttachment({
+            fileName: file.name || 'file.bin',
+            mimeType: file.type || 'application/octet-stream',
+            bytes: buf,
+          });
+          added.push(saved);
+        } else {
+          const lowerMime = (file.type || '').toLowerCase();
+          const lowerName = (file.name || '').toLowerCase();
+          const isImg =
+            lowerMime.startsWith('image/') && !lowerMime.includes('svg') && !lowerName.endsWith('.svg');
+          added.push({
+            id: `att_${Date.now().toString(36)}`,
+            filename: file.name || 'file.bin',
+            originalName: file.name || 'file.bin',
+            mimeType: file.type || 'application/octet-stream',
+            size: buf.byteLength,
+            kind: isImg ? 'image' : 'file',
+            addedAt: Date.now(),
+          });
+        }
+      }
+      if (added.length > 0) {
+        const latestTask =
+          activeStore
+            ?.listVaultTasks()
+            .find((x) => x.itemId === task.itemId && getTaskKey(x) === getTaskKey(task)) ??
+          tasksRef.current.find((x) => x.id === task.id) ??
+          task;
+        await onUpdateTaskMeta({
+          itemId: task.itemId,
+          taskKey: getTaskKey(task),
+          attachments: [...(latestTask.attachments ?? []), ...added],
+        });
+        mobileBridge.haptic('success');
+        toast.success(t('tasks.attachmentsAddedToast'));
+      }
+    } catch {
+      toast.error(t('tasks.attachmentsErr'));
+    }
+  };
+
+  const handleMobileAddLink = async (task: VaultTaskEntry) => {
+    const normalized = normalizeTaskLinkUrl(linkDraft);
+    if (!normalized) {
+      toast.error(t('tasks.linksInvalidUrl'));
+      return;
+    }
+    const taskKey = getTaskKey(task);
+    const prev = task.links ?? [];
+    if (prev.some((l) => l.url === normalized)) {
+      setLinkDraft('');
+      return;
+    }
+    const domain = extractDomainFromUrl(normalized);
+    const id = `lnk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    const initial: TaskLink = { id, url: normalized, title: domain, domain, addedAt: Date.now() };
+    setLinkDraft('');
+    const nextLinks = [...prev, initial];
+    await onUpdateTaskMeta({
+      itemId: task.itemId,
+      taskKey,
+      links: nextLinks,
+    });
+    mobileBridge.haptic('light');
+    toast.success(t('tasks.linksAddedToast'));
+
+    // Best-effort background unfurl (read latest links so concurrent add/delete is never clobbered)
+    void unfurlMobileLink(normalized, locale)
+      .then((res) => {
+        if (!res?.title) return;
+        const latestTask =
+          activeStore
+            ?.listVaultTasks()
+            .find((x) => x.itemId === task.itemId && getTaskKey(x) === taskKey) ??
+          tasksRef.current.find((x) => x.id === task.id);
+        const latestLinks = latestTask?.links ?? nextLinks;
+        if (!latestLinks.some((l) => l.id === id)) return;
+        const enriched = latestLinks.map((l) =>
+          l.id === id ? { ...l, title: res.title, domain: res.domain || l.domain } : l
+        );
+        return onUpdateTaskMeta({
+          itemId: task.itemId,
+          taskKey,
+          links: enriched,
+        });
+      })
+      .catch(() => {});
+  };
+
+  const renderMobileRichBadges = (task: VaultTaskEntry) => {
+    const folder = task.folderId && task.folderId !== activeCustomFolderId ? folderMap.get(task.folderId) : null;
+    const lbls = (task.labelIds ?? [])
+      .map((id) => labelMap.get(id))
+      .filter((l): l is TaskLabel => Boolean(l));
+    const tags = task.tags ?? [];
+    const attCount = task.attachments?.length ?? 0;
+    const linkCount = task.links?.length ?? 0;
+    if (!folder && lbls.length === 0 && tags.length === 0 && attCount === 0 && linkCount === 0) {
+      return null;
+    }
+    return (
+      <>
+        {folder ? (
+          <span
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10.5px] font-medium text-[var(--k-ink-primary)]"
+            style={{ background: `color-mix(in srgb, ${folder.color} 14%, transparent)` }}
+          >
+            <FolderOpen className="w-2.5 h-2.5 shrink-0" style={{ color: folder.color }} />
+            <span className="truncate max-w-[90px]">{folder.name}</span>
+          </span>
+        ) : null}
+        {lbls.slice(0, 2).map((lbl) => (
+          <span
+            key={lbl.id}
+            style={{ backgroundColor: `${lbl.color}20`, color: lbl.color }}
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold"
+          >
+            <span className="w-1.5 h-1.5 rounded-full" style={{ background: lbl.color }} />
+            <span>{lbl.name}</span>
+          </span>
+        ))}
+        {tags.slice(0, 2).map((tg) => (
+          <span
+            key={tg}
+            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[var(--k-bg-surface-2)] text-[10px] text-[var(--k-ink-muted)]"
+          >
+            <Hash className="w-2.5 h-2.5" />
+            {tg}
+          </span>
+        ))}
+        {attCount > 0 ? (
+          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[var(--k-bg-surface-2)] text-[10.5px] text-[var(--k-ink-secondary)] k-tabular">
+            <Paperclip className="w-3 h-3 text-[var(--k-accent)]" />
+            {attCount}
+          </span>
+        ) : null}
+        {linkCount > 0 ? (
+          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[var(--k-bg-surface-2)] text-[10.5px] text-[var(--k-ink-secondary)] k-tabular">
+            <LinkSimple className="w-3 h-3 text-[var(--k-info)]" />
+            {linkCount}
+          </span>
+        ) : null}
+      </>
+    );
   };
 
   const handleToggleWithToast = (task: VaultTaskEntry) => {
@@ -1094,6 +1440,426 @@ export const TasksView: React.FC<TasksViewProps> = ({
           </div>
         </div>
 
+        {/* Task Folder Selector */}
+        {taskFolders.length > 0 ? (
+          <div className="rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] p-3.5 space-y-2">
+            <div className="flex items-center justify-between text-[12px]">
+              <span className="font-medium text-[var(--k-ink-secondary)] inline-flex items-center gap-1.5">
+                <FolderOpen className="w-3.5 h-3.5 text-[var(--k-accent)]" />
+                {t('tasks.foldersLabel')}
+              </span>
+              <span className="text-[var(--k-ink-primary)] font-medium">
+                {task.folderId ? (folderMap.get(task.folderId)?.name ?? t('tasks.foldersNoFolder')) : t('tasks.foldersNoFolder')}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={async () => {
+                  await onUpdateTaskMeta({ itemId: task.itemId, taskKey: getTaskKey(task), folderId: null });
+                  mobileBridge.haptic('light');
+                }}
+                className={`k-tap px-2.5 h-8 rounded-xl text-[12px] font-medium border ${
+                  !task.folderId
+                    ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-ink-primary)]'
+                    : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
+                }`}
+              >
+                {t('tasks.foldersNoFolder')}
+              </button>
+              {taskFolders.map((fld) => {
+                const active = task.folderId === fld.id;
+                return (
+                  <button
+                    key={fld.id}
+                    type="button"
+                    onClick={async () => {
+                      await onUpdateTaskMeta({ itemId: task.itemId, taskKey: getTaskKey(task), folderId: fld.id });
+                      mobileBridge.haptic('light');
+                    }}
+                    className={`k-tap inline-flex items-center gap-1.5 px-2.5 h-8 rounded-xl text-[12px] font-medium border ${
+                      active
+                        ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-ink-primary)]'
+                        : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
+                    }`}
+                  >
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ background: fld.color }} />
+                    <span>{fld.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+
+        {/* Task Notes */}
+        <div className="rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] p-3.5 space-y-2">
+          <div className="text-[12px] font-medium text-[var(--k-ink-secondary)]">
+            {t('tasks.notesLabel')}
+          </div>
+          <textarea
+            data-testid="mobile-task-notes"
+            value={notesDraft}
+            rows={3}
+            onChange={(e) => setNotesDraft(e.target.value)}
+            onBlur={() => {
+              const clean = notesDraft.trim();
+              if (clean !== (task.notes ?? '').trim()) {
+                void onUpdateTaskMeta({
+                  itemId: task.itemId,
+                  taskKey: getTaskKey(task),
+                  notes: clean || null,
+                });
+              }
+            }}
+            placeholder={t('tasks.notesPlaceholder')}
+            className="w-full rounded-xl px-3 py-2 bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] outline-none text-[13px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)]"
+          />
+        </div>
+
+        {/* Scoped Labels & #Tags */}
+        <div className="rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] p-3.5 space-y-2.5">
+          <div className="flex items-center justify-between text-[12px]">
+            <span className="font-medium text-[var(--k-ink-secondary)] inline-flex items-center gap-1.5">
+              <Tag className="w-3.5 h-3.5 text-[var(--k-accent)]" />
+              {t('tasks.labelsTagsLabel')}
+            </span>
+            {activeStore ? (
+              <button
+                type="button"
+                onClick={() => setNewLabelOpen((v) => !v)}
+                className="k-tap px-2 h-6.5 rounded-lg bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] text-[11px] font-medium text-[var(--k-ink-primary)] inline-flex items-center gap-1"
+              >
+                <Plus weight="bold" className="w-3 h-3 text-[var(--k-accent)]" />
+                {t('tasks.labelsAddBtn')}
+              </button>
+            ) : null}
+          </div>
+
+          {scopedMobileLabels.length > 0 ? (
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {scopedMobileLabels.map((lbl) => {
+                const active = (task.labelIds ?? []).includes(lbl.id);
+                return (
+                  <button
+                    key={lbl.id}
+                    type="button"
+                    onClick={async () => {
+                      const prev = task.labelIds ?? [];
+                      const next = active ? prev.filter((id) => id !== lbl.id) : [...prev, lbl.id];
+                      await onUpdateTaskMeta({
+                        itemId: task.itemId,
+                        taskKey: getTaskKey(task),
+                        labelIds: next,
+                      });
+                      mobileBridge.haptic('light');
+                    }}
+                    style={
+                      active
+                        ? { backgroundColor: `${lbl.color}24`, borderColor: lbl.color, color: lbl.color }
+                        : undefined
+                    }
+                    className={`k-tap inline-flex items-center gap-1.5 px-2.5 h-7 rounded-full text-[11.5px] font-medium border ${
+                      active
+                        ? ''
+                        : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
+                    }`}
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full" style={{ background: lbl.color }} />
+                    <span>{lbl.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+
+          {newLabelOpen && activeStore ? (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const clean = newLabelName.trim();
+                if (!clean) return;
+                const created = await activeStore.createTaskLabel({
+                  name: clean,
+                  color: newLabelColor,
+                  scopeOrbitId: task.orbit ?? null,
+                  scopeFolderId: task.folderId ?? null,
+                });
+                setNewLabelName('');
+                setNewLabelOpen(false);
+                await onUpdateTaskMeta({
+                  itemId: task.itemId,
+                  taskKey: getTaskKey(task),
+                  labelIds: [...(task.labelIds ?? []), created.id],
+                });
+                toast.success(t('tasks.labelsCreatedToast'));
+              }}
+              className="p-2.5 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] space-y-2"
+            >
+              <input
+                type="text"
+                value={newLabelName}
+                onChange={(e) => setNewLabelName(e.target.value)}
+                placeholder={t('tasks.labelsNamePlaceholder')}
+                className="w-full h-9 px-2.5 rounded-lg bg-[var(--k-bg-surface-2)] outline-none text-[13px] text-[var(--k-ink-primary)]"
+              />
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {TASK_LABEL_COLOR_SWATCHES.map((hex) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      onClick={() => setNewLabelColor(hex)}
+                      style={{ background: hex }}
+                      className={`w-5 h-5 rounded-full ${
+                        newLabelColor === hex ? 'ring-2 ring-[var(--k-ink-primary)]' : 'opacity-80'
+                      }`}
+                    />
+                  ))}
+                </div>
+                <button
+                  type="submit"
+                  disabled={!newLabelName.trim()}
+                  className="k-tap px-3 h-8 rounded-xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12px] font-semibold disabled:opacity-40 shrink-0"
+                >
+                  {t('tasks.labelsCreateBtn')}
+                </button>
+              </div>
+            </form>
+          ) : null}
+
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {(task.tags ?? []).map((tg) => (
+              <span
+                key={tg}
+                className="inline-flex items-center gap-1 h-7 pl-2 pr-1 rounded-full bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] text-[11.5px] text-[var(--k-ink-secondary)]"
+              >
+                <Hash className="w-3 h-3 opacity-60" />
+                <span>{tg}</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void onUpdateTaskMeta({
+                      itemId: task.itemId,
+                      taskKey: getTaskKey(task),
+                      tags: (task.tags ?? []).filter((x) => x !== tg),
+                    })
+                  }
+                  className="w-5 h-5 rounded-full inline-flex items-center justify-center"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            ))}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const clean = normalizeTaskTag(tagDraft);
+                setTagDraft('');
+                if (!clean || (task.tags ?? []).includes(clean)) return;
+                void onUpdateTaskMeta({
+                  itemId: task.itemId,
+                  taskKey: getTaskKey(task),
+                  tags: [...(task.tags ?? []), clean],
+                });
+              }}
+            >
+              <input
+                type="text"
+                value={tagDraft}
+                onChange={(e) => setTagDraft(e.target.value)}
+                placeholder={t('tasks.tagsPlaceholder')}
+                className="h-7 w-24 px-2.5 rounded-full bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] outline-none text-[11.5px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)]"
+              />
+            </form>
+          </div>
+        </div>
+
+        {/* File & Image Attachments */}
+        <div className="rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] p-3 space-y-2.5">
+          <div className="flex items-center justify-between gap-1.5 text-[12px]">
+            <span className="font-medium text-[var(--k-ink-secondary)] inline-flex items-center gap-1 min-w-0 truncate">
+              <Paperclip className="w-3.5 h-3.5 text-[var(--k-accent)] shrink-0" />
+              <span className="truncate">{t('tasks.attachmentsLabel')}</span>
+            </span>
+            <button
+              type="button"
+              data-testid="mobile-task-attach-btn"
+              onClick={() => mobileAttachInputRef.current?.click()}
+              className="k-tap px-2 h-7 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] text-[11px] font-medium text-[var(--k-ink-primary)] inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+            >
+              <UploadSimple className="w-3 h-3 text-[var(--k-accent)] shrink-0" />
+              <span>{t('tasks.attachmentsAddBtn')}</span>
+            </button>
+          </div>
+          <input
+            ref={mobileAttachInputRef}
+            type="file"
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              void handleMobileAttachFiles(task, e.target.files);
+              e.currentTarget.value = '';
+            }}
+          />
+
+          {(task.attachments ?? []).length === 0 ? (
+            <div className="text-[12px] text-[var(--k-ink-muted)]">{t('tasks.attachmentsEmpty')}</div>
+          ) : (
+            <div className="space-y-2">
+              {(task.attachments ?? []).some((a) => a.kind === 'image') ? (
+                <div className="flex flex-wrap gap-2">
+                  {(task.attachments ?? [])
+                    .filter((a) => a.kind === 'image')
+                    .map((att) => (
+                      <div
+                        key={att.id}
+                        className="relative w-[84px] h-[68px] rounded-xl overflow-hidden border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)]"
+                      >
+                        {activeStore ? (
+                          <MobileMediaImage
+                            localName={att.thumbFilename || att.filename}
+                            ensureMediaUrl={(name) => activeStore.ensureMediaUrl(name)}
+                            alt={att.originalName}
+                            className="w-full h-full object-cover"
+                            wrapperClassName="w-full h-full"
+                            onImageClick={(src) => setPreviewImgSrc(src)}
+                          />
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await onUpdateTaskMeta({
+                              itemId: task.itemId,
+                              taskKey: getTaskKey(task),
+                              attachments: (task.attachments ?? []).filter((a) => a.id !== att.id),
+                            });
+                            toast(t('tasks.attachmentsRemovedToast'));
+                          }}
+                          className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/65 text-white inline-flex items-center justify-center"
+                        >
+                          <X weight="bold" className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                </div>
+              ) : null}
+
+              {(task.attachments ?? [])
+                .filter((a) => a.kind !== 'image')
+                .map((att) => (
+                  <div
+                    key={att.id}
+                    className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)]"
+                  >
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!activeStore) return;
+                        const url = await activeStore.ensureMediaUrl(att.filename);
+                        if (url) {
+                          const a = document.createElement('a');
+                          a.href = url;
+                          a.download = att.originalName;
+                          a.click();
+                        }
+                      }}
+                      className="flex items-center gap-2 min-w-0 flex-1 text-left"
+                    >
+                      <File className="w-4 h-4 text-[var(--k-accent)] shrink-0" />
+                      <span className="text-[12.5px] font-medium text-[var(--k-ink-primary)] truncate">
+                        {att.originalName}
+                      </span>
+                      <span className="text-[11px] text-[var(--k-ink-muted)] shrink-0 k-tabular">
+                        {formatTaskAttachmentSize(att.size, locale)}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await onUpdateTaskMeta({
+                          itemId: task.itemId,
+                          taskKey: getTaskKey(task),
+                          attachments: (task.attachments ?? []).filter((a) => a.id !== att.id),
+                        });
+                        toast(t('tasks.attachmentsRemovedToast'));
+                      }}
+                      className="w-7 h-7 rounded-lg inline-flex items-center justify-center text-[var(--k-ink-muted)] shrink-0"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+            </div>
+          )}
+        </div>
+
+        {/* Rich Links */}
+        <div className="rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] p-3.5 space-y-2.5">
+          <div className="text-[12px] font-medium text-[var(--k-ink-secondary)] inline-flex items-center gap-1.5">
+            <LinkSimple className="w-3.5 h-3.5 text-[var(--k-accent)]" />
+            {t('tasks.linksLabel')}
+          </div>
+          {(task.links ?? []).map((lnk) => (
+            <div
+              key={lnk.id}
+              className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)]"
+            >
+              <button
+                type="button"
+                onClick={() => void mobileBridge.openExternalUrl(lnk.url)}
+                className="flex items-center gap-2 min-w-0 flex-1 text-left"
+              >
+                <GlobeSimple className="w-4 h-4 text-[var(--k-accent)] shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <div className="text-[12.5px] font-medium text-[var(--k-ink-primary)] truncate">
+                    {lnk.title || lnk.domain || lnk.url}
+                  </div>
+                  <div className="text-[10.5px] text-[var(--k-ink-muted)] truncate">
+                    {lnk.domain || extractDomainFromUrl(lnk.url)}
+                  </div>
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void onUpdateTaskMeta({
+                    itemId: task.itemId,
+                    taskKey: getTaskKey(task),
+                    links: (task.links ?? []).filter((l) => l.id !== lnk.id),
+                  })
+                }
+                className="w-7 h-7 rounded-lg inline-flex items-center justify-center text-[var(--k-ink-muted)] shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleMobileAddLink(task);
+            }}
+            className="flex items-center gap-1.5"
+          >
+            <input
+              type="text"
+              data-testid="mobile-task-link-input"
+              value={linkDraft}
+              onChange={(e) => setLinkDraft(e.target.value)}
+              placeholder={t('tasks.linksPlaceholder')}
+              className="flex-1 min-w-0 h-9 px-3 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] outline-none text-[12.5px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)]"
+            />
+            <button
+              type="submit"
+              disabled={!linkDraft.trim()}
+              className="k-tap px-3 h-9 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] text-[12px] font-medium text-[var(--k-ink-primary)] disabled:opacity-40 shrink-0"
+            >
+              {t('tasks.linksAddBtn')}
+            </button>
+          </form>
+        </div>
+
         {parentItem?.body ? (
           <div className="rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] p-3.5 space-y-1.5">
             <div className="text-[11.5px] font-medium text-[var(--k-ink-muted)]">
@@ -1246,6 +2012,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 {orbit.name}
               </span>
             ) : null}
+
+            {renderMobileRichBadges(task)}
           </div>
 
           <div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--k-border-hairline)] min-w-0">
@@ -1295,7 +2063,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
           <div className="flex items-center justify-between gap-1.5 flex-wrap">
             {/* Persisted List | Board Segmented Toggle */}
             <LayoutGroup id="k-tasks-viewmode-toggle">
-              <div className="inline-flex p-0.5 rounded-xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] shrink-0">
+              <div
+                style={{
+                  backgroundColor: 'var(--k-seg-track-bg, var(--k-bg-surface-2))',
+                  borderColor: 'var(--k-seg-track-border, var(--k-border-hairline))',
+                }}
+                className="inline-flex p-0.5 rounded-xl border shrink-0"
+              >
                 {(
                   [
                     { id: 'list', label: t('tasks.modeList'), icon: ListBullets, testId: 'tasks-view-list' },
@@ -1314,22 +2088,27 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         setPersistedViewMode(m.id);
                       }}
                       className={`relative inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[10px] text-[12px] font-semibold transition-colors ${
-                        active ? 'text-[var(--k-ink-primary)]' : 'text-[var(--k-ink-muted)]'
+                        active ? 'text-[var(--k-ink-primary)]' : 'text-[var(--k-ink-secondary)]'
                       }`}
                     >
                       {active ? (
                         <motion.span
                           layoutId="k-tasks-viewmode-pill"
-                          style={{ borderRadius: 10 }}
+                          style={{
+                            borderRadius: 10,
+                            backgroundColor: 'var(--k-seg-thumb-bg, var(--k-bg-surface-1))',
+                            borderColor: 'var(--k-seg-thumb-border, var(--k-border-hairline))',
+                            boxShadow: 'var(--k-seg-thumb-shadow, var(--k-shadow-thumb))',
+                          }}
                           transition={
                             prefersReduced
                               ? { duration: 0.01 }
                               : { type: 'spring', stiffness: 560, damping: 38, mass: 0.65 }
                           }
-                          className="pointer-events-none absolute inset-0 bg-[var(--k-bg-surface-1)] shadow-xs"
+                          className="pointer-events-none absolute inset-0 border"
                         />
                       ) : null}
-                      <Icon className="w-3.5 h-3.5 relative z-10" />
+                      <Icon className={`w-3.5 h-3.5 relative z-10 ${active ? 'text-[var(--k-accent)]' : ''}`} />
                       <span className="relative z-10">{m.label}</span>
                     </button>
                   );
@@ -1374,6 +2153,139 @@ export const TasksView: React.FC<TasksViewProps> = ({
               </span>
             )}
           </div>
+
+          {/* Task Folders Horizontal Chip Strip */}
+          <div
+            data-testid="mobile-task-folders-strip"
+            className="flex items-center gap-1.5 overflow-x-auto k-no-scrollbar pb-0.5"
+          >
+            {(
+              [
+                { id: 'all', label: t('tasks.foldersAll') },
+                { id: 'inbox', label: t('tasks.foldersInbox') },
+                { id: 'today', label: t('tasks.foldersToday') },
+              ] as const
+            ).map((smart) => {
+              const active = folderFilter === smart.id;
+              return (
+                <button
+                  key={smart.id}
+                  type="button"
+                  onClick={() => {
+                    mobileBridge.haptic('light');
+                    setFolderFilter(smart.id);
+                  }}
+                  className={`k-tap h-7.5 px-2.5 rounded-xl text-[11.5px] font-medium shrink-0 border ${
+                    active
+                      ? 'bg-[var(--k-accent-soft)] border-[var(--k-accent)]/45 text-[var(--k-accent)]'
+                      : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
+                  }`}
+                >
+                  {smart.label}
+                </button>
+              );
+            })}
+
+            {taskFolders.map((fld) => {
+              const key = `folder:${fld.id}` as const;
+              const active = folderFilter === key;
+              const cnt = folderCounts.get(fld.id) ?? 0;
+              return (
+                <button
+                  key={fld.id}
+                  type="button"
+                  data-testid={`mobile-task-folder-${fld.id}`}
+                  onClick={() => {
+                    mobileBridge.haptic('light');
+                    setFolderFilter((prev) => (prev === key ? 'all' : key));
+                  }}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    openFolderEdit(fld);
+                  }}
+                  className={`k-tap h-7.5 px-2.5 rounded-xl text-[11.5px] font-medium shrink-0 border inline-flex items-center gap-1.5 ${
+                    active
+                      ? 'bg-[var(--k-accent-soft)] border-[var(--k-accent)]/45 text-[var(--k-ink-primary)]'
+                      : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
+                  }`}
+                >
+                  <FolderOpen className="w-3.5 h-3.5 shrink-0" style={{ color: fld.color }} />
+                  <span className="max-w-[110px] truncate">{fld.name}</span>
+                  <span className="text-[10.5px] opacity-70 k-tabular">{cnt}</span>
+                </button>
+              );
+            })}
+
+            {activeStore ? (
+              <button
+                type="button"
+                data-testid="mobile-task-folder-add-btn"
+                onClick={openFolderCreate}
+                className="k-tap h-7.5 px-2.5 rounded-xl border border-dashed border-[var(--k-border-strong)] bg-[var(--k-bg-surface-1)] text-[11.5px] font-medium text-[var(--k-ink-secondary)] inline-flex items-center gap-1 shrink-0"
+              >
+                <Plus weight="bold" className="w-3 h-3 text-[var(--k-accent)]" />
+                <span>{t('tasks.foldersNewBtn')}</span>
+              </button>
+            ) : null}
+          </div>
+
+          {/* Scoped Labels & #Tags Filter Strip */}
+          {scopedMobileLabels.length > 0 || visibleMobileTags.length > 0 ? (
+            <div className="flex items-center gap-1.5 overflow-x-auto k-no-scrollbar pb-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setLabelFilterId(null);
+                  setTagFilter(null);
+                }}
+                className={`k-tap h-6.5 px-2 rounded-full text-[11px] font-medium shrink-0 border ${
+                  !labelFilterId && !tagFilter
+                    ? 'bg-[var(--k-accent-soft)] border-[var(--k-accent)]/40 text-[var(--k-accent)]'
+                    : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
+                }`}
+              >
+                {t('tasks.labelsFilterAll')}
+              </button>
+              {scopedMobileLabels.map((lbl) => {
+                const active = labelFilterId === lbl.id;
+                return (
+                  <button
+                    key={lbl.id}
+                    type="button"
+                    onClick={() => setLabelFilterId((prev) => (prev === lbl.id ? null : lbl.id))}
+                    style={
+                      active
+                        ? { backgroundColor: `${lbl.color}24`, borderColor: lbl.color, color: lbl.color }
+                        : undefined
+                    }
+                    className={`k-tap h-6.5 px-2.5 rounded-full text-[11px] font-medium shrink-0 border inline-flex items-center gap-1 ${
+                      active
+                        ? ''
+                        : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
+                    }`}
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full" style={{ background: lbl.color }} />
+                    <span>{lbl.name}</span>
+                  </button>
+                );
+              })}
+              {visibleMobileTags.map((tg) => (
+                <button
+                  key={tg}
+                  type="button"
+                  onClick={() => setTagFilter((prev) => (prev === tg ? null : tg))}
+                  className={`k-tap h-6.5 px-2 rounded-full text-[11px] font-medium shrink-0 border inline-flex items-center gap-0.5 ${
+                    tagFilter === tg
+                      ? 'bg-[var(--k-accent-soft)] border-[var(--k-accent)]/40 text-[var(--k-accent)]'
+                      : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
+                  }`}
+                >
+                  <Hash className="w-2.5 h-2.5 opacity-60" />
+                  <span>{tg}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
 
           <form onSubmit={(e) => void handleAdd(e)} className="flex items-center gap-2">
             <input
@@ -1441,7 +2353,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
               <div className="flex items-center justify-between gap-2">
                 <LayoutGroup id="k-tasks-filter-toggle">
-                  <div className="inline-flex p-0.5 rounded-xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)]">
+                  <div
+                    style={{
+                      backgroundColor: 'var(--k-seg-track-bg, var(--k-bg-surface-2))',
+                      borderColor: 'var(--k-seg-track-border, var(--k-border-hairline))',
+                    }}
+                    className="inline-flex p-0.5 rounded-xl border"
+                  >
                     {(
                       [
                         { id: 'active', label: t('tasks.filterActiveCount', { count: activeCount }) },
@@ -1459,19 +2377,24 @@ export const TasksView: React.FC<TasksViewProps> = ({
                             setFilter(tab.id);
                           }}
                           className={`relative px-2.5 py-1 rounded-[10px] text-[12px] font-medium transition-colors ${
-                            active ? 'text-[var(--k-ink-primary)]' : 'text-[var(--k-ink-muted)]'
+                            active ? 'text-[var(--k-ink-primary)] font-semibold' : 'text-[var(--k-ink-secondary)]'
                           }`}
                         >
                           {active ? (
                             <motion.span
                               layoutId="k-tasks-filter-pill"
-                              style={{ borderRadius: 10 }}
+                              style={{
+                                borderRadius: 10,
+                                backgroundColor: 'var(--k-seg-thumb-bg, var(--k-bg-surface-1))',
+                                borderColor: 'var(--k-seg-thumb-border, var(--k-border-hairline))',
+                                boxShadow: 'var(--k-seg-thumb-shadow, var(--k-shadow-thumb))',
+                              }}
                               transition={
                                 prefersReduced
                                   ? { duration: 0.01 }
                                   : { type: 'spring', stiffness: 560, damping: 38, mass: 0.65 }
                               }
-                              className="pointer-events-none absolute inset-0 bg-[var(--k-bg-surface-1)] shadow-xs"
+                              className="pointer-events-none absolute inset-0 border"
                             />
                           ) : null}
                           <span className="relative z-10">{tab.label}</span>
@@ -1803,6 +2726,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                                     {orbit.name}
                                   </span>
                                 ) : null}
+                                {renderMobileRichBadges(task)}
                               </div>
                             </div>
 
@@ -2060,6 +2984,90 @@ export const TasksView: React.FC<TasksViewProps> = ({
         onSelect={setQuickOrbit}
         onClose={() => setOrbitPickerOpen(false)}
       />
+
+      {/* Create / Edit Task Folder Sheet */}
+      <BottomSheet
+        open={folderSheetOpen}
+        title={editingFolder ? t('tasks.foldersEditTitle') : t('tasks.foldersNewTitle')}
+        isExpanded={isExpanded}
+        hingeRightOffsetPx={hingeRightOffsetPx}
+        maxWidthClass="max-w-sm"
+        onClose={() => setFolderSheetOpen(false)}
+      >
+        <form onSubmit={(e) => void handleSaveFolderForm(e)} className="p-4 space-y-4">
+          <input
+            type="text"
+            autoFocus
+            required
+            data-testid="mobile-task-folder-name-input"
+            value={folderNameDraft}
+            onChange={(e) => setFolderNameDraft(e.target.value)}
+            placeholder={t('tasks.foldersNamePlaceholder')}
+            className="w-full h-11 px-3.5 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] outline-none text-[14px] text-[var(--k-ink-primary)]"
+          />
+
+          <div className="flex items-center gap-2.5 flex-wrap">
+            {TASK_FOLDER_COLOR_SWATCHES.map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setFolderColorDraft(c)}
+                style={{ background: c }}
+                className={`w-7 h-7 rounded-full flex items-center justify-center transition-transform ${
+                  folderColorDraft === c
+                    ? 'ring-2 ring-[var(--k-ink-primary)] ring-offset-2 ring-offset-[var(--k-bg-surface-2)] scale-110'
+                    : 'opacity-80'
+                }`}
+              >
+                {folderColorDraft === c ? <Check weight="bold" className="w-3.5 h-3.5 text-white" /> : null}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="submit"
+              data-testid="mobile-task-folder-save-btn"
+              className="k-tap flex-1 h-11 rounded-2xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[14px] font-semibold"
+            >
+              {editingFolder ? t('common.save') : t('tasks.foldersCreateBtn')}
+            </button>
+            {editingFolder ? (
+              <button
+                type="button"
+                aria-label={t('tasks.foldersDeleteAria')}
+                onClick={() => void handleDeleteFolder(editingFolder)}
+                className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-[var(--k-danger-soft)] text-[var(--k-danger)]"
+              >
+                <Trash className="w-4 h-4" />
+              </button>
+            ) : null}
+          </div>
+        </form>
+      </BottomSheet>
+
+      {/* Fullscreen Image Attachment Preview */}
+      {previewImgSrc ? (
+        <div
+          onClick={() => setPreviewImgSrc(null)}
+          className="fixed inset-0 z-[120] bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
+        >
+          <button
+            type="button"
+            aria-label={t('common.close')}
+            onClick={() => setPreviewImgSrc(null)}
+            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 text-white inline-flex items-center justify-center"
+          >
+            <X className="w-5 h-5" />
+          </button>
+          <img
+            src={previewImgSrc}
+            alt=""
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-full max-h-[85vh] rounded-2xl object-contain"
+          />
+        </div>
+      ) : null}
     </div>
   );
 };

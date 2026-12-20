@@ -1,3 +1,7 @@
+import { calendarExtraRu } from './calendar-extra';
+import { polishExtraRu } from './polish-extra';
+import { tasksExtraRu } from './tasks-extra';
+
 export const ru = {
   // Language names
   'lang.name.ru': 'Русский',
@@ -1771,4 +1775,7 @@ export const ru = {
   'main.repo.reasonTags': 'Теги: {tags}',
   'main.repo.reasonTopic': 'Общая тема: {tokens}',
   'main.repo.reasonSimilar': 'Похожий контекст',
+  ...calendarExtraRu,
+  ...polishExtraRu,
+  ...tasksExtraRu,
 } as const;

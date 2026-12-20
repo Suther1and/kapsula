@@ -42,8 +42,17 @@ import type {
   StructuredSecretInput,
   SynthesizeNotesInput,
   SynthesizeNotesResult,
+  TaskAttachment,
   TaskBoardColumn,
+  TaskFolder,
+  TaskFolderInput,
+  TaskFolderUpdateInput,
+  TaskLabel,
+  TaskLabelInput,
+  TaskLabelUpdateInput,
+  TaskLink,
   TaskPriority,
+  TaskUnfurlLinkResult,
   TextTransformInput,
   TextTransformResult,
   TotpCodeSnapshot,
@@ -181,7 +190,12 @@ export interface KapsulaBridgeApi {
     columnId?: string;
     orbit?: string | null;
     focusBoardId?: string | null;
+    folderId?: string | null;
     notes?: string | null;
+    attachments?: TaskAttachment[];
+    links?: TaskLink[];
+    tags?: string[];
+    labelIds?: string[];
   }): Promise<VaultItem | null>;
   bulkUpdateTasksMeta(input: BulkUpdateTasksMetaInput): Promise<BulkTasksMutationResult>;
   updateVaultTaskText(input: {
@@ -193,6 +207,23 @@ export interface KapsulaBridgeApi {
   bulkDeleteTasks(inputs: Array<{ itemId: string; taskKey: string }>): Promise<BulkDeleteTasksResult>;
   listTaskBoardColumns(): Promise<TaskBoardColumn[]>;
   saveTaskBoardColumns(columns: TaskBoardColumn[]): Promise<TaskBoardColumn[]>;
+  listTaskFolders(): Promise<TaskFolder[]>;
+  createTaskFolder(input: TaskFolderInput): Promise<TaskFolder>;
+  updateTaskFolder(id: string, patch: TaskFolderUpdateInput): Promise<TaskFolder | null>;
+  reorderTaskFolders(ids: string[]): Promise<TaskFolder[]>;
+  deleteTaskFolder(id: string): Promise<boolean>;
+  listTaskLabels(): Promise<TaskLabel[]>;
+  createTaskLabel(input: TaskLabelInput): Promise<TaskLabel>;
+  updateTaskLabel(id: string, patch: TaskLabelUpdateInput): Promise<TaskLabel | null>;
+  deleteTaskLabel(id: string): Promise<boolean>;
+  saveTaskAttachment(input: {
+    base64?: string;
+    bytes?: Uint8Array;
+    fileName: string;
+    mimeType?: string;
+  }): Promise<TaskAttachment>;
+  pickTaskAttachments(): Promise<TaskAttachment[]>;
+  unfurlTaskLink(url: string): Promise<TaskUnfurlLinkResult>;
 
   listCalendarEvents(range?: { startAt?: number; endAt?: number }): Promise<CalendarEvent[]>;
   upsertCalendarEvent(input: CalendarEventInput): Promise<CalendarEvent>;
@@ -289,6 +320,7 @@ export interface KapsulaBridgeApi {
   onOpenCalendar(cb: () => void): () => void;
   onOrbitsChanged(cb: () => void): () => void;
   onBoardsChanged(cb: () => void): () => void;
+  onTaskMetaChanged(cb: () => void): () => void;
   onCalendarChanged(cb: () => void): () => void;
   onFocusItem(cb: (id: string) => void): () => void;
   onSettingsUpdated(cb: (settings: SettingsState) => void): () => void;
@@ -391,6 +423,18 @@ const api: KapsulaBridgeApi = {
   bulkDeleteTasks: (inputs) => ipcRenderer.invoke('tasks:bulk-delete', inputs),
   listTaskBoardColumns: () => ipcRenderer.invoke('tasks:list-columns'),
   saveTaskBoardColumns: (columns) => ipcRenderer.invoke('tasks:save-columns', columns),
+  listTaskFolders: () => ipcRenderer.invoke('tasks:list-folders'),
+  createTaskFolder: (input) => ipcRenderer.invoke('tasks:create-folder', input),
+  updateTaskFolder: (id, patch) => ipcRenderer.invoke('tasks:update-folder', id, patch),
+  reorderTaskFolders: (ids) => ipcRenderer.invoke('tasks:reorder-folders', ids),
+  deleteTaskFolder: (id) => ipcRenderer.invoke('tasks:delete-folder', id),
+  listTaskLabels: () => ipcRenderer.invoke('tasks:list-labels'),
+  createTaskLabel: (input) => ipcRenderer.invoke('tasks:create-label', input),
+  updateTaskLabel: (id, patch) => ipcRenderer.invoke('tasks:update-label', id, patch),
+  deleteTaskLabel: (id) => ipcRenderer.invoke('tasks:delete-label', id),
+  saveTaskAttachment: (input) => ipcRenderer.invoke('tasks:save-attachment', input),
+  pickTaskAttachments: () => ipcRenderer.invoke('tasks:pick-attachments'),
+  unfurlTaskLink: (url) => ipcRenderer.invoke('tasks:unfurl-link', url),
 
   listCalendarEvents: (range) => ipcRenderer.invoke('calendar:list', range),
   upsertCalendarEvent: (input) => ipcRenderer.invoke('calendar:upsert', input),
@@ -479,6 +523,7 @@ const api: KapsulaBridgeApi = {
   onOpenCalendar: (cb) => subscribe('vault:open-calendar', cb),
   onOrbitsChanged: (cb) => subscribe('vault:orbits-changed', cb),
   onBoardsChanged: (cb) => subscribe('vault:boards-changed', cb),
+  onTaskMetaChanged: (cb) => subscribe('vault:tasks-meta-changed', cb),
   onCalendarChanged: (cb) => subscribe('vault:calendar-changed', cb),
   onFocusItem: (cb) => subscribe('vault:focus-item', cb),
   onSettingsUpdated: (cb) => subscribe('settings:updated', cb),

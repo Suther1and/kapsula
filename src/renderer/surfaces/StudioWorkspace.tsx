@@ -11,7 +11,6 @@ import React, {
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import NumberFlow from '@number-flow/react';
-import { Highlight, HighlightItem } from '@animate-ui/react/primitives/effects/highlight';
 import { toast } from 'sonner';
 import {
   Archive,
@@ -449,14 +448,18 @@ const SidebarSettingsButton: React.FC<{
         onMouseLeave={() => setHovered(false)}
         onClick={onClick}
         className={`k-interactive flex items-center overflow-hidden ${
-          sidebarRail ? 'w-full px-[8px]' : 'flex-1 px-[8px] min-w-0'
+          sidebarRail ? 'w-full px-[8px]' : 'flex-1 pl-[7px] pr-[6px] min-w-0'
         } h-8 rounded-[8px] text-[12.5px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer`}
       >
         <HoverIconProvider hovered={hovered}>
-          <span className="w-[30px] h-[30px] shrink-0 flex items-center justify-center">
+          <span
+            className={`shrink-0 flex items-center justify-center ${
+              sidebarRail ? 'w-[30px] h-[30px]' : 'w-[22px] h-[22px]'
+            }`}
+          >
             <LiveIcon icon={SettingsIcon} size={16} />
           </span>
-          {!sidebarRail ? <span className="ml-1 truncate">{label}</span> : null}
+          {!sidebarRail ? <span className="ml-1.5 truncate">{label}</span> : null}
         </HoverIconProvider>
       </button>
     </TooltipHint>
@@ -3322,7 +3325,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
         <div
           role="tablist"
           aria-label={t('workspace.filter.feed')}
-          className="inline-flex items-center p-[2px] rounded-full bg-[var(--k-bg-surface-2)]/90 border border-[var(--k-border-hairline)] shrink-0"
+          className="inline-flex items-center p-[2px] rounded-full bg-[var(--k-seg-track-bg)] border border-[var(--k-seg-track-border)] shrink-0"
         >
           {primaryModeTabs.map((tab) => {
             const isActive = activePrimaryMode === tab.id;
@@ -3335,10 +3338,10 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 data-no-press-scale="true"
                 data-testid={tab.testId}
                 onClick={tab.onClick}
-                className={`relative h-[25px] px-1.5 rounded-full text-[11.5px] font-medium cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors duration-150 ${
+                className={`relative h-[25px] px-1.5 rounded-full text-[11.5px] cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors duration-150 ${
                   isActive
-                    ? 'text-[var(--k-accent)]'
-                    : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
+                    ? 'font-semibold text-[var(--k-ink-primary)]'
+                    : 'font-medium text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)]'
                 }`}
               >
                 {isActive ? (
@@ -3346,11 +3349,11 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                     layoutId={`workspace-mode-pill-${slotKey}-${navPillScopeKey}`}
                     transition={{ type: 'spring', stiffness: 580, damping: 38, mass: 0.55 }}
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 rounded-full bg-[var(--k-bg-surface-1)] border border-[var(--k-accent)]/35 shadow-[0_1px_3px_rgba(0,0,0,0.18)]"
+                    className="pointer-events-none absolute inset-0 rounded-full bg-[var(--k-seg-thumb-bg)] border border-[var(--k-seg-thumb-border)] shadow-[var(--k-seg-thumb-shadow)]"
                   />
                 ) : null}
                 <span className="relative z-10 inline-flex items-center gap-1">
-                  {tab.icon}
+                  <span className={isActive ? 'text-[var(--k-accent)]' : ''}>{tab.icon}</span>
                   <span>{tab.label}</span>
                   {tab.badge !== undefined ? (
                     <span
@@ -3374,40 +3377,27 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       {activePrimaryMode === 'feed' ? (
         <>
           <span aria-hidden="true" className="w-px h-4 bg-[var(--k-border-hairline)] hidden sm:inline-block shrink-0" />
-          <Highlight
-            mode="parent"
-            controlledItems
-            hover
-            exitDelay={0}
-            className="rounded-full bg-[var(--k-bg-surface-2)]"
-            containerClassName="inline-flex flex-nowrap items-center gap-0.5"
-            transition={
-              prefersReduced
-                ? { duration: 0 }
-                : { type: 'spring', stiffness: 760, damping: 44, mass: 0.42 }
-            }
-          >
+          <div className="inline-flex flex-nowrap items-center gap-0.5">
             {feedSecondaryFilterChips.map((chip) => (
-              <HighlightItem key={chip.id} value={chip.id} disabled={chip.active}>
-                <button
-                  type="button"
-                  data-no-press-scale="true"
-                  data-testid={chip.testId}
-                  onClick={chip.onClick}
-                  className={`k-interactive relative z-10 h-7 px-1.5 rounded-full text-[11.5px] font-medium cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
-                    chip.active
-                      ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)] border border-[var(--k-accent)]/35'
-                      : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] border border-transparent'
-                  }`}
-                >
-                  <span>{chip.label}</span>
-                  {chip.badge !== undefined ? (
-                    <span className="k-tabular opacity-75 text-[10.5px]">{chip.badge}</span>
-                  ) : null}
-                </button>
-              </HighlightItem>
+              <button
+                key={chip.id}
+                type="button"
+                data-no-press-scale="true"
+                data-testid={chip.testId}
+                onClick={chip.onClick}
+                className={`k-interactive relative z-10 h-7 px-1.5 rounded-full text-[11.5px] font-medium cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
+                  chip.active
+                    ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)] border border-[var(--k-accent)]/35'
+                    : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] border border-transparent'
+                }`}
+              >
+                <span>{chip.label}</span>
+                {chip.badge !== undefined ? (
+                  <span className="k-tabular opacity-75 text-[10.5px]">{chip.badge}</span>
+                ) : null}
+              </button>
             ))}
-          </Highlight>
+          </div>
         </>
       ) : null}
     </div>
@@ -3928,6 +3918,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                               />
                             </span>
                             <span
+                              title={orbit.name}
                               className={`relative z-10 flex-1 min-w-0 truncate text-[13px] transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                                 sidebarRail ? 'ml-0 opacity-0 pointer-events-none' : 'ml-1.5 opacity-100'
                               }`}
@@ -4169,6 +4160,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                               />
                             </span>
                             <span
+                              title={board.name}
                               className={`relative z-10 flex-1 min-w-0 truncate text-[13px] transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                                 sidebarRail ? 'ml-0 opacity-0 pointer-events-none' : 'ml-1.5 opacity-100'
                               }`}
@@ -5043,17 +5035,23 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 {showFeedToolbar ? (
                   <div
                     data-testid="feed-toolbar-row"
-                    className="flex flex-nowrap items-center justify-between gap-2 min-w-0"
+                    className="flex flex-nowrap items-center justify-between gap-1.5 min-w-0"
                   >
                     <div
-                      className="flex flex-nowrap items-center gap-0.5 min-w-0 flex-1 overflow-x-auto k-scroll-hidden py-0.5 -my-0.5"
+                      className="flex flex-nowrap items-center gap-1 min-w-0 flex-1"
                       data-testid="feed-quick-filters"
                     >
-                      {renderQuickFilterChips()}
+                      <div
+                        data-testid="feed-quick-filters-scroll"
+                        className="flex flex-nowrap items-center gap-0.5 min-w-0 overflow-x-auto k-scroll-hidden py-0.5 -my-0.5"
+                      >
+                        {renderQuickFilterChips()}
+                      </div>
 
                       {selectableVisibleIds.length > 0 ? (
                         <button
                           type="button"
+                          data-testid="feed-select-toggle-btn"
                           onClick={() => {
                             if (selectedIds.length === selectableVisibleIds.length) {
                               setSelectedIds([]);
@@ -5061,7 +5059,11 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                               setSelectedIds(selectableVisibleIds);
                             }
                           }}
-                          className="k-interactive text-[11.5px] text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] cursor-pointer ml-0.5 px-1.5 whitespace-nowrap shrink-0"
+                          className={`k-interactive h-7 px-1.5 rounded-full text-[11.5px] font-medium cursor-pointer whitespace-nowrap shrink-0 ${
+                            selectedIds.length > 0
+                              ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)] border border-[var(--k-accent)]/35 hover:bg-[var(--k-accent)]/20'
+                              : 'text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] border border-transparent'
+                          }`}
                         >
                           {selectedIds.length === selectableVisibleIds.length
                             ? t('workspace.selectToggleOff')
@@ -5074,13 +5076,13 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
 
                     <div
                       data-testid="feed-toolbar-controls"
-                      className={`flex items-center gap-1.5 shrink-0 ml-auto transition-opacity duration-140 ${
+                      className={`flex items-center gap-1 shrink-0 ml-auto transition-opacity duration-140 ${
                         assistantOpen ? 'max-[1680px]:opacity-0 max-[1680px]:pointer-events-none' : 'opacity-100'
                       }`}
                     >
                       <span
                         data-testid="feed-visible-count"
-                        className="w-[30px] text-right text-[11.5px] text-[var(--k-ink-muted)] k-tabular hidden sm:inline-block shrink-0"
+                        className="w-[22px] text-right text-[11.5px] text-[var(--k-ink-muted)] k-tabular hidden sm:inline-block shrink-0"
                       >
                         <NumberFlow value={visibleItems.length} />
                       </span>
@@ -5101,8 +5103,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                                   : t('workspace.filter.muteOnly')
                             }
                             aria-label={t('workspace.filter.muteAll')}
-                            className={`k-interactive inline-flex items-center justify-center gap-1.5 h-7.5 rounded-lg border text-[12px] font-medium cursor-pointer shrink-0 ${
-                              filterMuteMode === 'active' ? 'px-2.5' : 'w-[50px] px-1.5'
+                            className={`k-interactive inline-flex items-center justify-center gap-0.5 h-8 rounded-lg border text-[12px] font-medium cursor-pointer shrink-0 ${
+                              filterMuteMode === 'active' ? 'px-2.5' : 'w-[36px] px-1'
                             } ${
                               filterMuteMode !== 'all'
                                 ? 'border-[var(--k-accent)]/45 bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
@@ -5172,17 +5174,18 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                         ]}
                         size="sm"
                         align="end"
-                        className="w-[122px]"
+                        className="w-[118px] !px-2 !gap-1.5"
                         data-testid="feed-sort-select"
                       />
 
                       <SegmentedControl
                         value={effectiveLayoutMode}
                         onChange={handleLayoutChange}
+                        size="xs"
                         options={[
-                          { value: 'grid', label: t('workspace.view.grid'), icon: <GridFour size={14} /> },
-                          { value: 'list', label: t('workspace.view.list'), icon: <ListBullets size={14} /> },
-                          { value: 'board', label: t('workspace.view.board'), icon: <Swatches size={14} /> },
+                          { value: 'grid', label: t('workspace.view.grid'), icon: <GridFour size={13.5} /> },
+                          { value: 'list', label: t('workspace.view.list'), icon: <ListBullets size={13.5} /> },
+                          { value: 'board', label: t('workspace.view.board'), icon: <Swatches size={13.5} /> },
                         ]}
                       />
                     </div>
@@ -5662,7 +5665,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                       : { opacity: 0, transform: 'translate3d(-50%, 14px, 0)' }
                   }
                   transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-                  className="fixed bottom-5 left-1/2 z-40 max-w-[calc(100vw-24px)] overflow-x-auto k-scroll-hidden flex flex-nowrap items-center gap-1 px-2.5 py-1.5 rounded-[14px] bg-[var(--k-bg-surface-1)] border border-[var(--k-border-strong)] shadow-[0_14px_34px_-10px_rgba(0,0,0,0.48)]"
+                  className="fixed bottom-5 left-1/2 z-40 max-w-[calc(100vw-24px)] overflow-x-auto k-scroll-hidden flex flex-nowrap items-center gap-1 px-2.5 py-1.5 rounded-[14px] bg-[var(--k-bg-surface-1)] border border-[var(--k-border-strong)] shadow-[var(--k-shadow-popover)]"
                 >
                   <span className="inline-flex items-center gap-1.5 pl-1.5 pr-1 text-[12px] font-medium text-[var(--k-ink-secondary)] whitespace-nowrap shrink-0 k-tabular">
                     <span>{t('workspace.bulk.selected')}</span>
@@ -6422,7 +6425,9 @@ const SidebarNavButton: React.FC<SidebarNavButtonProps> = ({
         onDragOver={onDragOver}
         onDragLeave={onDragLeave}
         onDrop={onDrop}
-        className={`group relative z-[1] w-full flex items-center h-8 px-[8px] rounded-[8px] select-none transition-[background-color,color,box-shadow] duration-140 ease-[var(--k-ease-out)] ${
+        className={`group relative z-[1] w-full flex items-center h-8 rounded-[8px] select-none transition-[background-color,color,box-shadow] duration-140 ease-[var(--k-ease-out)] ${
+          compactRail ? 'px-[8px]' : 'pl-[7px] pr-[6px]'
+        } ${
           isDragging
             ? 'bg-[var(--k-bg-surface-2)] text-[var(--k-ink-primary)] font-medium shadow-[0_10px_26px_-6px_rgba(0,0,0,0.48)] ring-1 ring-[var(--k-border-strong)] cursor-grabbing'
             : active
@@ -6439,12 +6444,17 @@ const SidebarNavButton: React.FC<SidebarNavButtonProps> = ({
               active && !isDragging ? 'h-[14px] opacity-100' : 'h-0 opacity-0'
             }`}
           />
-          <span className="relative z-10 shrink-0 w-[30px] h-[30px] flex items-center justify-center text-[var(--k-accent)]/85">
+          <span
+            className={`relative z-10 shrink-0 flex items-center justify-center text-[var(--k-accent)]/85 ${
+              compactRail ? 'w-[30px] h-[30px]' : 'w-[22px] h-[22px]'
+            }`}
+          >
             {icon}
           </span>
           <span
-            className={`relative z-10 ml-1 flex-1 min-w-0 text-left truncate text-[13px] transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-              compactRail ? 'opacity-0 pointer-events-none' : 'opacity-100'
+            title={label}
+            className={`relative z-10 flex-1 min-w-0 text-left truncate text-[13px] transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              compactRail ? 'ml-0 opacity-0 pointer-events-none' : 'ml-1.5 opacity-100'
             }`}
           >
             {label}
@@ -6452,7 +6462,7 @@ const SidebarNavButton: React.FC<SidebarNavButtonProps> = ({
           <span
             data-count={count}
             aria-hidden={compactRail}
-            className={`relative z-10 ml-1 shrink-0 min-w-[20px] text-right text-[11.5px] k-tabular text-[var(--k-ink-muted)] transition-opacity duration-160 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`relative z-10 ml-1 shrink-0 min-w-[16px] text-right text-[11.5px] k-tabular text-[var(--k-ink-muted)] transition-opacity duration-160 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               compactRail ? 'opacity-0 pointer-events-none w-0 ml-0 overflow-hidden' : 'opacity-100'
             }`}
           >

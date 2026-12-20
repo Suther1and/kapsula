@@ -289,12 +289,17 @@ export function usePointerSortableList<T extends string>({
         }
       };
 
+      const onWindowBlur = () => {
+        if (started) finish(false);
+      };
+
       const cleanup = () => {
         stopAutoScroll();
         window.removeEventListener('pointermove', onPointerMove);
         window.removeEventListener('pointerup', onPointerUp);
         window.removeEventListener('pointercancel', onPointerCancel);
         window.removeEventListener('keydown', onKeyDown, true);
+        window.removeEventListener('blur', onWindowBlur);
         if (started) {
           document.body.style.cursor = prevBodyCursor;
           document.body.style.userSelect = prevBodyUserSelect;
@@ -308,6 +313,7 @@ export function usePointerSortableList<T extends string>({
       window.addEventListener('pointerup', onPointerUp);
       window.addEventListener('pointercancel', onPointerCancel);
       window.addEventListener('keydown', onKeyDown, true);
+      window.addEventListener('blur', onWindowBlur);
     },
     [disabled]
   );
@@ -317,7 +323,7 @@ export function usePointerSortableList<T extends string>({
       if (!activeDrag) return undefined;
       if (activeDrag.id === id) {
         return {
-          transform: `translate3d(0, ${Math.round(activeDrag.offsetY)}px, 0) scale(1.012)`,
+          transform: `translate3d(0, ${Math.round(activeDrag.offsetY)}px, 0)`,
           zIndex: 30,
           position: 'relative',
           transition: 'none',

@@ -2,7 +2,9 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Switch } from '@base-ui/react/switch';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
+  ArrowRight,
   CalendarBlank,
+  CalendarCheck,
   CaretDown,
   CaretLeft,
   CaretRight,
@@ -10,6 +12,7 @@ import {
   Check,
   Clock,
   DotsThree,
+  ListBullets,
   MapPin,
   PencilSimple,
   Plus,
@@ -19,6 +22,15 @@ import {
 } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { parseRussianEvent } from '@shared/russian-event-parser';
+import {
+  addLocalDays,
+  buildQuickRescheduleOptions,
+  computeWeekendTarget,
+  isCalendarEntryOverdue,
+  rescheduleEventToDate,
+  startOfLocalDay,
+} from '@shared/calendar-reschedule';
+import { tCal, type CalendarExtraKey } from '@shared/i18n/calendar-extra';
 import { matchesBilingualHaystack } from '@shared/bilingual-search';
 import type {
   CalendarEvent,
@@ -61,6 +73,17 @@ const RECURRENCE_OPTION_KEYS: Array<{ id: CalendarRecurrence; labelKey: MobileDi
   { id: 'weekly', labelKey: 'calendar.recurrenceWeeklyOpt' },
   { id: 'monthly', labelKey: 'calendar.recurrenceMonthlyOpt' },
 ];
+const SHIFT_LABEL_KEYS: Record<
+  'today' | 'tomorrow' | 'plus1d' | 'plus1w' | 'weekend',
+  CalendarExtraKey
+> = {
+  today: 'cal.shift.today',
+  tomorrow: 'cal.shift.tomorrow',
+  plus1d: 'cal.shift.plus1d',
+  plus1w: 'cal.shift.plus1w',
+  weekend: 'cal.shift.weekend',
+};
+
 const RECURRENCE_LABEL_KEYS: Record<CalendarRecurrence, MobileDictKey> = {
   none: 'calendar.recurrenceNone',
   daily: 'calendar.recurrenceDaily',
@@ -132,6 +155,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   );
   // On compact Fold outer screen, default to spacious 1-row Week Strip so day agenda gets 70%+ height!
   const [compactCalendarMode, setCompactCalendarMode] = useState<'week' | 'month'>('week');
+  const [agendaMode, setAgendaMode] = useState(false);
 
   const [quickInput, setQuickInput] = useState('');
   const [editorOpen, setEditorOpen] = useState(false);
@@ -193,6 +217,41 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     () => filteredTasks.filter((t) => t.remindAt && sameCalendarDay(t.remindAt, selectedDate)),
     [filteredTasks, selectedDate]
   );
+
+  const parsedQuickPreview = useMemo(() => {
+    const clean = quickInput.trim();
+    if (clean.length < 3) return null;
+    const parsed = parseRussianEvent(clean, Date.now(), selectedDate.getTime(), locale);
+    return parsed?.isEventIntent ? parsed : null;
+  }, [quickInput, selectedDate, locale]);
+
+  const mobileAgendaGroups = useMemo(() => {
+    const sorted = [...filteredEvents].sort((a, b) => a.startAt - b.startAt);
+    const groups: Array<{ iso: string; label: string; events: CalendarEvent[] }> = [];
+    const byIso = new Map<string, { iso: string; label: string; events: CalendarEvent[] }>();
+    for (const ev of sorted) {
+      const d = new Date(ev.startAt);
+      const iso = toDateIso(d);
+      let grp = byIso.get(iso);
+      if (!grp) {
+        const raw = d.toLocaleDateString(intlLocale, {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'long',
+        });
+        grp = { iso, label: capitalizeFirst(raw), events: [] };
+        byIso.set(iso, grp);
+        groups.push(grp);
+      }
+      grp.events.push(ev);
+    }
+    return groups;
+  }, [filteredEvents, intlLocale]);
+
+  const editorShiftOptions = useMemo(() => {
+    const baseMs = fromDateIso(dateStr).getTime();
+    return buildQuickRescheduleOptions(baseMs);
+  }, [dateStr]);
 
   const stepPeriod = (delta: -1 | 1) => {
     mobileBridge.haptic('light');
@@ -319,45 +378,112 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     toast.success(editingEvent ? t('calendar.eventUpdatedToast') : t('calendar.eventCreatedToast'));
   };
 
-  const moveEventByDays = async (ev: CalendarEvent, deltaDays: number) => {
-    const deltaMs = deltaDays * 86_400_000;
+  const rescheduleEventToDay = async (ev: CalendarEvent, targetDay: Date) => {
+    const shifted = rescheduleEventToDate(ev, targetDay);
     await onSaveEvent({
       id: ev.id,
       title: ev.title,
       notes: ev.notes,
       location: ev.location,
-      startAt: ev.startAt + deltaMs,
-      endAt: ev.endAt + deltaMs,
+      startAt: shifted.startAt,
+      endAt: shifted.endAt,
+      allDay: shifted.allDay,
+      hasEndTime: shifted.hasEndTime,
+      color: ev.color,
+      kind: ev.kind,
+      recurrence: ev.recurrence,
+      isDone: ev.isDone,
+      linkedItemId: ev.linkedItemId,
+      checklist: ev.checklist,
+      attachments: ev.attachments,
+    });
+    const nextIso = toDateIso(targetDay);
+    onSelectDateIso(nextIso);
+    setMonthCursor(new Date(targetDay.getFullYear(), targetDay.getMonth(), 1));
+    mobileBridge.haptic('success');
+    const dateLabel = targetDay.toLocaleDateString(intlLocale, { day: 'numeric', month: 'short' });
+    toast.success(tCal(locale, 'cal.mobile.movedTo', { date: dateLabel }));
+  };
+
+  const toggleEventDone = async (ev: CalendarEvent) => {
+    mobileBridge.haptic('light');
+    await onSaveEvent({
+      id: ev.id,
+      title: ev.title,
+      notes: ev.notes,
+      location: ev.location,
+      startAt: ev.startAt,
+      endAt: ev.endAt,
       allDay: ev.allDay,
       hasEndTime: ev.hasEndTime,
       color: ev.color,
       kind: ev.kind,
       recurrence: ev.recurrence,
+      isDone: !ev.isDone,
+      linkedItemId: ev.linkedItemId,
+      checklist: ev.checklist,
+      attachments: ev.attachments,
     });
-    toast.success(t('calendar.eventMovedTomorrowToast'));
   };
 
-  const buildEventActions = (ev: CalendarEvent): ActionSheetEntry[] => [
-    {
-      id: 'edit',
-      label: t('calendar.actionEdit'),
-      icon: <PencilSimple className="w-5 h-5" />,
-      onSelect: () => openEditModal(ev),
-    },
-    {
-      id: 'tomorrow',
-      label: t('calendar.actionMoveTomorrow'),
-      icon: <CalendarBlank className="w-5 h-5" />,
-      onSelect: () => void moveEventByDays(ev, 1),
-    },
-    {
-      id: 'delete',
-      label: t('calendar.actionDelete'),
-      icon: <Trash className="w-5 h-5" />,
-      danger: true,
-      onSelect: () => void onDeleteEvent(ev.id),
-    },
-  ];
+  const buildEventActions = (ev: CalendarEvent): ActionSheetEntry[] => {
+    const todayDate = startOfLocalDay(new Date());
+    const tomorrowDate = addLocalDays(todayDate, 1);
+    const plus1dDate = addLocalDays(ev.startAt, 1);
+    const plus1wDate = addLocalDays(ev.startAt, 7);
+    const weekendDate = computeWeekendTarget(Date.now(), ev.startAt);
+    return [
+      {
+        id: 'edit',
+        label: t('calendar.actionEdit'),
+        icon: <PencilSimple className="w-5 h-5" />,
+        onSelect: () => openEditModal(ev),
+      },
+      {
+        id: 'toggle-done',
+        label: ev.isDone ? tCal(locale, 'cal.mobile.markUndone') : tCal(locale, 'cal.mobile.markDone'),
+        icon: <Check className="w-5 h-5" />,
+        onSelect: () => void toggleEventDone(ev),
+      },
+      {
+        id: 'move-today',
+        label: tCal(locale, 'cal.ctx.moveToday'),
+        icon: <CalendarCheck className="w-5 h-5" />,
+        onSelect: () => void rescheduleEventToDay(ev, todayDate),
+      },
+      {
+        id: 'move-tomorrow',
+        label: tCal(locale, 'cal.ctx.movePlus1d'),
+        icon: <ArrowRight className="w-5 h-5" />,
+        onSelect: () => void rescheduleEventToDay(ev, plus1dDate),
+      },
+      {
+        id: 'move-next-tomorrow',
+        label: tCal(locale, 'cal.shift.tomorrow'),
+        icon: <CalendarBlank className="w-5 h-5" />,
+        onSelect: () => void rescheduleEventToDay(ev, tomorrowDate),
+      },
+      {
+        id: 'move-week',
+        label: tCal(locale, 'cal.ctx.movePlus1w'),
+        icon: <CalendarCheck className="w-5 h-5" />,
+        onSelect: () => void rescheduleEventToDay(ev, plus1wDate),
+      },
+      {
+        id: 'move-weekend',
+        label: tCal(locale, 'cal.ctx.moveWeekend'),
+        icon: <CalendarBlank className="w-5 h-5" />,
+        onSelect: () => void rescheduleEventToDay(ev, weekendDate),
+      },
+      {
+        id: 'delete',
+        label: t('calendar.actionDelete'),
+        icon: <Trash className="w-5 h-5" />,
+        danger: true,
+        onSelect: () => void onDeleteEvent(ev.id),
+      },
+    ];
+  };
 
   const headerDateRef = !isExpanded && compactCalendarMode === 'week' ? selectedDate : monthCursor;
   const monthTitle = capitalizeFirst(
@@ -499,11 +625,44 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           : 'px-3.5 pt-2.5 pb-2 border-b border-[var(--k-border-hairline)] shrink-0 bg-[var(--k-bg-rail)]/50'
       }`}
     >
-      <div className="flex items-center justify-between gap-2 mb-2">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <h2 className="text-[15.5px] font-bold text-[var(--k-ink-primary)] truncate">
+      <div className="space-y-1.5 mb-2">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-[15.5px] font-bold text-[var(--k-ink-primary)] truncate min-w-0">
             {monthTitle}
           </h2>
+
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                const now = new Date();
+                setMonthCursor(new Date(now.getFullYear(), now.getMonth(), 1));
+                onSelectDateIso(toDateIso(now));
+              }}
+              className="k-tap px-2.5 h-8 rounded-xl bg-[var(--k-bg-surface-2)] text-[12px] font-medium text-[var(--k-ink-primary)]"
+            >
+              {t('tasks.duePresetToday')}
+            </button>
+            <button
+              type="button"
+              aria-label={compactCalendarMode === 'week' && !isExpanded ? t('calendar.prevWeekAria') : t('calendar.prevMonthAria')}
+              onClick={() => stepPeriod(-1)}
+              className="k-tap inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)]"
+            >
+              <CaretLeft className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              aria-label={compactCalendarMode === 'week' && !isExpanded ? t('calendar.nextWeekAria') : t('calendar.nextMonthAria')}
+              onClick={() => stepPeriod(1)}
+              className="k-tap inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)]"
+            >
+              <CaretRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5">
           {!isExpanded ? (
             <button
               type="button"
@@ -511,9 +670,14 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               aria-label={compactCalendarMode === 'week' ? t('calendar.expandMonthAria') : t('calendar.collapseWeekAria')}
               onClick={() => {
                 mobileBridge.haptic('light');
+                setAgendaMode(false);
                 setCompactCalendarMode((m) => (m === 'week' ? 'month' : 'week'));
               }}
-              className="k-tap inline-flex items-center gap-1 px-2 h-7 rounded-lg bg-[var(--k-accent-soft)] text-[var(--k-accent)] text-[11.5px] font-semibold shrink-0"
+              className={`k-tap inline-flex items-center gap-1 px-2.5 h-7 rounded-lg text-[11.5px] font-semibold shrink-0 ${
+                !agendaMode
+                  ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
+                  : 'bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)]'
+              }`}
             >
               <span>{compactCalendarMode === 'week' ? t('calendar.modeWeek') : t('calendar.modeMonth')}</span>
               {compactCalendarMode === 'week' ? (
@@ -523,35 +687,21 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               )}
             </button>
           ) : null}
-        </div>
-
-        <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
+            data-testid="calendar-agenda-toggle"
             onClick={() => {
-              const now = new Date();
-              setMonthCursor(new Date(now.getFullYear(), now.getMonth(), 1));
-              onSelectDateIso(toDateIso(now));
+              mobileBridge.haptic('light');
+              setAgendaMode((v) => !v);
             }}
-            className="k-tap px-2.5 h-8 rounded-xl bg-[var(--k-bg-surface-2)] text-[12px] font-medium text-[var(--k-ink-primary)]"
+            className={`k-tap inline-flex items-center gap-1 px-2.5 h-7 rounded-lg text-[11.5px] font-semibold shrink-0 ${
+              agendaMode
+                ? 'bg-[var(--k-accent)] text-[var(--k-ink-on-accent)]'
+                : 'bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)]'
+            }`}
           >
-            {t('tasks.duePresetToday')}
-          </button>
-          <button
-            type="button"
-            aria-label={compactCalendarMode === 'week' && !isExpanded ? t('calendar.prevWeekAria') : t('calendar.prevMonthAria')}
-            onClick={() => stepPeriod(-1)}
-            className="k-tap inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)]"
-          >
-            <CaretLeft className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            aria-label={compactCalendarMode === 'week' && !isExpanded ? t('calendar.nextWeekAria') : t('calendar.nextMonthAria')}
-            onClick={() => stepPeriod(1)}
-            className="k-tap inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)]"
-          >
-            <CaretRight className="w-4 h-4" />
+            <ListBullets weight="bold" className="w-3.5 h-3.5" />
+            <span>{tCal(locale, 'cal.mobile.modeAgenda')}</span>
           </button>
         </div>
       </div>
@@ -629,11 +779,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <div className="text-[14.5px] font-bold text-[var(--k-ink-primary)] truncate">
-              {selectedDayLabel}
+              {agendaMode ? tCal(locale, 'cal.mobile.modeAgenda') : selectedDayLabel}
             </div>
             <div className="text-[11.5px] text-[var(--k-ink-muted)]">
-              {plural('event', dayEvents.length)} ·{' '}
-              {plural('task', dayTasks.length)}
+              {agendaMode
+                ? tCal(locale, 'cal.mobile.agendaSubtitle')
+                : `${plural('event', dayEvents.length)} · ${plural('task', dayTasks.length)}`}
             </div>
           </div>
           <button
@@ -647,29 +798,44 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           </button>
         </div>
 
-        <form onSubmit={(e) => void handleQuickAdd(e)} className="flex items-center gap-1.5">
-          <div className="relative flex-1">
-            <Sparkle className="w-3.5 h-3.5 text-[var(--k-accent)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              data-testid="calendar-quick-input"
-              value={quickInput}
-              onChange={(e) => setQuickInput(e.target.value)}
-              placeholder={t('calendar.quickInputPlaceholder')}
-              className="w-full h-10 pl-8 pr-3 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] outline-none text-[13px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)]"
-            />
+        <form onSubmit={(e) => void handleQuickAdd(e)} className="space-y-1.5">
+          <div className="flex items-center gap-1.5">
+            <div className="relative flex-1">
+              <Sparkle className="w-3.5 h-3.5 text-[var(--k-accent)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                data-testid="calendar-quick-input"
+                value={quickInput}
+                onChange={(e) => setQuickInput(e.target.value)}
+                placeholder={t('calendar.quickInputPlaceholder')}
+                className="w-full h-10 pl-8 pr-3 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] outline-none text-[13px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)]"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={!quickInput.trim()}
+              className="k-tap px-3 h-10 rounded-xl bg-[var(--k-bg-surface-2)] text-[12.5px] font-medium text-[var(--k-ink-primary)] disabled:opacity-40"
+            >
+              {t('common.ok')}
+            </button>
           </div>
-          <button
-            type="submit"
-            disabled={!quickInput.trim()}
-            className="k-tap px-3 h-10 rounded-xl bg-[var(--k-bg-surface-2)] text-[12.5px] font-medium text-[var(--k-ink-primary)] disabled:opacity-40"
-          >
-            {t('common.ok')}
-          </button>
+          {parsedQuickPreview ? (
+            <div
+              data-testid="mobile-calendar-quick-preview"
+              className="flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--k-accent-soft)]/70 text-[11px]"
+            >
+              <span className="k-mono font-semibold text-[var(--k-accent)]">
+                {parsedQuickPreview.label}
+              </span>
+              <span className="font-medium text-[var(--k-ink-primary)] truncate max-w-[200px]">
+                {parsedQuickPreview.title}
+              </span>
+            </div>
+          ) : null}
         </form>
       </div>
 
-      {/* Generous scrollable day list — auto-collapses Month to Week when scrolling on compact Fold! */}
+      {/* Generous scrollable day or agenda list — auto-collapses Month to Week when scrolling on compact Fold! */}
       <div
         data-testid="calendar-agenda-scroll"
         onScroll={(e) => {
@@ -679,6 +845,112 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         }}
         className="flex-1 min-h-0 k-scroll p-3.5 pb-28 space-y-2.5"
       >
+        {agendaMode ? (
+          mobileAgendaGroups.length === 0 ? (
+            <div className="flex flex-col items-center justify-center text-center py-10 px-4">
+              <CalendarBlank weight="duotone" className="w-8 h-8 text-[var(--k-ink-muted)] mb-2" />
+              <div className="text-[14px] font-semibold text-[var(--k-ink-primary)]">
+                {tCal(locale, 'cal.mobile.agendaEmpty')}
+              </div>
+              <p className="text-[12.5px] text-[var(--k-ink-muted)] mt-1">
+                {t('calendar.emptyDayHint')}
+              </p>
+            </div>
+          ) : (
+            <div data-testid="mobile-calendar-agenda-list" className="space-y-4">
+              {mobileAgendaGroups.map((group) => (
+                <div key={group.iso} className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectDateIso(group.iso);
+                      setAgendaMode(false);
+                    }}
+                    className="text-[11.5px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)] px-1"
+                  >
+                    {group.label}
+                  </button>
+                  {group.events.map((ev) => {
+                    const isOverdue = isCalendarEntryOverdue(ev);
+                    return (
+                      <SwipeableRow
+                        key={ev.id}
+                        onLongPress={() => setActionEvent(ev)}
+                        rightAction={{
+                          label: t('common.delete'),
+                          icon: <Trash weight="fill" className="w-4 h-4" />,
+                          bgClass: 'bg-[var(--k-danger)]',
+                          onTrigger: () => void onDeleteEvent(ev.id),
+                        }}
+                      >
+                        <div
+                          data-testid={`calendar-event-${ev.id}`}
+                          onClick={() => openEditModal(ev)}
+                          className="rounded-2xl k-m-card bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] cursor-pointer space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <button
+                                type="button"
+                                aria-label={ev.isDone ? tCal(locale, 'cal.mobile.markUndone') : tCal(locale, 'cal.mobile.markDone')}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void toggleEventDone(ev);
+                                }}
+                                className={`w-4.5 h-4.5 rounded-md border flex items-center justify-center shrink-0 ${
+                                  ev.isDone
+                                    ? 'bg-[var(--k-emerald)] border-[var(--k-emerald)] text-white'
+                                    : 'border-[var(--k-border-strong)] bg-[var(--k-bg-surface-2)]'
+                                }`}
+                              >
+                                {ev.isDone ? <Check weight="bold" className="w-3 h-3" /> : null}
+                              </button>
+                              <span
+                                className="w-2.5 h-2.5 rounded-full shrink-0"
+                                style={{ background: ev.color || 'var(--k-accent)' }}
+                              />
+                              <span className="k-mono text-[11.5px] font-medium text-[var(--k-ink-secondary)] inline-flex items-center gap-1">
+                                <Clock className="w-3 h-3 shrink-0" />
+                                {ev.allDay
+                                  ? t('calendar.allDay')
+                                  : `${formatTime(ev.startAt, intlLocale)}–${formatTime(ev.endAt, intlLocale)}`}
+                              </span>
+                              {isOverdue ? (
+                                <span className="px-1.5 py-0.5 rounded-md bg-[var(--k-danger-soft)] text-[var(--k-danger)] text-[10px] font-semibold">
+                                  {tCal(locale, 'cal.overdue.badge')}
+                                </span>
+                              ) : null}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                mobileBridge.haptic('light');
+                                setActionEvent(ev);
+                              }}
+                              aria-label={t('calendar.eventActionsAria')}
+                              className="inline-flex items-center justify-center w-9 h-9 -mr-2 -my-1.5 rounded-lg text-[var(--k-ink-muted)] hover:bg-[var(--k-bg-surface-2)] shrink-0"
+                            >
+                              <DotsThree weight="bold" className="w-4 h-4" />
+                            </button>
+                          </div>
+                          <div
+                            className={`text-[14.5px] font-semibold leading-snug line-clamp-2 ${
+                              ev.isDone ? 'line-through text-[var(--k-ink-muted)]' : 'text-[var(--k-ink-primary)]'
+                            }`}
+                          >
+                            {ev.title}
+                          </div>
+                        </div>
+                      </SwipeableRow>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          )
+        ) : (
+          <>
         {dayEvents.length === 0 && dayTasks.length === 0 ? (
           <div className="flex flex-col items-center justify-center text-center py-10 px-4">
             <CalendarBlank weight="duotone" className="w-8 h-8 text-[var(--k-ink-muted)] mb-2" />
@@ -691,75 +963,102 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           </div>
         ) : null}
 
-        {dayEvents.map((ev) => (
-          <SwipeableRow
-            key={ev.id}
-            onLongPress={() => setActionEvent(ev)}
-            rightAction={{
-              label: t('common.delete'),
-              icon: <Trash weight="fill" className="w-4 h-4" />,
-              bgClass: 'bg-[var(--k-danger)]',
-              onTrigger: () => void onDeleteEvent(ev.id),
-            }}
-          >
-            <div
-              data-testid={`calendar-event-${ev.id}`}
-              onClick={() => openEditModal(ev)}
-              className="rounded-2xl k-m-card bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] cursor-pointer space-y-1.5"
+        {dayEvents.map((ev) => {
+          const isOverdue = isCalendarEntryOverdue(ev);
+          return (
+            <SwipeableRow
+              key={ev.id}
+              onLongPress={() => setActionEvent(ev)}
+              rightAction={{
+                label: t('common.delete'),
+                icon: <Trash weight="fill" className="w-4 h-4" />,
+                bgClass: 'bg-[var(--k-danger)]',
+                onTrigger: () => void onDeleteEvent(ev.id),
+              }}
             >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span
-                    className="w-2.5 h-2.5 rounded-full shrink-0"
-                    style={{ background: ev.color || 'var(--k-accent)' }}
-                  />
-                  <span className="k-mono text-[11.5px] font-medium text-[var(--k-ink-secondary)] inline-flex items-center gap-1">
-                    <Clock className="w-3 h-3 shrink-0" />
-                    {ev.allDay
-                      ? t('calendar.allDay')
-                      : `${formatTime(ev.startAt, intlLocale)}–${formatTime(ev.endAt, intlLocale)}`}
-                  </span>
+              <div
+                data-testid={`calendar-event-${ev.id}`}
+                onClick={() => openEditModal(ev)}
+                className="rounded-2xl k-m-card bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] cursor-pointer space-y-1.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <button
+                      type="button"
+                      aria-label={ev.isDone ? tCal(locale, 'cal.mobile.markUndone') : tCal(locale, 'cal.mobile.markDone')}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void toggleEventDone(ev);
+                      }}
+                      className={`w-4.5 h-4.5 rounded-md border flex items-center justify-center shrink-0 ${
+                        ev.isDone
+                          ? 'bg-[var(--k-emerald)] border-[var(--k-emerald)] text-white'
+                          : 'border-[var(--k-border-strong)] bg-[var(--k-bg-surface-2)]'
+                      }`}
+                    >
+                      {ev.isDone ? <Check weight="bold" className="w-3 h-3" /> : null}
+                    </button>
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ background: ev.color || 'var(--k-accent)' }}
+                    />
+                    <span className="k-mono text-[11.5px] font-medium text-[var(--k-ink-secondary)] inline-flex items-center gap-1">
+                      <Clock className="w-3 h-3 shrink-0" />
+                      {ev.allDay
+                        ? t('calendar.allDay')
+                        : `${formatTime(ev.startAt, intlLocale)}–${formatTime(ev.endAt, intlLocale)}`}
+                    </span>
+                    {isOverdue ? (
+                      <span className="px-1.5 py-0.5 rounded-md bg-[var(--k-danger-soft)] text-[var(--k-danger)] text-[10px] font-semibold">
+                        {tCal(locale, 'cal.overdue.badge')}
+                      </span>
+                    ) : null}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      mobileBridge.haptic('light');
+                      setActionEvent(ev);
+                    }}
+                    aria-label={t('calendar.eventActionsAria')}
+                    className="inline-flex items-center justify-center w-9 h-9 -mr-2 -my-1.5 rounded-lg text-[var(--k-ink-muted)] hover:bg-[var(--k-bg-surface-2)] shrink-0"
+                  >
+                    <DotsThree weight="bold" className="w-4 h-4" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    mobileBridge.haptic('light');
-                    setActionEvent(ev);
-                  }}
-                  aria-label={t('calendar.eventActionsAria')}
-                  className="inline-flex items-center justify-center w-9 h-9 -mr-2 -my-1.5 rounded-lg text-[var(--k-ink-muted)] hover:bg-[var(--k-bg-surface-2)] shrink-0"
+
+                <div
+                  className={`text-[14.5px] font-semibold leading-snug line-clamp-2 ${
+                    ev.isDone ? 'line-through text-[var(--k-ink-muted)]' : 'text-[var(--k-ink-primary)]'
+                  }`}
                 >
-                  <DotsThree weight="bold" className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="text-[14.5px] font-semibold leading-snug text-[var(--k-ink-primary)] line-clamp-2">
-                {ev.title}
-              </div>
-
-              {ev.location ? (
-                <div className="text-[12px] text-[var(--k-ink-secondary)] inline-flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5 text-[var(--k-ink-muted)]" />
-                  {ev.location}
+                  {ev.title}
                 </div>
-              ) : null}
 
-              {ev.notes ? (
-                <p className="text-[12.5px] text-[var(--k-ink-secondary)] line-clamp-2">
-                  {ev.notes}
-                </p>
-              ) : null}
+                {ev.location ? (
+                  <div className="text-[12px] text-[var(--k-ink-secondary)] inline-flex items-center gap-1">
+                    <MapPin className="w-3.5 h-3.5 text-[var(--k-ink-muted)]" />
+                    {ev.location}
+                  </div>
+                ) : null}
 
-              {ev.recurrence && ev.recurrence !== 'none' ? (
-                <div className="text-[11px] text-[var(--k-accent)] inline-flex items-center gap-1">
-                  <Repeat className="w-3 h-3" />
-                  {t(RECURRENCE_LABEL_KEYS[ev.recurrence])}
-                </div>
-              ) : null}
-            </div>
-          </SwipeableRow>
-        ))}
+                {ev.notes ? (
+                  <p className="text-[12.5px] text-[var(--k-ink-secondary)] line-clamp-2">
+                    {ev.notes}
+                  </p>
+                ) : null}
+
+                {ev.recurrence && ev.recurrence !== 'none' ? (
+                  <div className="text-[11px] text-[var(--k-accent)] inline-flex items-center gap-1">
+                    <Repeat className="w-3 h-3" />
+                    {t(RECURRENCE_LABEL_KEYS[ev.recurrence])}
+                  </div>
+                ) : null}
+              </div>
+            </SwipeableRow>
+          );
+        })}
 
         {dayTasks.length > 0 ? (
           <div className="space-y-2 pt-2">
@@ -800,6 +1099,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             ))}
           </div>
         ) : null}
+          </>
+        )}
       </div>
     </div>
   );
@@ -844,6 +1145,40 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             placeholder={t('calendar.eventTitlePlaceholder')}
             className="w-full h-11 px-3.5 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] outline-none text-[15px] font-medium text-[var(--k-ink-primary)]"
           />
+
+          {/* 1-Tap Quick Reschedule Chips right inside Edit Sheet */}
+          <div className="space-y-1.5">
+            <div className="text-[11.5px] text-[var(--k-ink-muted)]">
+              {tCal(locale, 'cal.sheet.quickReschedule')}
+            </div>
+            <div
+              data-testid="mobile-calendar-shift-chips"
+              className="flex items-center gap-1.5 overflow-x-auto k-no-scrollbar pb-0.5"
+            >
+              {editorShiftOptions.map((opt) => {
+                const targetIso = toDateIso(opt.targetDay);
+                const active = dateStr === targetIso;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    data-testid={`mobile-shift-${opt.id}`}
+                    onClick={() => {
+                      mobileBridge.haptic('light');
+                      setDateStr(targetIso);
+                    }}
+                    className={`k-tap px-2.5 h-8 rounded-xl text-[12px] font-medium shrink-0 border transition-colors ${
+                      active
+                        ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-accent)]'
+                        : 'bg-[var(--k-bg-surface-2)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
+                    }`}
+                  >
+                    {tCal(locale, SHIFT_LABEL_KEYS[opt.id])}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           <div className="grid grid-cols-2 gap-2 items-end">
             <label className="flex flex-col gap-1 text-[11.5px] text-[var(--k-ink-muted)]">
@@ -990,12 +1325,28 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             className="w-full p-3.5 rounded-xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] outline-none text-[13.5px] text-[var(--k-ink-primary)] resize-none"
           />
 
-          <button
-            type="submit"
-            className="k-tap w-full h-11 rounded-2xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[14px] font-semibold"
-          >
-            {editingEvent ? t('common.saveChanges') : t('calendar.addToCalendarBtn')}
-          </button>
+          <div className="space-y-2 pt-1">
+            <button
+              type="submit"
+              className="k-tap w-full h-11 rounded-2xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[14px] font-semibold"
+            >
+              {editingEvent ? t('common.saveChanges') : t('calendar.addToCalendarBtn')}
+            </button>
+            {editingEvent ? (
+              <button
+                type="button"
+                data-testid="mobile-calendar-sheet-delete-btn"
+                onClick={async () => {
+                  await onDeleteEvent(editingEvent.id);
+                  setEditorOpen(false);
+                }}
+                className="k-tap w-full h-10 rounded-2xl border border-[var(--k-danger)]/35 bg-[var(--k-danger-soft)] text-[var(--k-danger)] text-[13px] font-semibold inline-flex items-center justify-center gap-1.5"
+              >
+                <Trash className="w-4 h-4" />
+                <span>{tCal(locale, 'cal.mobile.deleteBtn')}</span>
+              </button>
+            ) : null}
+          </div>
         </form>
       </BottomSheet>
 

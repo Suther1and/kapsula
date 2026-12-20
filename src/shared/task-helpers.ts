@@ -1,4 +1,15 @@
-import type { AppLocale, TaskBoardColumn, TaskBoardItemMeta, TaskPriority, VaultTaskEntry } from './types';
+import type {
+  AppLocale,
+  TaskAttachment,
+  TaskBoardColumn,
+  TaskBoardItemMeta,
+  TaskFolder,
+  TaskLabel,
+  TaskLink,
+  TaskPriority,
+  VaultTaskEntry,
+} from './types';
+import { isSafeExternalUrl } from './url-safety';
 
 export type TaskColumnIconId =
   | 'tray'
@@ -413,6 +424,12 @@ export function reconcileTaskMeta(
         ? base.boardOrder
         : i * 1000;
 
+    const folderId = sanitizeTaskFolderId(base?.folderId);
+    const attachments = sanitizeTaskAttachments(base?.attachments);
+    const links = sanitizeTaskLinks(base?.links);
+    const tags = sanitizeTaskTags(base?.tags);
+    const labelIds = sanitizeTaskLabelIds(base?.labelIds);
+
     const entry: TaskBoardItemMeta = {
       columnId: finalColumnId,
       ...(finalPrevColumnId ? { prevColumnId: finalPrevColumnId } : {}),
@@ -421,6 +438,11 @@ export function reconcileTaskMeta(
       priority: sanitizePriority(base?.priority),
       dueAt: typeof base?.dueAt === 'number' && Number.isFinite(base.dueAt) ? base.dueAt : null,
       ...(typeof base?.notes === 'string' && base.notes.trim() ? { notes: base.notes } : {}),
+      ...(folderId ? { folderId } : {}),
+      ...(attachments.length > 0 ? { attachments } : {}),
+      ...(links.length > 0 ? { links } : {}),
+      ...(tags.length > 0 ? { tags } : {}),
+      ...(labelIds.length > 0 ? { labelIds } : {}),
       textHash: hash,
     };
 
@@ -659,4 +681,394 @@ export function computeTaskDueAtPreset(kind: 'today' | 'tomorrow' | 'week' | 'cl
   d.setDate(d.getDate() + 3);
   d.setHours(12, 0, 0, 0);
   return d.getTime();
+}
+
+// ==================== Tasks 2.5: Folders, Labels, Attachments, Links & Tags ====================
+
+export type TaskFolderIconId =
+  | 'folder'
+  | 'briefcase'
+  | 'rocket'
+  | 'house'
+  | 'code'
+  | 'star'
+  | 'heart'
+  | 'book'
+  | 'target'
+  | 'palette'
+  | 'wrench'
+  | 'sparkles';
+
+export const TASK_FOLDER_ICONS: Array<{ id: TaskFolderIconId; labelRu: string; labelEn: string }> = [
+  { id: 'folder', labelRu: 'Папка', labelEn: 'Folder' },
+  { id: 'briefcase', labelRu: 'Работа', labelEn: 'Work' },
+  { id: 'rocket', labelRu: 'Запуск', labelEn: 'Launch' },
+  { id: 'house', labelRu: 'Дом', labelEn: 'Home' },
+  { id: 'code', labelRu: 'Код', labelEn: 'Code' },
+  { id: 'star', labelRu: 'Важное', labelEn: 'Starred' },
+  { id: 'heart', labelRu: 'Личное', labelEn: 'Personal' },
+  { id: 'book', labelRu: 'Обучение', labelEn: 'Study' },
+  { id: 'target', labelRu: 'Цели', labelEn: 'Goals' },
+  { id: 'palette', labelRu: 'Дизайн', labelEn: 'Design' },
+  { id: 'wrench', labelRu: 'Инструменты', labelEn: 'Tools' },
+  { id: 'sparkles', labelRu: 'Идеи', labelEn: 'Ideas' },
+];
+
+export const TASK_FOLDER_COLOR_SWATCHES = [
+  '#E86A33',
+  '#3B82F6',
+  '#2EA06B',
+  '#8B5CF6',
+  '#F5A524',
+  '#EC4899',
+  '#14B8A6',
+  '#94A3B8',
+] as const;
+
+export const TASK_LABEL_COLOR_SWATCHES = [
+  '#EF4444',
+  '#E86A33',
+  '#F59E0B',
+  '#2EA06B',
+  '#14B8A6',
+  '#3B82F6',
+  '#8B5CF6',
+  '#EC4899',
+] as const;
+
+const VALID_FOLDER_ICONS = new Set<string>(TASK_FOLDER_ICONS.map((x) => x.id));
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
+export function resolveTaskFolderIconId(icon?: string | null): TaskFolderIconId {
+  const clean = typeof icon === 'string' ? icon.trim().toLowerCase() : '';
+  return VALID_FOLDER_ICONS.has(clean) ? (clean as TaskFolderIconId) : 'folder';
+}
+
+export function sanitizeTaskColor(color: unknown, fallback = '#E86A33'): string {
+  if (typeof color === 'string' && HEX_COLOR_RE.test(color.trim())) {
+    return color.trim();
+  }
+  return fallback;
+}
+
+export function sanitizeTaskFolderId(val: unknown): string | null {
+  if (typeof val !== 'string') return null;
+  const trimmed = val.trim();
+  return trimmed.length > 0 && trimmed.length <= 128 ? trimmed : null;
+}
+
+export function normalizeTaskTag(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const clean = raw
+    .trim()
+    .replace(/^#+/, '')
+    .replace(/\s+/g, '-')
+    .toLowerCase()
+    .slice(0, 48);
+  return clean.length > 0 ? clean : null;
+}
+
+export function sanitizeTaskTags(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    const tag = normalizeTaskTag(item);
+    if (tag && !seen.has(tag)) {
+      seen.add(tag);
+      out.push(tag);
+      if (out.length >= 30) break;
+    }
+  }
+  return out;
+}
+
+export function sanitizeTaskLabelIds(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const id = item.trim();
+    if (id && id.length <= 128 && !seen.has(id)) {
+      seen.add(id);
+      out.push(id);
+      if (out.length >= 30) break;
+    }
+  }
+  return out;
+}
+
+const SAFE_ATTACHMENT_FILENAME_RE = /^[a-zA-Z0-9._-]{1,200}$/;
+
+export function sanitizeTaskAttachments(raw: unknown): TaskAttachment[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: TaskAttachment[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Partial<TaskAttachment>;
+    const filename = typeof obj.filename === 'string' ? obj.filename.trim() : '';
+    if (
+      !filename ||
+      filename === '.' ||
+      filename === '..' ||
+      filename.includes('..') ||
+      filename.includes('/') ||
+      filename.includes('\\') ||
+      !SAFE_ATTACHMENT_FILENAME_RE.test(filename)
+    ) {
+      continue;
+    }
+    const id =
+      typeof obj.id === 'string' && obj.id.trim()
+        ? obj.id.trim().slice(0, 128)
+        : `att_${filename}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+
+    const originalName =
+      typeof obj.originalName === 'string' && obj.originalName.trim()
+        ? obj.originalName.trim().replace(/[\r\n\0]+/g, ' ').slice(0, 200)
+        : filename;
+    const mimeType =
+      typeof obj.mimeType === 'string' && obj.mimeType.trim()
+        ? obj.mimeType.trim().slice(0, 120)
+        : 'application/octet-stream';
+    const size =
+      typeof obj.size === 'number' && Number.isFinite(obj.size) && obj.size >= 0
+        ? Math.round(obj.size)
+        : 0;
+    const kind: 'image' | 'file' =
+      obj.kind === 'image' || mimeType.toLowerCase().startsWith('image/') ? 'image' : 'file';
+    const thumbRaw = typeof obj.thumbFilename === 'string' ? obj.thumbFilename.trim() : '';
+    const thumbFilename =
+      thumbRaw &&
+      !thumbRaw.includes('..') &&
+      !thumbRaw.includes('/') &&
+      !thumbRaw.includes('\\') &&
+      SAFE_ATTACHMENT_FILENAME_RE.test(thumbRaw)
+        ? thumbRaw
+        : undefined;
+    const addedAt =
+      typeof obj.addedAt === 'number' && Number.isFinite(obj.addedAt) && obj.addedAt > 0
+        ? obj.addedAt
+        : Date.now();
+
+    out.push({
+      id,
+      filename,
+      originalName,
+      mimeType,
+      size,
+      kind,
+      ...(thumbFilename ? { thumbFilename } : {}),
+      addedAt,
+    });
+    if (out.length >= 40) break;
+  }
+  return out;
+}
+
+export function normalizeTaskLinkUrl(raw: string): string | null {
+  const trimmed = (raw || '').trim();
+  if (!trimmed || /\s/.test(trimmed)) return null;
+  let candidate = trimmed;
+  if (!/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(candidate)) {
+    if (/^[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+(?:[:/?#].*)?$/.test(candidate)) {
+      candidate = `https://${candidate}`;
+    } else {
+      return null;
+    }
+  }
+  if (!isSafeExternalUrl(candidate)) return null;
+  try {
+    return new URL(candidate).toString();
+  } catch {
+    return null;
+  }
+}
+
+export function extractDomainFromUrl(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./i, '');
+  } catch {
+    return url;
+  }
+}
+
+export function extractUrlsFromText(text: string): string[] {
+  if (!text) return [];
+  const matches = text.match(/https?:\/\/[^\s<>"'`)\]]+/gi) ?? [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of matches) {
+    const cleaned = raw.replace(/[.,;:!?]+$/, '');
+    const normalized = normalizeTaskLinkUrl(cleaned);
+    if (normalized && !seen.has(normalized)) {
+      seen.add(normalized);
+      out.push(normalized);
+    }
+  }
+  return out;
+}
+
+export function sanitizeTaskLinks(raw: unknown): TaskLink[] {
+  if (!Array.isArray(raw)) return [];
+  const seenUrls = new Set<string>();
+  const out: TaskLink[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Partial<TaskLink>;
+    const normalizedUrl = typeof obj.url === 'string' ? normalizeTaskLinkUrl(obj.url) : null;
+    if (!normalizedUrl || seenUrls.has(normalizedUrl)) continue;
+    seenUrls.add(normalizedUrl);
+
+    const domain =
+      typeof obj.domain === 'string' && obj.domain.trim()
+        ? obj.domain.trim().slice(0, 120)
+        : extractDomainFromUrl(normalizedUrl);
+    const title =
+      typeof obj.title === 'string' && obj.title.trim()
+        ? obj.title.trim().slice(0, 220)
+        : undefined;
+    const faviconUrl =
+      typeof obj.faviconUrl === 'string' && isSafeExternalUrl(obj.faviconUrl)
+        ? obj.faviconUrl.trim().slice(0, 500)
+        : null;
+    const ogImageUrl =
+      typeof obj.ogImageUrl === 'string' && isSafeExternalUrl(obj.ogImageUrl)
+        ? obj.ogImageUrl.trim().slice(0, 500)
+        : null;
+    const id =
+      typeof obj.id === 'string' && obj.id.trim()
+        ? obj.id.trim().slice(0, 128)
+        : `lnk_${normalizeTaskTextHash(normalizedUrl)}`;
+    const addedAt =
+      typeof obj.addedAt === 'number' && Number.isFinite(obj.addedAt) && obj.addedAt > 0
+        ? obj.addedAt
+        : Date.now();
+
+    out.push({
+      id,
+      url: normalizedUrl,
+      ...(title ? { title } : {}),
+      domain,
+      ...(faviconUrl ? { faviconUrl } : {}),
+      ...(ogImageUrl ? { ogImageUrl } : {}),
+      addedAt,
+    });
+    if (out.length >= 40) break;
+  }
+  return out;
+}
+
+export function formatTaskAttachmentSize(bytes: number, locale: AppLocale = 'ru'): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) {
+    return locale === 'en' ? '0 B' : '0 Б';
+  }
+  if (bytes < 1024) {
+    return locale === 'en' ? `${Math.round(bytes)} B` : `${Math.round(bytes)} Б`;
+  }
+  if (bytes < 1024 * 1024) {
+    const kb = bytes / 1024;
+    const num = kb >= 100 ? Math.round(kb) : Math.round(kb * 10) / 10;
+    return locale === 'en' ? `${num} KB` : `${num} КБ`;
+  }
+  const mb = Math.round((bytes / (1024 * 1024)) * 10) / 10;
+  return locale === 'en' ? `${mb} MB` : `${mb} МБ`;
+}
+
+/**
+ * Returns task labels relevant for the current folder / section view:
+ * includes global labels plus labels scoped to the active folder or orbit.
+ */
+export function getScopedTaskLabels(
+  labels: TaskLabel[],
+  scope: { orbitId?: string | null; folderId?: string | null }
+): TaskLabel[] {
+  const activeOrbit = scope.orbitId || null;
+  const activeFolder = scope.folderId || null;
+  return labels
+    .filter((lbl) => {
+      if (lbl.deletedAt) return false;
+      const isGlobal = !lbl.scopeOrbitId && !lbl.scopeFolderId;
+      if (isGlobal) return true;
+      if (activeFolder && lbl.scopeFolderId === activeFolder) return true;
+      if (activeOrbit && lbl.scopeOrbitId === activeOrbit && (!lbl.scopeFolderId || lbl.scopeFolderId === activeFolder)) {
+        return true;
+      }
+      // When in global Tasks Hub (no active orbit or folder), show all labels so user can filter across everything
+      if (!activeOrbit && !activeFolder) return true;
+      return false;
+    })
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt - b.createdAt);
+}
+
+/**
+ * Merges two sets of TaskFolders deterministically per ID using LWW (`updatedAt`),
+ * preserving tombstones (`deletedAt`) so folder creations and deletions sync cleanly across devices.
+ */
+export function mergeTaskFoldersByLww(
+  localFolders: TaskFolder[],
+  remoteFolders: TaskFolder[]
+): TaskFolder[] {
+  const map = new Map<string, TaskFolder>();
+  for (const f of localFolders) {
+    if (f && typeof f.id === 'string' && f.id.trim()) {
+      map.set(f.id, f);
+    }
+  }
+  for (const r of remoteFolders) {
+    if (!r || typeof r.id !== 'string' || !r.id.trim()) continue;
+    const prev = map.get(r.id);
+    if (!prev || (r.updatedAt ?? 0) >= (prev.updatedAt ?? 0)) {
+      map.set(r.id, {
+        id: r.id.trim(),
+        name: String(r.name ?? '').trim().slice(0, 80) || 'Папка',
+        color: sanitizeTaskColor(r.color, '#E86A33'),
+        icon: resolveTaskFolderIconId(r.icon),
+        orbitId: sanitizeTaskFolderId(r.orbitId),
+        sortOrder: Number.isFinite(r.sortOrder) ? r.sortOrder : 0,
+        createdAt: Number.isFinite(r.createdAt) ? r.createdAt : Date.now(),
+        updatedAt: Number.isFinite(r.updatedAt) ? r.updatedAt : Date.now(),
+        deletedAt: typeof r.deletedAt === 'number' && Number.isFinite(r.deletedAt) ? r.deletedAt : null,
+      });
+    }
+  }
+  return Array.from(map.values()).sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt - b.createdAt);
+}
+
+/**
+ * Merges two sets of TaskLabels deterministically per ID using LWW (`updatedAt`),
+ * preserving tombstones (`deletedAt`).
+ */
+export function mergeTaskLabelsByLww(
+  localLabels: TaskLabel[],
+  remoteLabels: TaskLabel[]
+): TaskLabel[] {
+  const map = new Map<string, TaskLabel>();
+  for (const l of localLabels) {
+    if (l && typeof l.id === 'string' && l.id.trim()) {
+      map.set(l.id, l);
+    }
+  }
+  for (const r of remoteLabels) {
+    if (!r || typeof r.id !== 'string' || !r.id.trim()) continue;
+    const prev = map.get(r.id);
+    if (!prev || (r.updatedAt ?? 0) >= (prev.updatedAt ?? 0)) {
+      map.set(r.id, {
+        id: r.id.trim(),
+        name: String(r.name ?? '').trim().slice(0, 48) || 'Метка',
+        color: sanitizeTaskColor(r.color, '#3B82F6'),
+        scopeOrbitId: sanitizeTaskFolderId(r.scopeOrbitId),
+        scopeFolderId: sanitizeTaskFolderId(r.scopeFolderId),
+        sortOrder: Number.isFinite(r.sortOrder) ? r.sortOrder : 0,
+        createdAt: Number.isFinite(r.createdAt) ? r.createdAt : Date.now(),
+        updatedAt: Number.isFinite(r.updatedAt) ? r.updatedAt : Date.now(),
+        deletedAt: typeof r.deletedAt === 'number' && Number.isFinite(r.deletedAt) ? r.deletedAt : null,
+      });
+    }
+  }
+  return Array.from(map.values()).sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt - b.createdAt);
 }

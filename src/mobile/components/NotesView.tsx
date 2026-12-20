@@ -338,7 +338,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
         <div className="px-3.5 pt-2.5 pb-2 space-y-2 border-b border-[var(--k-border-hairline)] shrink-0">
           <div className="flex items-center justify-between gap-2">
             <LayoutGroup id="k-notes-scope-toggle">
-              <div className="inline-flex p-0.5 rounded-xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)]">
+              <div className="inline-flex p-0.5 rounded-xl bg-[var(--k-seg-track-bg)] border border-[var(--k-seg-track-border)]">
                 {(
                   [
                     { id: 'dedicated', label: t('notes.modeDedicated') },
@@ -354,8 +354,8 @@ export const NotesView: React.FC<NotesViewProps> = ({
                         mobileBridge.haptic('light');
                         setScope(s.id);
                       }}
-                      className={`relative px-2.5 py-1 rounded-[10px] text-[12px] font-medium transition-colors ${
-                        active ? 'text-[var(--k-ink-primary)]' : 'text-[var(--k-ink-muted)]'
+                      className={`relative px-2.5 py-1 rounded-[10px] text-[12px] transition-colors ${
+                        active ? 'font-semibold text-[var(--k-ink-primary)]' : 'font-medium text-[var(--k-ink-muted)]'
                       }`}
                     >
                       {active ? (
@@ -367,7 +367,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                               ? { duration: 0.01 }
                               : { type: 'spring', stiffness: 560, damping: 38, mass: 0.65 }
                           }
-                          className="pointer-events-none absolute inset-0 bg-[var(--k-bg-surface-1)] shadow-xs"
+                          className="pointer-events-none absolute inset-0 bg-[var(--k-seg-thumb-bg)] border border-[var(--k-seg-thumb-border)] shadow-[var(--k-seg-thumb-shadow)]"
                         />
                       ) : null}
                       <span className="relative z-10">{s.label}</span>

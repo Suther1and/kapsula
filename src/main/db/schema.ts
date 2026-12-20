@@ -850,5 +850,35 @@ export function initSchema(db: DatabaseSync): void {
     CREATE INDEX IF NOT EXISTS idx_items_dna_active
       ON items(dna, is_archived, is_pinned DESC, created_at DESC)
       WHERE deleted_at IS NULL AND purged_at IS NULL;
+
+    CREATE TABLE IF NOT EXISTS task_folders (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      color TEXT NOT NULL DEFAULT '#E86A33',
+      icon TEXT NOT NULL DEFAULT 'folder',
+      orbit_id TEXT,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      deleted_at INTEGER DEFAULT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_task_folders_active
+      ON task_folders(deleted_at, sort_order ASC, created_at ASC);
+
+    CREATE TABLE IF NOT EXISTS task_labels (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      color TEXT NOT NULL DEFAULT '#3B82F6',
+      scope_orbit_id TEXT,
+      scope_folder_id TEXT,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      deleted_at INTEGER DEFAULT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_task_labels_active
+      ON task_labels(deleted_at, sort_order ASC, created_at ASC);
   `);
 }

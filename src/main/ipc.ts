@@ -34,7 +34,13 @@ import type {
   SettingsState,
   StructuredSecretInput,
   SynthesizeNotesInput,
+  TaskAttachment,
   TaskBoardColumn,
+  TaskFolderInput,
+  TaskFolderUpdateInput,
+  TaskLabelInput,
+  TaskLabelUpdateInput,
+  TaskLink,
   TaskPriority,
   TextTransformInput,
   TextTransformPreset,
@@ -48,6 +54,7 @@ import { computeThemeTokens } from '@shared/color-engine';
 import { normalizeCardExpiry, recoverBankCardExpiry } from '@shared/russian-event-parser';
 import { DEFAULT_MONTHLY_CAP_USD, SECRET_CLIPBOARD_WIPE_MS } from '@shared/constants';
 import { normalizeShortcutAccelerator } from '@shared/shortcuts';
+import { extractTaskMediaFilenames } from '@shared/sync-contract';
 import { generateTotp, parseOtpAuthUri } from '@shared/totp';
 import {
   fetchCloudAiQuota,
@@ -1842,11 +1849,30 @@ export function registerIpcHandlers(svc: AppRuntimeServices): {
         columnId?: string;
         orbit?: string | null;
         focusBoardId?: string | null;
+        folderId?: string | null;
         notes?: string | null;
+        attachments?: TaskAttachment[];
+        links?: TaskLink[];
+        tags?: string[];
+        labelIds?: string[];
       }
     ) => {
+      const prevMediaFiles =
+        input.attachments !== undefined
+          ? extractTaskMediaFilenames(svc.repo.getItemById(input.itemId)?.mediaMeta)
+          : [];
       const updated = svc.repo.updateTaskMeta(input);
-      if (updated) svc.windows.broadcast('vault:item-upserted', updated);
+      if (updated) {
+        if (prevMediaFiles.length > 0) {
+          const nextSet = new Set(extractTaskMediaFilenames(updated.mediaMeta));
+          const removed = prevMediaFiles.filter((f) => !nextSet.has(f));
+          if (removed.length > 0) {
+            svc.pipeline.cleanupUnreferencedMedia(removed);
+            svc.repo.pruneUnreferencedBlobCache(removed);
+          }
+        }
+        svc.windows.broadcast('vault:item-upserted', updated);
+      }
       return updated;
     }
   );
@@ -1886,6 +1912,7 @@ export function registerIpcHandlers(svc: AppRuntimeServices): {
   );
 
   handleTrusted('tasks:delete', (_e, input: { itemId: string; taskKey: string }) => {
+    const prevMediaFiles = extractTaskMediaFilenames(svc.repo.getItemById(input.itemId)?.mediaMeta);
     const res = svc.repo.deleteVaultTask(input);
     if (!res) return null;
     if (res.deletedItemId) {
@@ -1894,6 +1921,14 @@ export function registerIpcHandlers(svc: AppRuntimeServices): {
       return null;
     }
     if (res.item) {
+      if (prevMediaFiles.length > 0) {
+        const nextSet = new Set(extractTaskMediaFilenames(res.item.mediaMeta));
+        const removed = prevMediaFiles.filter((f) => !nextSet.has(f));
+        if (removed.length > 0) {
+          svc.pipeline.cleanupUnreferencedMedia(removed);
+          svc.repo.pruneUnreferencedBlobCache(removed);
+        }
+      }
       svc.windows.broadcast('vault:item-upserted', res.item);
     }
     return res.item;
@@ -1922,6 +1957,105 @@ export function registerIpcHandlers(svc: AppRuntimeServices): {
     const saved = svc.repo.saveTaskBoardColumns(Array.isArray(columns) ? columns : []);
     emitSettings();
     return saved;
+  });
+
+  // Task Folders & Scoped Labels (Tasks 2.5)
+  handleTrusted('tasks:list-folders', () => svc.repo.listTaskFolders());
+
+  handleTrusted('tasks:create-folder', (_e, input: TaskFolderInput) => {
+    const folder = svc.repo.createTaskFolder(input);
+    svc.windows.broadcast('vault:tasks-meta-changed', undefined);
+    return folder;
+  });
+
+  handleTrusted('tasks:update-folder', (_e, id: string, patch: TaskFolderUpdateInput) => {
+    const folder = svc.repo.updateTaskFolder(id, patch ?? {});
+    if (folder) svc.windows.broadcast('vault:tasks-meta-changed', undefined);
+    return folder;
+  });
+
+  handleTrusted('tasks:reorder-folders', (_e, orderedIds: string[]) => {
+    const folders = svc.repo.reorderTaskFolders(Array.isArray(orderedIds) ? orderedIds : []);
+    svc.windows.broadcast('vault:tasks-meta-changed', undefined);
+    return folders;
+  });
+
+  handleTrusted('tasks:delete-folder', (_e, id: string) => {
+    const deleted = svc.repo.deleteTaskFolder(id);
+    if (deleted) {
+      svc.windows.broadcast('vault:tasks-meta-changed', undefined);
+    }
+    return deleted;
+  });
+
+  handleTrusted('tasks:list-labels', () => svc.repo.listTaskLabels());
+
+  handleTrusted('tasks:create-label', (_e, input: TaskLabelInput) => {
+    const label = svc.repo.createTaskLabel(input);
+    svc.windows.broadcast('vault:tasks-meta-changed', undefined);
+    return label;
+  });
+
+  handleTrusted('tasks:update-label', (_e, id: string, patch: TaskLabelUpdateInput) => {
+    const label = svc.repo.updateTaskLabel(id, patch ?? {});
+    if (label) svc.windows.broadcast('vault:tasks-meta-changed', undefined);
+    return label;
+  });
+
+  handleTrusted('tasks:delete-label', (_e, id: string) => {
+    const deleted = svc.repo.deleteTaskLabel(id);
+    if (deleted) {
+      svc.windows.broadcast('vault:tasks-meta-changed', undefined);
+    }
+    return deleted;
+  });
+
+  handleTrusted(
+    'tasks:save-attachment',
+    async (
+      _e,
+      input: {
+        base64?: string;
+        bytes?: Uint8Array;
+        fileName: string;
+        mimeType?: string;
+      }
+    ) => {
+      // Never accept untrusted renderer filePath over IPC; bytes/base64 only
+      return svc.pipeline.saveTaskAttachmentAsset({
+        base64: input?.base64,
+        bytes: input?.bytes,
+        fileName: String(input?.fileName ?? 'file'),
+        mimeType: input?.mimeType,
+      });
+    }
+  );
+
+  handleTrusted('tasks:pick-attachments', async () => {
+    const isEn = getLocale() === 'en';
+    const openOpts: Electron.OpenDialogOptions = {
+      title: isEn ? 'Attach files to task' : 'Прикрепить файлы к задаче',
+      properties: ['openFile', 'multiSelections'],
+    };
+    const pick = svc.windows.vault
+      ? await dialog.showOpenDialog(svc.windows.vault, openOpts)
+      : await dialog.showOpenDialog(openOpts);
+    if (pick.canceled || !pick.filePaths.length) {
+      return [];
+    }
+    const saved: TaskAttachment[] = [];
+    for (const filePath of pick.filePaths) {
+      const att = await svc.pipeline.saveTaskAttachmentAsset({
+        filePath,
+        fileName: path.basename(filePath),
+      });
+      saved.push(att);
+    }
+    return saved;
+  });
+
+  handleTrusted('tasks:unfurl-link', async (_e, url: string) => {
+    return svc.pipeline.unfurlTaskLink(String(url ?? ''));
   });
 
   // Settings

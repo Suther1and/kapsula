@@ -46,6 +46,11 @@
   --k-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.025) inset;
   --k-shadow-card-hover: 0 12px 32px -14px rgba(0, 0, 0, 0.52);
   --k-shadow-thumb: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --k-seg-track-bg: color-mix(in srgb, var(--k-bg-canvas) 62%, var(--k-bg-surface-1) 38%);
+  --k-seg-track-border: var(--k-border-hairline);
+  --k-seg-thumb-bg: color-mix(in srgb, var(--k-bg-surface-3) 82%, var(--k-accent) 18%);
+  --k-seg-thumb-border: color-mix(in srgb, var(--k-accent) 36%, var(--k-border-strong));
+  --k-seg-thumb-shadow: 0 1px 0 rgba(255, 255, 255, 0.11) inset, 0 2px 8px rgba(0, 0, 0, 0.42);
   --k-shadow-hud: 0 18px 56px rgba(0, 0, 0, 0.62);
   --k-shadow-drawer-left: -12px 0 32px rgba(0, 0, 0, 0.38);
   --k-shadow-popover: 0 18px 44px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(255, 255, 255, 0.08);
@@ -105,6 +110,11 @@
   --k-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.045), 0 3px 10px -2px rgba(15, 23, 42, 0.035);
   --k-shadow-card-hover: 0 4px 14px -2px rgba(15, 23, 42, 0.085), 0 1px 3px rgba(15, 23, 42, 0.04);
   --k-shadow-thumb: 0 1px 3px rgba(15, 23, 42, 0.10), 0 0 0 1px rgba(15, 23, 42, 0.05);
+  --k-seg-track-bg: var(--k-bg-surface-2);
+  --k-seg-track-border: rgba(15, 23, 42, 0.09);
+  --k-seg-thumb-bg: var(--k-bg-surface-1);
+  --k-seg-thumb-border: color-mix(in srgb, var(--k-accent) 34%, rgba(15, 23, 42, 0.14));
+  --k-seg-thumb-shadow: 0 1px 3px rgba(15, 23, 42, 0.12), 0 1px 1px rgba(15, 23, 42, 0.06);
   --k-shadow-hud: 0 16px 44px rgba(15, 23, 42, 0.18), 0 2px 8px rgba(15, 23, 42, 0.08);
   --k-shadow-drawer-left: -12px 0 32px rgba(15, 23, 42, 0.10);
   --k-shadow-popover: 0 12px 32px rgba(15, 23, 42, 0.11), 0 0 0 1px rgba(15, 23, 42, 0.08);
@@ -282,12 +292,12 @@ body.k-surface-hud {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--k-accent) 16%, transparent);
+  background: var(--k-selection-bg);
   color: inherit;
 }
 
 :root[data-theme="light"] ::selection {
-  background: color-mix(in srgb, var(--k-accent) 14%, transparent);
+  background: var(--k-selection-bg);
   color: inherit;
 }
 

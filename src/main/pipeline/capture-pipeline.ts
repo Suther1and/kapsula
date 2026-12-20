@@ -11,9 +11,12 @@ import type {
   MediaMeta,
   OrbitDef,
   SaveNoteImageResult,
+  TaskAttachment,
+  TaskUnfurlLinkResult,
   TranscribeItemResult,
   VaultItem,
 } from '@shared/types';
+import { extractDomainFromUrl, normalizeTaskLinkUrl } from '@shared/task-helpers';
 import { DEFAULT_MONTHLY_CAP_USD } from '@shared/constants';
 import { parseRussianEvent } from '@shared/russian-event-parser';
 import type { CloudAiProxyConfig } from '../ai/cloud-proxy';
@@ -55,6 +58,7 @@ const GENERIC_VOICE_TITLE_RE =
   /^(?:голосов(?:ая|ое)\s+(?:заметка|сообщение)|аудиозапись|аудио|voice\s*(?:memo|note)|audio(?:\s+recording)?)(?:\s*(?:·|\()\s*\d+:\d{2}\)?)?$/i;
 
 const MAX_NOTE_IMAGE_BYTES = 25 * 1024 * 1024;
+const MAX_TASK_ATTACHMENT_BYTES = 48 * 1024 * 1024;
 const ALLOWED_IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp']);
 
 export function detectImageExtFromMagic(buf: Buffer): '.png' | '.jpg' | '.webp' | '.gif' | '.bmp' | null {
@@ -545,6 +549,176 @@ export class CapturePipeline {
       filename,
       mediaUrl: `kapsula-media://local/${filename}`,
       thumbFilename,
+    };
+  }
+
+  /**
+   * Stores an arbitrary file or image attachment for a task inside `media/`
+   * without creating a separate vault item. Reuses content-addressed naming,
+   * image thumbnailing, and E2EE SyncMediaManager conventions.
+   */
+  public async saveTaskAttachmentAsset(input: {
+    base64?: string;
+    bytes?: Uint8Array;
+    filePath?: string;
+    mimeType?: string;
+    fileName?: string;
+  }): Promise<TaskAttachment> {
+    const isEn = this.deps.repo.getLocale() === 'en';
+    let buf: Buffer | null = null;
+    let rawName = (input.fileName || '').trim();
+
+    if (input.bytes && input.bytes.byteLength > 0) {
+      if (input.bytes.byteLength > MAX_TASK_ATTACHMENT_BYTES) {
+        throw new Error(
+          isEn ? 'File is too large (max 48 MB)' : 'Файл слишком большой (максимум 48 МБ)'
+        );
+      }
+      buf = Buffer.from(input.bytes.buffer, input.bytes.byteOffset, input.bytes.byteLength);
+    } else if (input.base64) {
+      const cleaned = input.base64.replace(/^data:[^;]+;base64,/i, '').trim();
+      const approxMaxBase64Chars = Math.ceil((MAX_TASK_ATTACHMENT_BYTES * 4) / 3) + 64;
+      if (cleaned.length > approxMaxBase64Chars) {
+        throw new Error(
+          isEn ? 'File is too large (max 48 MB)' : 'Файл слишком большой (максимум 48 МБ)'
+        );
+      }
+      buf = Buffer.from(cleaned, 'base64');
+      if (buf.length > MAX_TASK_ATTACHMENT_BYTES) {
+        throw new Error(
+          isEn ? 'File is too large (max 48 MB)' : 'Файл слишком большой (максимум 48 МБ)'
+        );
+      }
+    } else if (input.filePath && fs.existsSync(input.filePath)) {
+      const stat = fs.statSync(input.filePath);
+      if (!stat.isFile()) {
+        throw new Error(isEn ? 'File not found' : 'Файл не найден');
+      }
+      if (stat.size > MAX_TASK_ATTACHMENT_BYTES) {
+        throw new Error(
+          isEn ? 'File is too large (max 48 MB)' : 'Файл слишком большой (максимум 48 МБ)'
+        );
+      }
+      buf = fs.readFileSync(input.filePath);
+      if (!rawName) {
+        rawName = path.basename(input.filePath);
+      }
+    }
+
+    if (!buf || buf.length === 0) {
+      throw new Error(isEn ? 'File is empty or not found' : 'Файл пустой или не найден');
+    }
+
+    const magicImageExt = detectImageExtFromMagic(buf);
+    const hintMime = (input.mimeType || '').trim().toLowerCase();
+    const rawExt = rawName ? path.extname(rawName).toLowerCase() : '';
+    const safeExt = magicImageExt
+      ? magicImageExt
+      : /^\.[a-z0-9]{1,10}$/.test(rawExt)
+        ? rawExt
+        : hintMime.includes('pdf')
+          ? '.pdf'
+          : hintMime.includes('plain')
+            ? '.txt'
+            : '.bin';
+
+    const isImage = Boolean(magicImageExt);
+    const mimeType =
+      hintMime ||
+      (magicImageExt === '.png'
+        ? 'image/png'
+        : magicImageExt === '.jpg'
+          ? 'image/jpeg'
+          : magicImageExt === '.webp'
+            ? 'image/webp'
+            : magicImageExt === '.gif'
+              ? 'image/gif'
+              : magicImageExt === '.bmp'
+                ? 'image/bmp'
+                : safeExt === '.pdf'
+                  ? 'application/pdf'
+                  : 'application/octet-stream');
+
+    const safeDisplayName =
+      (rawName
+        .split(/[\\/]+/)
+        .pop()
+        ?.replace(/[\r\n\0]+/g, ' ')
+        .trim()
+        .slice(0, 180) || (isImage ? `image${safeExt}` : `file${safeExt}`));
+
+    fs.mkdirSync(this.mediaDir, { recursive: true, mode: 0o700 });
+    const sha = crypto.createHash('sha256').update(buf).digest('hex');
+    const stem = `ta_${sha.slice(0, 22)}`;
+    const filename = `${stem}${safeExt}`;
+    const absPath = path.join(this.mediaDir, filename);
+    if (!fs.existsSync(absPath)) {
+      fs.writeFileSync(absPath, buf, { mode: 0o600 });
+    }
+
+    let thumbFilename: string | undefined;
+    if (isImage && magicImageExt) {
+      try {
+        const thumbRes = generateThumbnailAndAnalyze(buf, this.mediaDir, stem);
+        if (thumbRes.thumbPath) {
+          thumbFilename = thumbRes.thumbPath;
+        }
+      } catch {
+        // Optional thumbnail
+      }
+    }
+
+    return {
+      id: crypto.randomUUID(),
+      filename,
+      originalName: safeDisplayName,
+      mimeType,
+      size: buf.length,
+      kind: isImage ? 'image' : 'file',
+      ...(thumbFilename ? { thumbFilename } : {}),
+      addedAt: Date.now(),
+    };
+  }
+
+  public async unfurlTaskLink(rawUrl: string): Promise<TaskUnfurlLinkResult> {
+    const normalized = normalizeTaskLinkUrl(rawUrl);
+    if (!normalized) {
+      const isEn = this.deps.repo.getLocale() === 'en';
+      throw new Error(isEn ? 'Invalid link URL' : 'Некорректная ссылка');
+    }
+    const domain = extractDomainFromUrl(normalized);
+    let fallbackFavicon: string | null = null;
+    try {
+      const parsed = new URL(normalized);
+      fallbackFavicon = `${parsed.origin}/favicon.ico`;
+    } catch {
+      fallbackFavicon = null;
+    }
+
+    try {
+      const result = await Promise.race([
+        unfurlUrl(normalized, this.deps.repo.getLocale()),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 6000)),
+      ]);
+      if (result) {
+        return {
+          url: result.canonicalUrl || normalized,
+          title: (result.title || '').trim() || domain,
+          domain: result.domain || domain,
+          faviconUrl: fallbackFavicon,
+          ogImageUrl: result.ogImageUrl ?? null,
+        };
+      }
+    } catch {
+      // Offline / unreachable host — return graceful domain metadata
+    }
+
+    return {
+      url: normalized,
+      title: domain,
+      domain,
+      faviconUrl: fallbackFavicon,
+      ogImageUrl: null,
     };
   }
 

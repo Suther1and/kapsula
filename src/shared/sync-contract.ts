@@ -16,6 +16,8 @@ import type {
   SecretMeta,
   SecretPayload,
   TaskBoardColumn,
+  TaskFolder,
+  TaskLabel,
 } from './types';
 
 // Built-in Kapsula Sync cloud project (public URL + publishable key only — RLS enforced per auth.uid())
@@ -312,6 +314,8 @@ export interface SyncedWorkspacePrefsPayload {
   id: 'default';
   locale?: AppLocale;
   taskBoardColumns?: TaskBoardColumn[];
+  taskFolders?: TaskFolder[];
+  taskLabels?: TaskLabel[];
   appearance?: AppearanceConfig;
   updatedAt: number;
   deletedAt: number | null;
@@ -378,6 +382,48 @@ export function extractInlineMediaFilenames(body: string | null | undefined): st
     if (!seen.has(candidate)) {
       seen.add(candidate);
       out.push(candidate);
+    }
+  }
+  return out;
+}
+
+/**
+ * Extracts all sanitized, deduplicated media filenames referenced by task attachments
+ * inside `mediaMeta.taskMeta` (both original files and generated image thumbnails)
+ * so E2EE sync uploads/downloads them and local media GC preserves them.
+ */
+export function extractTaskMediaFilenames(meta: MediaMeta | null | undefined): string[] {
+  if (!meta?.taskMeta || typeof meta.taskMeta !== 'object') return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+
+  const pushCandidate = (raw: string | null | undefined) => {
+    if (!raw || typeof raw !== 'string') return;
+    const candidate = raw.trim();
+    if (
+      !candidate ||
+      candidate.length > 220 ||
+      candidate === '.' ||
+      candidate === '..' ||
+      candidate.startsWith('.') ||
+      candidate.endsWith('.') ||
+      candidate.includes('..') ||
+      FORBIDDEN_MEDIA_CHAR_RE.test(candidate)
+    ) {
+      return;
+    }
+    if (!seen.has(candidate)) {
+      seen.add(candidate);
+      out.push(candidate);
+    }
+  };
+
+  for (const entry of Object.values(meta.taskMeta)) {
+    if (!entry || !Array.isArray(entry.attachments)) continue;
+    for (const att of entry.attachments) {
+      if (!att || typeof att !== 'object') continue;
+      pushCandidate(att.filename);
+      pushCandidate(att.thumbFilename);
     }
   }
   return out;

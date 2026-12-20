@@ -72,6 +72,8 @@ import { getNoteTemplates, type NoteTemplate } from '@shared/note-templates';
 import { isMacPlatform } from '@shared/shortcuts';
 import { extractWikiLinkTitles } from '@shared/task-helpers';
 import {
+  KapsulaBlockKeyboardShortcuts,
+  KapsulaCodeBlockWrap,
   KapsulaHighlight,
   KapsulaHorizontalRule,
   TEXT_COLOR_SWATCHES,
@@ -144,6 +146,8 @@ export function warmNoteStudioRuntime(): void {
         TaskList,
         TaskItem.configure({ nested: true }),
         CodeBlockLowlight.configure({ lowlight }),
+        KapsulaCodeBlockWrap,
+        KapsulaBlockKeyboardShortcuts,
         Placeholder.configure({ placeholder: '' }),
         Typography,
         KapsulaHighlight,
@@ -641,6 +645,8 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
       CodeBlockLowlight.configure({
         lowlight,
       }),
+      KapsulaCodeBlockWrap,
+      KapsulaBlockKeyboardShortcuts,
       Placeholder.configure({
         placeholder: () => bodyPlaceholderRef.current,
       }),
@@ -865,10 +871,12 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
   // Wire image insertion ref once editor is ready
   insertImageFilesRef.current = async (files, insertPos) => {
     if (!editor || files.length === 0) return;
+    const targetItemId = persistedDraftIdRef.current || itemRef.current.id;
     const count = await saveAndInsertImageFiles(editor, files, {
       insertPos,
       onBeforeSave: () => setInsertingImage(true),
       onAfterSave: () => setInsertingImage(false),
+      shouldInsert: () => (persistedDraftIdRef.current || itemRef.current.id) === targetItemId,
     });
     if (count > 0) {
       playTactileTick(soundEnabled, 'soft');
@@ -2031,7 +2039,7 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
               : 'bg-[var(--k-bg-canvas)] px-5'
         }`}
       >
-        <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden k-no-drag">
+        <div className="flex items-center gap-2 min-w-[88px] flex-1 overflow-hidden k-no-drag">
           {leadingBarSlot}
 
           {presentation !== 'modal' && onClose ? (
@@ -2085,19 +2093,20 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
           </span>
         </div>
 
-        {/* Right: Focused, Uncluttered Action Group (Zero Duplicate Controls) */}
+        {/* Right: Focused, Uncluttered Action Group (Zero Duplicate Controls, Zero Overlap at Any Width) */}
         <div className="flex items-center gap-1 shrink-0 k-no-drag">
           {quickRevertRevId || quickRevertSnapshot ? (
             <button
               type="button"
               data-testid="studio-revert-original-btn"
+              disabled={Boolean(restoringRevId) || beautifying}
               onClick={() => void handleQuickRevert()}
               title={t('note.studio.revertOriginal')}
               aria-label={t('note.studio.revertOriginal')}
-              className="k-interactive inline-flex items-center gap-1 h-7.5 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[11.5px] font-medium text-[var(--k-accent)] hover:border-[var(--k-border-strong)] cursor-pointer mr-0.5"
+              className="k-interactive inline-flex items-center gap-1 h-7.5 px-2 @[740px]:px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[11.5px] font-medium text-[var(--k-accent)] hover:border-[var(--k-border-strong)] cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-55 mr-0.5"
             >
-              <ArrowCounterClockwise weight="bold" className="w-3.5 h-3.5" />
-              <span className="hidden @[560px]:inline">{t('note.studio.revertOriginal')}</span>
+              <ArrowCounterClockwise weight="bold" className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden @[740px]:inline">{t('note.studio.revertOriginal')}</span>
             </button>
           ) : null}
 
@@ -2113,18 +2122,18 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                 data-testid="studio-ai-menu-btn"
                 title={t('note.studio.ai.heading')}
                 aria-label={t('note.studio.ai.heading')}
-                className={`k-interactive k-focus-ring inline-flex items-center gap-1.5 h-7.5 px-2.5 rounded-lg border text-[12px] font-medium cursor-pointer ${
+                className={`k-interactive k-focus-ring inline-flex items-center gap-1.5 h-7.5 px-2 @[580px]:px-2.5 rounded-lg border text-[12px] font-medium cursor-pointer whitespace-nowrap shrink-0 ${
                   beautifying || aiMenuOpen
                     ? 'border-[var(--k-accent)]/45 bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
                     : 'border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/65 text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:border-[var(--k-border-strong)]'
                 }`}
               >
                 {beautifying ? (
-                  <CircleNotch weight="bold" className="w-3.5 h-3.5 animate-spin text-[var(--k-accent)]" />
+                  <CircleNotch weight="bold" className="w-3.5 h-3.5 animate-spin text-[var(--k-accent)] shrink-0" />
                 ) : (
-                  <Sparkle weight="fill" className="w-3.5 h-3.5 text-[var(--k-accent)]" />
+                  <Sparkle weight="fill" className="w-3.5 h-3.5 text-[var(--k-accent)] shrink-0" />
                 )}
-                <span className="hidden @[500px]:inline">{t('note.studio.aiShort')}</span>
+                <span className="hidden @[580px]:inline">{t('note.studio.aiShort')}</span>
               </button>
             }
           >
@@ -2261,10 +2270,10 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
             remindAt={activeRemindAt}
             className={
               activeRemindAt
-                ? '!h-7.5 !px-2 !rounded-lg'
-                : '!h-7.5 !w-7.5 !px-0 justify-center !border-transparent !bg-transparent hover:!bg-[var(--k-bg-surface-2)] !text-[var(--k-ink-muted)] hover:!text-[var(--k-ink-primary)] !rounded-lg'
+                ? '!h-7.5 !px-2 !rounded-lg shrink-0'
+                : '!h-7.5 !w-7.5 !px-0 justify-center !border-transparent !bg-transparent hover:!bg-[var(--k-bg-surface-2)] !text-[var(--k-ink-muted)] hover:!text-[var(--k-ink-primary)] !rounded-lg shrink-0'
             }
-            labelClassName={activeRemindAt ? 'max-w-[110px]' : 'hidden'}
+            labelClassName={activeRemindAt ? 'hidden @[640px]:inline max-w-[96px]' : 'hidden'}
             onChange={(nextMs) => void applyMetaPatch({ remindAt: nextMs })}
           />
 

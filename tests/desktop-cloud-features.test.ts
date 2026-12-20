@@ -74,7 +74,7 @@ afterEach(() => {
 describe('In-App Cloud Updater (semver, asset matching, Win auto + Mac dmg)', () => {
   it('compares semver strings accurately including v-prefix and pre-releases', () => {
     expect(compareSemver('1.0.1', '1.0.0')).toBeGreaterThan(0);
-    expect(compareSemver('v1.2.0', '1.1.9')).toBeGreaterThan(0);
+    expect(compareSemver('v1.2.1', '1.2.0')).toBeGreaterThan(0);
     expect(compareSemver('2.0.0', '1.99.99')).toBeGreaterThan(0);
     expect(compareSemver('1.0.1', '1.0.1')).toBe(0);
     expect(compareSemver('1.0.1', '1.0.1-beta.1')).toBeGreaterThan(0);
@@ -878,7 +878,7 @@ describe('Google Calendar Server Proxy OAuth Config, Exchange & Refresh', () => 
 });
 
 describe('Packaging Config & Unified Windows/macOS afterPack Hook', () => {
-  it('configures v1.1.9, GitHub Releases publishing, NSIS installer, and safe afterPack hook', async () => {
+  it('configures v1.2.0, GitHub Releases publishing, NSIS installer, and safe afterPack hook', async () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as {
       version: string;
       scripts: Record<string, string>;
@@ -891,7 +891,7 @@ describe('Packaging Config & Unified Windows/macOS afterPack Hook', () => {
       };
     };
 
-    expect(pkg.version).toBe('1.1.9');
+    expect(pkg.version).toBe('1.2.0');
     expect(pkg.dependencies['electron-updater']).toBeTruthy();
     expect(pkg.scripts['pack:win:installer']).toContain('electron-builder --win nsis');
     expect(pkg.build.afterPack).toBe('scripts/after-pack-win.cjs');

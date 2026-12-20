@@ -24,6 +24,7 @@ export type KapsulaEventName =
   | 'onOpenCalendar'
   | 'onOrbitsChanged'
   | 'onBoardsChanged'
+  | 'onTaskMetaChanged'
   | 'onCalendarChanged'
   | 'onFocusItem'
   | 'onSettingsUpdated'
@@ -543,6 +544,52 @@ export function createMockKapsulaApi(overrides: Partial<KapsulaBridgeApi> = {}) 
     bulkDeleteTasks: vi.fn(async () => ({ updatedItems: [], deletedItemIds: [], tasks: [] })),
     listTaskBoardColumns: vi.fn(async () => makeDefaultColumns()),
     saveTaskBoardColumns: vi.fn(async (cols) => cols),
+    listTaskFolders: vi.fn(async () => []),
+    createTaskFolder: vi.fn(async (input) => ({
+      id: `tf_${Date.now().toString(36)}`,
+      name: input.name,
+      color: input.color ?? '#E86A33',
+      icon: input.icon ?? 'folder',
+      orbitId: input.orbitId ?? null,
+      sortOrder: 0,
+      createdAt: 1_700_000_000_000,
+      updatedAt: 1_700_000_000_000,
+      deletedAt: null,
+    })),
+    updateTaskFolder: vi.fn(async () => null),
+    reorderTaskFolders: vi.fn(async () => []),
+    deleteTaskFolder: vi.fn(async () => true),
+    listTaskLabels: vi.fn(async () => []),
+    createTaskLabel: vi.fn(async (input) => ({
+      id: `tl_${Date.now().toString(36)}`,
+      name: input.name,
+      color: input.color ?? '#3B82F6',
+      scopeOrbitId: input.scopeOrbitId ?? null,
+      scopeFolderId: input.scopeFolderId ?? null,
+      sortOrder: 0,
+      createdAt: 1_700_000_000_000,
+      updatedAt: 1_700_000_000_000,
+      deletedAt: null,
+    })),
+    updateTaskLabel: vi.fn(async () => null),
+    deleteTaskLabel: vi.fn(async () => true),
+    saveTaskAttachment: vi.fn(async (input) => ({
+      id: `att_${Date.now().toString(36)}`,
+      filename: `ta_mock_${input.fileName || 'file.bin'}`,
+      originalName: input.fileName || 'file.bin',
+      mimeType: input.mimeType || 'application/octet-stream',
+      size: input.bytes?.byteLength ?? 128,
+      kind: (input.mimeType || '').startsWith('image/') ? ('image' as const) : ('file' as const),
+      addedAt: 1_700_000_000_000,
+    })),
+    pickTaskAttachments: vi.fn(async () => []),
+    unfurlTaskLink: vi.fn(async (url) => ({
+      url,
+      title: url,
+      domain: url.replace(/^https?:\/\//i, '').split('/')[0] || url,
+      faviconUrl: null,
+      ogImageUrl: null,
+    })),
 
     listCalendarEvents: vi.fn(async () => []),
     upsertCalendarEvent: vi.fn(async (input) =>
@@ -705,6 +752,7 @@ export function createMockKapsulaApi(overrides: Partial<KapsulaBridgeApi> = {}) 
     onOpenCalendar: subscribe('onOpenCalendar'),
     onOrbitsChanged: subscribe('onOrbitsChanged'),
     onBoardsChanged: subscribe('onBoardsChanged'),
+    onTaskMetaChanged: subscribe('onTaskMetaChanged'),
     onCalendarChanged: subscribe('onCalendarChanged'),
     onFocusItem: subscribe('onFocusItem'),
     onSettingsUpdated: subscribe('onSettingsUpdated'),

@@ -13,6 +13,7 @@ import {
   DEFAULT_SYNC_SUPABASE_PUBLISHABLE_KEY,
   DEFAULT_SYNC_SUPABASE_URL,
   extractInlineMediaFilenames,
+  extractTaskMediaFilenames,
   sanitizeMediaMetaForSync,
   SYNC_MIN_KDF_ITERATIONS,
   SYNC_SCHEMA_VERSION,
@@ -2629,6 +2630,7 @@ export class SyncEngine {
             item.mediaPath,
             ...(item.mediaMeta?.galleryPaths ?? []),
             ...extractInlineMediaFilenames(item.body),
+            ...extractTaskMediaFilenames(item.mediaMeta),
           ];
     const mediaResult = await this.mediaManager.ensureUploaded(client, userId, dek, mediaNames);
 

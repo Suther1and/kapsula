@@ -13,7 +13,7 @@ interface SegmentedControlProps<T extends string> {
   value: T;
   onChange: (val: T) => void;
   options: Array<SegmentedOption<T>>;
-  size?: 'sm' | 'md';
+  size?: 'xs' | 'sm' | 'md';
   fullWidth?: boolean;
   className?: string;
 }
@@ -80,7 +80,7 @@ export function SegmentedControl<T extends string>({
     <div
       ref={listRef}
       role="tablist"
-      className={`relative ${fullWidth ? 'flex w-full' : 'inline-flex'} items-center gap-0.5 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-0.5 ${className}`}
+      className={`relative ${fullWidth ? 'flex w-full' : 'inline-flex'} items-center gap-0.5 rounded-xl border border-[var(--k-seg-track-border)] bg-[var(--k-seg-track-bg)] p-0.5 ${className}`}
     >
       {thumb.ready ? (
         <span
@@ -93,7 +93,7 @@ export function SegmentedControl<T extends string>({
               ? 'transform 170ms cubic-bezier(0.22, 1, 0.36, 1), width 170ms cubic-bezier(0.22, 1, 0.36, 1)'
               : 'none',
           }}
-          className="pointer-events-none absolute top-0.5 bottom-0.5 left-0 rounded-[9px] bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] shadow-[var(--k-shadow-thumb)]"
+          className="pointer-events-none absolute top-0.5 bottom-0.5 left-0 rounded-[9px] bg-[var(--k-seg-thumb-bg)] border border-[var(--k-seg-thumb-border)] shadow-[var(--k-seg-thumb-shadow)]"
         />
       ) : null}
       {options.map((opt) => {
@@ -112,18 +112,22 @@ export function SegmentedControl<T extends string>({
             aria-label={opt.ariaLabel || (iconOnly ? opt.title || opt.value : undefined)}
             title={opt.title || opt.ariaLabel}
             onClick={() => onChange(opt.value)}
-            className={`group relative ${fullWidth ? 'flex-1' : ''} inline-flex items-center justify-center rounded-[9px] font-medium whitespace-nowrap cursor-pointer select-none transition-colors duration-[130ms] ease-[var(--k-ease-out)] ${
-              size === 'sm'
+            className={`group relative ${fullWidth ? 'flex-1' : ''} inline-flex items-center justify-center rounded-[9px] whitespace-nowrap cursor-pointer select-none transition-colors duration-[130ms] ease-[var(--k-ease-out)] ${
+              size === 'xs'
                 ? iconOnly
-                  ? 'h-7 w-7 text-[12px]'
-                  : 'h-7 px-2 text-[12px]'
-                : iconOnly
-                  ? 'h-8 w-8 text-[13px]'
-                  : 'h-8 px-3 text-[13px]'
+                  ? 'h-[26px] w-[26px] text-[11.5px]'
+                  : 'h-[26px] px-1.5 text-[11.5px]'
+                : size === 'sm'
+                  ? iconOnly
+                    ? 'h-7 w-7 text-[12px]'
+                    : 'h-7 px-2 text-[12px]'
+                  : iconOnly
+                    ? 'h-8 w-8 text-[13px]'
+                    : 'h-8 px-3 text-[13px]'
             } ${
               active
-                ? 'text-[var(--k-ink-primary)]'
-                : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
+                ? 'font-semibold text-[var(--k-ink-primary)]'
+                : 'font-medium text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)]'
             }`}
           >
             <span
@@ -131,7 +135,11 @@ export function SegmentedControl<T extends string>({
                 active ? '' : 'group-active:scale-[0.97]'
               }`}
             >
-              {opt.icon ? <span className="shrink-0">{opt.icon}</span> : null}
+              {opt.icon ? (
+                <span className={`shrink-0 transition-colors duration-[130ms] ${active ? 'text-[var(--k-accent)]' : ''}`}>
+                  {opt.icon}
+                </span>
+              ) : null}
               {opt.label ? <span>{opt.label}</span> : null}
             </span>
           </button>
