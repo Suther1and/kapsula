@@ -51,7 +51,7 @@ export const VisualShotCard: React.FC<VisualShotCardProps> = React.memo(({
               e.stopPropagation();
               onZoom(item);
             }}
-            className="w-16 h-12 rounded-lg object-cover border border-[var(--k-border-hairline)] shrink-0 cursor-zoom-in"
+            className="w-16 h-12 rounded-lg object-cover shrink-0 cursor-zoom-in"
           />
         ) : (
           <div className="w-16 h-12 rounded-lg bg-[var(--k-bg-surface-2)] flex items-center justify-center shrink-0">
@@ -82,7 +82,7 @@ export const VisualShotCard: React.FC<VisualShotCardProps> = React.memo(({
           onOpenFull={() => void window.kapsula.openMediaFile(item.mediaPath!)}
         />
       ) : imgSrc ? (
-        <div className="group/shot relative rounded-xl overflow-hidden border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]">
+        <div className="group/shot relative rounded-xl overflow-hidden bg-[var(--k-bg-surface-2)]">
           <img
             src={imgSrc}
             alt={cleanTitle}
@@ -134,7 +134,7 @@ export const VisualShotCard: React.FC<VisualShotCardProps> = React.memo(({
                   e.stopPropagation();
                   void window.kapsula.openExternal(act.value);
                 }}
-                className="k-interactive inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[11px] text-[var(--k-accent)] hover:border-[var(--k-accent)] cursor-pointer"
+                className="k-interactive inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--k-bg-surface-2)] text-[11px] text-[var(--k-accent)] hover:border-[var(--k-accent)] cursor-pointer"
               >
                 <span className="truncate max-w-[140px]">{act.label}</span>
                 <ArrowSquareOut className="w-2.5 h-2.5 shrink-0" />

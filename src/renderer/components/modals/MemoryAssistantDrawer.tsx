@@ -1,3 +1,4 @@
+import { SLIDE_SONA, QUICK_SONA } from '../motion-primitives/sona';
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
@@ -5,7 +6,6 @@ import {
   ArrowsInSimple,
   ArrowsOutSimple,
   Code,
-  Columns,
   CreditCard,
   FileText,
   GitMerge,
@@ -13,7 +13,6 @@ import {
   ImageSquare,
   Microphone,
   NotePencil,
-  SidebarSimple,
   Trash,
   X,
 } from '@phosphor-icons/react';
@@ -24,12 +23,11 @@ import { friendlyErrorMessage, getMediaUrl, stripLeadingTitle, stripMarkdownPrev
 import { BorderTrail } from '../motion-primitives/border-trail';
 import { TextShimmer } from '../motion-primitives/text-shimmer';
 import { KapsulaEmblem } from '../ui/KapsulaEmblem';
-import { SegmentedControl } from '../ui/SegmentedControl';
 import { SendIcon } from '../icons/send';
 import { SparklesIcon } from '../icons/sparkles';
 import { LiveIcon } from '../icons/LiveIcon';
 
-type DrawerWidthMode = 'compact' | 'wide' | 'full';
+type DrawerWidthMode = 'compact' | 'wide';
 
 interface MemoryAssistantDrawerProps {
   open: boolean;
@@ -104,7 +102,7 @@ const SafeAssistantMarkdown: React.FC<{ content: string }> = ({ content }) => {
         const headingMatch = /^(#{1,3})\s+(.+)$/.exec(trimmed);
         if (headingMatch) {
           return (
-            <div key={i} className="font-semibold text-[13.5px] text-[var(--k-ink-primary)] pt-1">
+            <div key={i} className="font-semibold text-[14px] text-[var(--k-ink-primary)] pt-1">
               {renderInlineMarkdown(headingMatch[2]!)}
             </div>
           );
@@ -142,16 +140,17 @@ export const MemoryAssistantDrawer: React.FC<MemoryAssistantDrawerProps> = ({
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    if (open) {
-      window.setTimeout(() => inputRef.current?.focus(), 90);
-    }
+    if (!open) return;
+    const timer = window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 160);
+    return () => window.clearTimeout(timer);
   }, [open]);
 
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented && widthMode === 'full') {
+      if (e.key === 'Escape' && !e.defaultPrevented && widthMode === 'wide') {
         e.preventDefault();
+        setCustomWidth(374);
         setWidthMode('compact');
       }
     };
@@ -215,73 +214,36 @@ export const MemoryAssistantDrawer: React.FC<MemoryAssistantDrawerProps> = ({
 
   const targetWidthPx =
     widthMode === 'wide' ? Math.max(540, customWidth) : Math.min(460, Math.max(340, customWidth));
+  const isExpanded = widthMode === 'wide';
 
   return (
-    <AnimatePresence initial={false}>
+    <AnimatePresence>
       {open ? (
         <motion.aside
           key="assistant-docked-panel"
           data-testid="assistant-drawer"
-          initial={
-            prefersReduced
-              ? { opacity: 0 }
-              : widthMode === 'full'
-                ? { opacity: 0, scale: 0.975, y: 6 }
-                : { opacity: 0, x: 28 }
-          }
-          animate={
-            prefersReduced
-              ? { opacity: 1 }
-              : {
-                  opacity: 1,
-                  x: 0,
-                  y: 0,
-                  scale: 1,
-                  transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] },
-                }
-          }
-          exit={
-            prefersReduced
-              ? { opacity: 0 }
-              : widthMode === 'full'
-                ? {
-                    opacity: 0,
-                    scale: 0.98,
-                    y: 4,
-                    transition: { duration: 0.13, ease: [0.22, 1, 0.36, 1] },
-                  }
-                : {
-                    opacity: 0,
-                    x: 24,
-                    transition: { duration: 0.13, ease: [0.22, 1, 0.36, 1] },
-                  }
-          }
-          style={
-            widthMode === 'full'
-              ? undefined
-              : { width: `${targetWidthPx}px`, transformOrigin: 'right center' }
-          }
-          className={
-            widthMode === 'full'
-              ? 'fixed top-[46px] left-0 right-0 bottom-0 z-[45] bg-[var(--k-bg-surface-1)] text-[var(--k-ink-primary)] border-t border-[var(--k-border-hairline)] flex flex-col overflow-hidden'
-              : `fixed top-[46px] right-0 bottom-0 z-[45] border-l border-[var(--k-border-strong)] bg-[var(--k-bg-surface-1)] text-[var(--k-ink-primary)] shadow-[var(--k-shadow-drawer-left)] flex flex-col overflow-hidden ${
-                  !isResizing && !prefersReduced
-                    ? 'transition-[width] duration-[170ms] ease-[cubic-bezier(0.32,0.72,0,1)]'
-                    : ''
-                } ${isResizing ? 'select-none' : ''}`
-          }
+          initial={{ opacity: 0, width: 0, marginRight: 0 }}
+          animate={{ opacity: 1, pointerEvents: 'auto', width: targetWidthPx, marginRight: 10 }}
+          exit={{ opacity: 0, width: 0, marginRight: 0, pointerEvents: 'none' }}
+          transition={{
+            opacity: QUICK_SONA,
+            width: isResizing || prefersReduced ? { type: 'tween', duration: 0.01 } : SLIDE_SONA,
+            marginRight: isResizing || prefersReduced ? { type: 'tween', duration: 0.01 } : SLIDE_SONA,
+          }}
+          className={`k-assistant-pane relative min-w-0 min-h-0 z-[45] my-[10px] mr-[10px] rounded-[24px] bg-[image:var(--face)] text-[var(--k-ink-primary)] shadow-[var(--rise)] flex flex-col overflow-hidden ${isResizing ? 'select-none' : ''}`}
         >
-          <div className="w-full h-full flex flex-col overflow-hidden">
-            {widthMode !== 'full' ? (
-              <div
-                onMouseDown={startResize}
-                className="absolute left-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-[var(--k-accent)]/40 transition-colors z-20"
-                title={t('assistant.resizeTitle')}
-              />
-            ) : null}
+          <div
+            className="w-full h-full flex flex-col overflow-hidden"
+            style={{ minWidth: `min(${targetWidthPx}px, var(--assistant-limit))` }}
+          >
+            <div
+              onMouseDown={startResize}
+              className="absolute left-0 top-5 bottom-5 w-1.5 cursor-col-resize hover:bg-[var(--k-accent)]/40 transition-colors z-20 rounded-r-full"
+              title={t('assistant.resizeTitle')}
+            />
 
             {/* Header */}
-            <div className="flex items-center justify-between gap-2 px-3.5 py-3 border-b border-[var(--k-border-hairline)] shrink-0">
+            <div className="flex items-center justify-between gap-2 px-4 py-4 shrink-0">
               <div className="flex items-center gap-2 min-w-0">
                 <KapsulaEmblem size={20} />
                 <div className="text-[13px] font-semibold leading-tight truncate">
@@ -290,59 +252,44 @@ export const MemoryAssistantDrawer: React.FC<MemoryAssistantDrawerProps> = ({
               </div>
 
               <div className="flex items-center gap-1 shrink-0">
-                <SegmentedControl<DrawerWidthMode>
-                  size="sm"
-                  value={widthMode}
-                  onChange={(next) => {
-                    if (next === 'compact') setCustomWidth(374);
-                    else if (next === 'wide') setCustomWidth(540);
-                    setWidthMode(next);
-                  }}
-                  options={[
-                    {
-                      value: 'compact',
-                      label: '',
-                      ariaLabel: t('assistant.width.compact'),
-                      title: t('assistant.width.compact'),
-                      icon: <SidebarSimple className="w-3.5 h-3.5" />,
-                    },
-                    {
-                      value: 'wide',
-                      label: '',
-                      ariaLabel: t('assistant.width.wide'),
-                      title: t('assistant.width.wide'),
-                      icon: <Columns className="w-3.5 h-3.5" />,
-                    },
-                    {
-                      value: 'full',
-                      label: '',
-                      ariaLabel: widthMode === 'full' ? t('assistant.width.exitFull') : t('assistant.width.full'),
-                      title: widthMode === 'full' ? t('assistant.width.exitFull') : t('assistant.width.full'),
-                      icon:
-                        widthMode === 'full' ? (
-                          <ArrowsInSimple className="w-3.5 h-3.5" />
-                        ) : (
-                          <ArrowsOutSimple className="w-3.5 h-3.5" />
-                        ),
-                    },
-                  ]}
-                />
-
                 {turns.length > 0 ? (
                   <button
                     type="button"
                     title={t('assistant.clearTitle')}
                     onClick={() => setTurns([])}
-                    className="k-interactive inline-flex items-center justify-center w-7 h-7 rounded-lg text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer"
+                    className="k-interactive inline-flex items-center justify-center w-7.5 h-7.5 rounded-[10px] text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-3)]/70 cursor-pointer"
                   >
                     <Trash className="w-4 h-4" />
                   </button>
                 ) : null}
                 <button
                   type="button"
+                  data-testid="assistant-expand-toggle"
+                  aria-pressed={isExpanded}
+                  aria-label={isExpanded ? t('assistant.width.compact') : t('assistant.width.wide')}
+                  title={isExpanded ? t('assistant.width.compact') : t('assistant.width.wide')}
+                  onClick={() => {
+                    if (isExpanded) {
+                      setCustomWidth(374);
+                      setWidthMode('compact');
+                    } else {
+                      setCustomWidth(540);
+                      setWidthMode('wide');
+                    }
+                  }}
+                  className="k-interactive inline-flex items-center justify-center w-7.5 h-7.5 rounded-[10px] text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-3)]/70 cursor-pointer"
+                >
+                  {isExpanded ? (
+                    <ArrowsInSimple className="w-4 h-4" />
+                  ) : (
+                    <ArrowsOutSimple className="w-4 h-4" />
+                  )}
+                </button>
+                <button
+                  type="button"
                   aria-label={t('assistant.closeAria')}
                   onClick={onClose}
-                  className="k-interactive inline-flex items-center justify-center w-7 h-7 rounded-lg text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer"
+                  className="k-interactive inline-flex items-center justify-center w-7.5 h-7.5 rounded-[10px] text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-3)]/70 cursor-pointer"
                 >
                   <X weight="bold" className="w-4 h-4" />
                 </button>
@@ -352,23 +299,23 @@ export const MemoryAssistantDrawer: React.FC<MemoryAssistantDrawerProps> = ({
             {/* Messages Area */}
             <div
               ref={listRef}
-              className="flex-1 min-h-0 overflow-y-auto k-scroll-stable p-4 flex flex-col gap-3.5"
+              className="k-scroll-fade flex-1 min-h-0 overflow-y-auto k-scroll-stable p-4 flex flex-col gap-3.5"
             >
-              <div className={widthMode === 'full' ? 'max-w-[820px] w-full mx-auto flex flex-col gap-3.5' : 'flex flex-col gap-3.5'}>
+              <div className="flex flex-col gap-3.5">
                 {turns.length === 0 ? (
-                  <div className="flex flex-col gap-3 py-4">
-                    <div className="rounded-2xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-4">
-                      <div className="flex items-center gap-2 text-[13.5px] font-medium mb-1 text-[var(--k-ink-primary)]">
-                        <LiveIcon icon={SparklesIcon} size={16} className="text-[var(--k-accent)]" />
+                  <div className="flex flex-col gap-3.5 py-3">
+                    <div className="px-2 pb-2">
+                      <div className="flex flex-col items-start gap-3 text-[24px] tracking-[-0.035em] leading-tight font-bold mb-3 text-[var(--k-ink-primary)]">
+                        <LiveIcon icon={SparklesIcon} size={25} className="text-[var(--k-accent)]" />
                         <span>{t('assistant.emptyHeading')}</span>
                       </div>
-                      <p className="m-0 text-[12.5px] text-[var(--k-ink-secondary)] leading-relaxed">
+                      <p className="m-0 text-[13px] text-[var(--k-ink-secondary)] leading-relaxed">
                         {t('assistant.emptyDesc')}
                       </p>
                     </div>
 
-                    <div className="flex flex-col gap-1.5">
-                      <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)] px-1">
+                    <div className="flex flex-col gap-2">
+                      <div className="sr-only">
                         {t('assistant.sampleHeading')}
                       </div>
                       {STARTER_PROMPT_KEYS.map((promptKey) => {
@@ -378,7 +325,7 @@ export const MemoryAssistantDrawer: React.FC<MemoryAssistantDrawerProps> = ({
                             key={promptKey}
                             type="button"
                             onClick={() => void ask(q)}
-                            className="k-interactive flex items-center justify-between gap-2 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] px-3 py-2.5 text-left text-[12.5px] text-[var(--k-ink-primary)] hover:border-[var(--k-accent)]/50 hover:bg-[var(--k-bg-surface-2)] cursor-pointer"
+                            className="k-interactive flex items-center justify-between gap-3 rounded-[14px] px-3.5 py-3.5 bg-[color-mix(in_srgb,var(--well)_68%,transparent)] hover:bg-[var(--k-bg-surface-3)] text-left text-[14px] text-[var(--k-ink-primary)] cursor-pointer"
                           >
                             <span>{q}</span>
                             <ArrowRight className="w-3.5 h-3.5 text-[var(--k-ink-muted)] shrink-0" />
@@ -396,10 +343,10 @@ export const MemoryAssistantDrawer: React.FC<MemoryAssistantDrawerProps> = ({
                       }`}
                     >
                       <div
-                        className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 ${
+                        className={`max-w-[92%] px-3.5 py-2.5 ${
                           turn.role === 'user'
-                            ? 'bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] rounded-br-sm text-[13px] leading-relaxed whitespace-pre-wrap'
-                            : 'bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[var(--k-ink-primary)] rounded-bl-sm'
+                            ? 'rounded-[18px] rounded-br-[6px] bg-[color-mix(in_srgb,var(--k-accent)_18%,var(--k-bg-surface-3))] shadow-[inset_0_1px_0_rgba(255,255,255,0.09)] text-[var(--k-ink-primary)] text-[13px] leading-relaxed whitespace-pre-wrap'
+                            : 'rounded-[18px] rounded-bl-[6px] bg-[image:var(--face)] shadow-[var(--rise)] text-[var(--k-ink-primary)]'
                         }`}
                       >
                         {turn.role === 'user' ? (
@@ -410,7 +357,7 @@ export const MemoryAssistantDrawer: React.FC<MemoryAssistantDrawerProps> = ({
                       </div>
 
                       {turn.role === 'assistant' && turn.citations && turn.citations.length > 0 ? (
-                        <div className="w-full max-w-[95%] flex flex-col gap-1.5">
+                        <div className="w-full max-w-[95%] flex flex-col gap-2">
                           <div className="grid grid-cols-1 gap-1.5">
                             {turn.citations.map((cit: AskVaultCitation) => {
                               const thumb = getMediaUrl(cit.thumbPath || cit.imagePath);
@@ -438,19 +385,19 @@ export const MemoryAssistantDrawer: React.FC<MemoryAssistantDrawerProps> = ({
                                   type="button"
                                   onClick={() =>
                                     onOpenCitation(cit.id, {
-                                      keepAssistantOpen: widthMode !== 'full',
+                                      keepAssistantOpen: true,
                                     })
                                   }
-                                  className="k-interactive flex items-center gap-2.5 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] hover:border-[var(--k-accent)]/55 p-2 text-left cursor-pointer"
+                                  className="k-card-surface flex items-center gap-2.5 !rounded-[14px] p-2 text-left cursor-pointer"
                                 >
                                   {thumb ? (
                                     <img
                                       src={thumb}
                                       alt=""
-                                      className="w-9 h-9 rounded-lg object-cover shrink-0 border border-[var(--k-border-hairline)]"
+                                      className="w-9 h-9 rounded-[9px] object-cover shrink-0"
                                     />
                                   ) : (
-                                    <span className="w-9 h-9 rounded-lg bg-[var(--k-bg-surface-2)] flex items-center justify-center shrink-0">
+                                    <span className="k-well w-9 h-9 rounded-[10px] flex items-center justify-center shrink-0">
                                       {citIcon}
                                     </span>
                                   )}
@@ -458,7 +405,7 @@ export const MemoryAssistantDrawer: React.FC<MemoryAssistantDrawerProps> = ({
                                     <div className="text-[12px] font-medium text-[var(--k-ink-primary)] truncate">
                                       {citCleanTitle}
                                     </div>
-                                    <div className="text-[10.5px] text-[var(--k-ink-muted)] truncate">
+                                    <div className="text-[11px] text-[var(--k-ink-muted)] truncate mt-0.5">
                                       {cit.domain ||
                                         stripLeadingTitle(
                                           stripMarkdownPreview(citCleanSummary),
@@ -476,7 +423,7 @@ export const MemoryAssistantDrawer: React.FC<MemoryAssistantDrawerProps> = ({
                             <button
                               type="button"
                               onClick={() => onSynthesizeFound(turn.citations!.map((c) => c.id))}
-                              className="k-interactive self-start inline-flex items-center gap-1.5 h-7 px-3 rounded-lg border border-[var(--k-accent)]/35 bg-[var(--k-accent-soft)] text-[11.5px] font-medium text-[var(--k-accent)] hover:bg-[var(--k-accent)] hover:text-[var(--k-ink-on-accent)] cursor-pointer"
+                              className="k-pill-raised self-start inline-flex items-center gap-1.5 h-7.5 px-3 rounded-[10px] text-[12px] font-medium text-[var(--k-accent)] cursor-pointer"
                             >
                               <GitMerge className="w-3.5 h-3.5" />
                               <span>{t('assistant.synthesizeCited', { count: turn.citations.length })}</span>
@@ -489,14 +436,14 @@ export const MemoryAssistantDrawer: React.FC<MemoryAssistantDrawerProps> = ({
                 )}
 
                 {loading ? (
-                  <div className="relative self-start rounded-2xl rounded-bl-sm bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] px-3.5 py-2.5 text-[12.5px] text-[var(--k-ink-secondary)] overflow-hidden">
+                  <div className="relative self-start rounded-[18px] rounded-bl-[6px] bg-[image:var(--face)] shadow-[var(--rise)] px-4 py-2.5 text-[13px] text-[var(--k-ink-secondary)] overflow-hidden">
                     {!prefersReduced ? (
                       <BorderTrail
                         size={96}
-                        borderRadius={16}
+                        borderRadius={18}
                         thickness={20}
                         glow
-                        surfaceBg="var(--k-bg-surface-2)"
+                        surfaceBg="var(--k-bg-surface-1)"
                         transition={{ repeat: Infinity, duration: 2.3, ease: 'linear' }}
                         className="opacity-90"
                       />
@@ -519,11 +466,9 @@ export const MemoryAssistantDrawer: React.FC<MemoryAssistantDrawerProps> = ({
                 e.preventDefault();
                 void ask(input);
               }}
-              className="p-3.5 border-t border-[var(--k-border-hairline)] shrink-0"
+              className="p-3.5 pt-2 shrink-0"
             >
-              <div
-                className={`${widthMode === 'full' ? 'max-w-[820px] mx-auto' : ''} flex items-center gap-2 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-3 py-1.5 focus-within:border-[var(--k-border-focus)]`}
-              >
+              <div className="k-well flex items-center gap-2 rounded-[16px] pl-3.5 pr-1.5 py-1.5">
                 <input
                   ref={inputRef}
                   data-testid="assistant-input"
@@ -531,14 +476,14 @@ export const MemoryAssistantDrawer: React.FC<MemoryAssistantDrawerProps> = ({
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   placeholder={t('assistant.inputPlaceholder')}
-                  className="flex-1 bg-transparent border-none outline-none text-[13px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)]"
+                  className="flex-1 min-w-0 bg-transparent border-none outline-none text-[13px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)]"
                 />
                 <button
                   type="submit"
                   data-testid="assistant-send-btn"
                   disabled={loading || !input.trim()}
                   aria-label={t('assistant.sendAria')}
-                  className="k-interactive inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] cursor-pointer disabled:bg-[var(--k-bg-surface-3)] disabled:text-[var(--k-ink-muted)] disabled:opacity-100 disabled:cursor-default"
+                  className="k-cta-primary inline-flex items-center justify-center w-8.5 h-8.5 cursor-pointer disabled:opacity-35 disabled:shadow-none disabled:cursor-default shrink-0"
                 >
                   <LiveIcon icon={SendIcon} size={15} />
                 </button>

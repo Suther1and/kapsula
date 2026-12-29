@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import {
   ArrowRight,
   ArrowSquareOut,
@@ -12,6 +12,7 @@ import {
   Clock,
   Columns,
   DotsThree,
+  FadersHorizontal,
   File,
   Flag,
   Flame,
@@ -27,9 +28,10 @@ import {
   Paperclip,
   PencilSimple,
   Plus,
-  Sparkle,
+  SquaresFour,
   Star,
   Tag,
+  Target,
   Trash,
   Tray,
   UploadSimple,
@@ -65,6 +67,7 @@ import { useMobileI18n } from '../lib/mobile-i18n';
 import { unfurlMobileLink } from '../lib/mobile-link-unfurl';
 import { mobileBridge } from '../native/bridge';
 import { MobileVaultStore } from '../storage/mobile-store';
+import { QUICK_SONA, SLIDE_SONA, SPRING_SOFT, SPRING_SONA } from './motion-primitives';
 import { BottomSheet } from './BottomSheet';
 import { ItemActionSheet, type ActionSheetEntry } from './ItemActionSheet';
 import { MobileMediaImage } from './MobileMediaImage';
@@ -119,10 +122,18 @@ interface TasksViewProps {
 
 const TASKS_VIEW_MODE_KEY = 'kapsula_mobile_tasks_mode';
 const BOARD_COL_ICONS_KEY = 'kapsula_mobile_board_col_icons';
+const CHECK_CONFIRM_MS = 130;
 
 type ColumnWithIcon = TaskBoardColumn & { icon?: string };
 
-const COLUMN_ICON_MAP: Record<string, React.ComponentType<{ className?: string; weight?: 'regular' | 'duotone' | 'bold' | 'fill'; style?: React.CSSProperties }>> = {
+const COLUMN_ICON_MAP: Record<
+  string,
+  React.ComponentType<{
+    className?: string;
+    weight?: 'regular' | 'duotone' | 'bold' | 'fill';
+    style?: React.CSSProperties;
+  }>
+> = {
   tray: Tray,
   flame: Flame,
   clock: Clock,
@@ -132,7 +143,7 @@ const COLUMN_ICON_MAP: Record<string, React.ComponentType<{ className?: string; 
   lightning: Lightning,
   folder: FolderSimple,
   bookmark: BookmarkSimple,
-  sparkles: Sparkle,
+  sparkles: Target,
 };
 
 const COLUMN_ICON_OPTIONS: Array<{ id: string; labelKey: MobileDictKey }> = [
@@ -246,33 +257,35 @@ function buildPresetReminder(preset: 'none' | 'today' | 'tomorrow' | 'week'): nu
   return d.getTime();
 }
 
-const AnimatedTaskCheck: React.FC<{ done: boolean; compact?: boolean }> = ({ done, compact = false }) => {
-  const prefersReduced = useReducedMotion();
+const AnimatedTaskCheck: React.FC<{ done: boolean; compact?: boolean }> = ({
+  done,
+  compact = false,
+}) => {
   return (
-    <span
-      className={`${compact ? 'w-5 h-5 rounded-md' : 'w-6 h-6 rounded-lg'} border flex items-center justify-center shrink-0 transition-[background-color,border-color,color] duration-[80ms] ease-out ${
+    <motion.span
+      animate={{ scale: done ? [1, 1.12, 1] : 1 }}
+      transition={QUICK_SONA}
+      className={`${
+        compact ? 'w-5 h-5 rounded-[7px]' : 'w-[22px] h-[22px] rounded-[8px]'
+      } flex items-center justify-center shrink-0 transition-[background-color,box-shadow,color] duration-[100ms] ease-out ${
         done
-          ? 'bg-[var(--k-emerald)] border-[var(--k-emerald)] text-white'
-          : 'border-[var(--k-border-strong)] bg-[var(--k-bg-surface-2)]'
+          ? 'bg-[var(--k-emerald)] text-white shadow-none'
+          : 'bg-[var(--k-bg-surface-2)] shadow-[inset_0_0_0_1.5px_var(--k-border-strong)]'
       }`}
     >
       <svg viewBox="0 0 16 16" className={compact ? 'w-3 h-3' : 'w-3.5 h-3.5'} fill="none">
         <motion.path
           d="M3.2 8.4L6.6 11.6L12.8 4.6"
           stroke="currentColor"
-          strokeWidth="2.2"
+          strokeWidth="2.3"
           strokeLinecap="round"
           strokeLinejoin="round"
           initial={false}
           animate={{ pathLength: done ? 1 : 0, opacity: done ? 1 : 0 }}
-          transition={
-            prefersReduced
-              ? { duration: 0.01 }
-              : { duration: 0.11, delay: 0, ease: [0.23, 1, 0.32, 1] }
-          }
+          transition={{ duration: 0.13, ease: [0.23, 1, 0.32, 1] }}
         />
       </svg>
-    </span>
+    </motion.span>
   );
 };
 
@@ -298,17 +311,23 @@ export const TasksView: React.FC<TasksViewProps> = ({
   onCreateOrbit,
 }) => {
   const { t, locale, formatReminderStamp, getColumnTitle } = useMobileI18n();
-  const prefersReduced = useReducedMotion();
   const activeStore = storeProp ?? MobileVaultStore.getActiveInstance();
+
   const [viewMode, setViewMode] = useState<'list' | 'board'>(readInitialViewMode);
   const [filter, setFilter] = useState<'active' | 'all' | 'done'>('active');
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [sectionFilter, setSectionFilter] = useState<string>('all');
   const [priorityFilter, setPriorityFilter] = useState<'all' | TaskPriority>('all');
   const [newTaskText, setNewTaskText] = useState('');
+  const [composerFocused, setComposerFocused] = useState(false);
   const [quickDue, setQuickDue] = useState<'none' | 'today' | 'tomorrow'>('none');
   const [quickOrbit, setQuickOrbit] = useState('');
   const [orbitPickerOpen, setOrbitPickerOpen] = useState(false);
   const [adding, setAdding] = useState(false);
+
+  // Brief ~130ms in-place check confirmation before smooth height collapse
+  const [confirmingDoneIds, setConfirmingDoneIds] = useState<Set<string>>(() => new Set());
+  const confirmTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
   // Tasks 2.5 mobile folders, labels, attachments, links & notes state
   const [taskFolders, setTaskFolders] = useState<TaskFolder[]>(() =>
@@ -343,6 +362,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
     syncLists();
     return activeStore.subscribe(syncLists);
   }, [activeStore]);
+
+  useEffect(() => {
+    return () => {
+      confirmTimersRef.current.forEach((tm) => clearTimeout(tm));
+      confirmTimersRef.current.clear();
+    };
+  }, []);
 
   // Board state
   const [showColumnIcons, setShowColumnIcons] = useState<boolean>(readInitialShowColumnIcons);
@@ -384,8 +410,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
   const colMap = useMemo(() => new Map(columns.map((c) => [c.id, c as ColumnWithIcon])), [columns]);
   const taskCountByItemId = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const t of tasks) {
-      counts.set(t.itemId, (counts.get(t.itemId) ?? 0) + 1);
+    for (const tk of tasks) {
+      counts.set(tk.itemId, (counts.get(tk.itemId) ?? 0) + 1);
     }
     return counts;
   }, [tasks]);
@@ -436,12 +462,24 @@ export const TasksView: React.FC<TasksViewProps> = ({
     const iconId = resolveColumnIconId(col);
     const IconComp = showColumnIcons && iconId !== 'none' ? COLUMN_ICON_MAP[iconId] : undefined;
     if (IconComp) {
-      return <IconComp weight="duotone" className={`${sizeClass} shrink-0`} style={{ color: col.color }} />;
+      return (
+        <IconComp
+          weight="duotone"
+          className={`${sizeClass} shrink-0`}
+          style={{ color: col.color }}
+        />
+      );
     }
-    return <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: col.color }} />;
+    return (
+      <span
+        className="w-2.5 h-2.5 rounded-full shrink-0"
+        style={{ background: col.color }}
+      />
+    );
   };
 
   const setPersistedViewMode = (next: 'list' | 'board') => {
+    toast.dismiss();
     setViewMode(next);
     try {
       localStorage.setItem(TASKS_VIEW_MODE_KEY, next);
@@ -449,6 +487,10 @@ export const TasksView: React.FC<TasksViewProps> = ({
       // ignore
     }
   };
+
+  useEffect(() => {
+    toast.dismiss();
+  }, [folderFilter, filter]);
 
   useEffect(() => {
     if (columns.length > 0 && !columns.some((c) => c.id === activeBoardColId)) {
@@ -487,9 +529,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
   const effectiveTasks = useMemo(() => {
     if (Object.keys(optimisticToggleMap).length === 0) return tasks;
-    return tasks.map((t) => {
-      const patch = optimisticToggleMap[t.id];
-      return patch ? { ...t, ...patch } : t;
+    return tasks.map((tk) => {
+      const patch = optimisticToggleMap[tk.id];
+      return patch ? { ...tk, ...patch } : tk;
     });
   }, [tasks, optimisticToggleMap]);
 
@@ -574,19 +616,21 @@ export const TasksView: React.FC<TasksViewProps> = ({
   ]);
 
   const filteredTasks = useMemo(() => {
-    return searchFilteredTasks.filter((t) => {
-      if (filter === 'active' && t.done) return false;
-      if (filter === 'done' && !t.done) return false;
+    return searchFilteredTasks.filter((tk) => {
+      if (confirmingDoneIds.has(tk.id)) return true;
+      if (filter === 'active' && tk.done) return false;
+      if (filter === 'done' && !tk.done) return false;
       return true;
     });
-  }, [searchFilteredTasks, filter]);
+  }, [searchFilteredTasks, filter, confirmingDoneIds]);
 
   const tasksByColumn = useMemo(() => {
     const map = new Map<string, VaultTaskEntry[]>();
     for (const col of columns) {
       map.set(col.id, []);
     }
-    const defaultColId = columns.find((c) => !c.isDone && c.id !== 'done')?.id ?? columns[0]?.id ?? 'inbox';
+    const defaultColId =
+      columns.find((c) => !c.isDone && c.id !== 'done')?.id ?? columns[0]?.id ?? 'inbox';
     const doneColId = columns.find((c) => c.isDone || c.id === 'done')?.id ?? 'done';
 
     for (const task of searchFilteredTasks) {
@@ -638,12 +682,11 @@ export const TasksView: React.FC<TasksViewProps> = ({
     return out;
   }, [filteredTasks, filter, t]);
 
+  // Never auto-select a task on Fold: show full spacious list/board at rest!
   const selectedTask = useMemo(() => {
-    if (selectedTaskId) {
-      return effectiveTasks.find((t) => t.id === selectedTaskId) ?? null;
-    }
-    return isExpanded && viewMode === 'list' ? filteredTasks[0] ?? null : null;
-  }, [effectiveTasks, selectedTaskId, isExpanded, viewMode, filteredTasks]);
+    if (!selectedTaskId) return null;
+    return effectiveTasks.find((tk) => tk.id === selectedTaskId) ?? null;
+  }, [effectiveTasks, selectedTaskId]);
 
   useEffect(() => {
     setEditingText(false);
@@ -652,6 +695,18 @@ export const TasksView: React.FC<TasksViewProps> = ({
     setLinkDraft('');
     setTagDraft('');
   }, [selectedTask?.id, selectedTask?.text, selectedTask?.notes]);
+
+  const hasExtraFilters = Boolean(
+    sectionFilter !== 'all' || priorityFilter !== 'all' || labelFilterId || tagFilter
+  );
+
+  const resetExtraFilters = () => {
+    setSectionFilter('all');
+    setPriorityFilter('all');
+    setLabelFilterId(null);
+    setTagFilter(null);
+    setFilter('active');
+  };
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -820,7 +875,6 @@ export const TasksView: React.FC<TasksViewProps> = ({
     mobileBridge.haptic('light');
     toast.success(t('tasks.linksAddedToast'));
 
-    // Best-effort background unfurl (read latest links so concurrent add/delete is never clobbered)
     void unfurlMobileLink(normalized, locale)
       .then((res) => {
         if (!res?.title) return;
@@ -844,7 +898,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
   };
 
   const renderMobileRichBadges = (task: VaultTaskEntry) => {
-    const folder = task.folderId && task.folderId !== activeCustomFolderId ? folderMap.get(task.folderId) : null;
+    const folder =
+      task.folderId && task.folderId !== activeCustomFolderId ? folderMap.get(task.folderId) : null;
     const lbls = (task.labelIds ?? [])
       .map((id) => labelMap.get(id))
       .filter((l): l is TaskLabel => Boolean(l));
@@ -858,18 +913,18 @@ export const TasksView: React.FC<TasksViewProps> = ({
       <>
         {folder ? (
           <span
-            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10.5px] font-medium text-[var(--k-ink-primary)]"
-            style={{ background: `color-mix(in srgb, ${folder.color} 14%, transparent)` }}
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium text-[var(--ink)]"
+            style={{ background: `color-mix(in srgb, ${folder.color} 15%, transparent)` }}
           >
-            <FolderOpen className="w-2.5 h-2.5 shrink-0" style={{ color: folder.color }} />
-            <span className="truncate max-w-[90px]">{folder.name}</span>
+            <FolderOpen className="w-3 h-3 shrink-0" style={{ color: folder.color }} />
+            <span className="truncate max-w-[96px]">{folder.name}</span>
           </span>
         ) : null}
         {lbls.slice(0, 2).map((lbl) => (
           <span
             key={lbl.id}
             style={{ backgroundColor: `${lbl.color}20`, color: lbl.color }}
-            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold"
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold"
           >
             <span className="w-1.5 h-1.5 rounded-full" style={{ background: lbl.color }} />
             <span>{lbl.name}</span>
@@ -878,20 +933,20 @@ export const TasksView: React.FC<TasksViewProps> = ({
         {tags.slice(0, 2).map((tg) => (
           <span
             key={tg}
-            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[var(--k-bg-surface-2)] text-[10px] text-[var(--k-ink-muted)]"
+            className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] text-[11px] text-[var(--ink-2)]"
           >
-            <Hash className="w-2.5 h-2.5" />
+            <Hash className="w-2.5 h-2.5 opacity-70" />
             {tg}
           </span>
         ))}
         {attCount > 0 ? (
-          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[var(--k-bg-surface-2)] text-[10.5px] text-[var(--k-ink-secondary)] k-tabular">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] text-[11px] text-[var(--ink-2)] tabular-nums">
             <Paperclip className="w-3 h-3 text-[var(--k-accent)]" />
             {attCount}
           </span>
         ) : null}
         {linkCount > 0 ? (
-          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[var(--k-bg-surface-2)] text-[10.5px] text-[var(--k-ink-secondary)] k-tabular">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] text-[11px] text-[var(--ink-2)] tabular-nums">
             <LinkSimple className="w-3 h-3 text-[var(--k-info)]" />
             {linkCount}
           </span>
@@ -900,14 +955,55 @@ export const TasksView: React.FC<TasksViewProps> = ({
     );
   };
 
+  const scheduleConfirmHold = (taskId: string) => {
+    const existing = confirmTimersRef.current.get(taskId);
+    if (existing) clearTimeout(existing);
+    setConfirmingDoneIds((prev) => {
+      const next = new Set(prev);
+      next.add(taskId);
+      return next;
+    });
+    const timer = setTimeout(() => {
+      confirmTimersRef.current.delete(taskId);
+      setConfirmingDoneIds((prev) => {
+        if (!prev.has(taskId)) return prev;
+        const next = new Set(prev);
+        next.delete(taskId);
+        return next;
+      });
+    }, CHECK_CONFIRM_MS);
+    confirmTimersRef.current.set(taskId, timer);
+  };
+
+  const clearConfirmHold = (taskId: string) => {
+    const existing = confirmTimersRef.current.get(taskId);
+    if (existing) {
+      clearTimeout(existing);
+      confirmTimersRef.current.delete(taskId);
+    }
+    setConfirmingDoneIds((prev) => {
+      if (!prev.has(taskId)) return prev;
+      const next = new Set(prev);
+      next.delete(taskId);
+      return next;
+    });
+  };
+
   const handleToggleWithToast = (task: VaultTaskEntry) => {
     const wasDone = task.done;
     const nextDone = !wasDone;
     const doneColId = columns.find((c) => c.isDone || c.id === 'done')?.id ?? 'done';
-    const defaultColId = columns.find((c) => !c.isDone && c.id !== 'done')?.id ?? columns[0]?.id ?? 'inbox';
+    const defaultColId =
+      columns.find((c) => !c.isDone && c.id !== 'done')?.id ?? columns[0]?.id ?? 'inbox';
     const prevColId =
       task.columnId && task.columnId !== doneColId ? task.columnId : defaultColId;
     const seq = ++toggleSeqCounterRef.current;
+
+    if (nextDone && viewMode === 'list' && filter === 'active') {
+      scheduleConfirmHold(task.id);
+    } else if (!nextDone) {
+      clearConfirmHold(task.id);
+    }
 
     inFlightToggleSeqRef.current.set(task.id, seq);
     setOptimisticToggleMap((prev) => ({
@@ -926,6 +1022,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
         }
       })
       .catch(() => {
+        clearConfirmHold(task.id);
         if (inFlightToggleSeqRef.current.get(task.id) === seq) {
           inFlightToggleSeqRef.current.delete(task.id);
           setOptimisticToggleMap((prev) => {
@@ -942,6 +1039,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
         action: {
           label: t('common.undo'),
           onClick: () => {
+            clearConfirmHold(task.id);
             const undoSeq = ++toggleSeqCounterRef.current;
             inFlightToggleSeqRef.current.set(task.id, undoSeq);
             setOptimisticToggleMap((prev) => ({
@@ -1013,7 +1111,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
     setActiveBoardColId(colId);
     const el = columnRefs.current.get(colId);
     if (el) {
-      el.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth', inline: 'start', block: 'nearest' });
+      el.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
     }
   };
 
@@ -1056,7 +1154,12 @@ export const TasksView: React.FC<TasksViewProps> = ({
       let overId: string | null = null;
       columnRefs.current.forEach((el, colId) => {
         const rect = el.getBoundingClientRect();
-        if (ev.clientX >= rect.left && ev.clientX <= rect.right && ev.clientY >= rect.top && ev.clientY <= rect.bottom) {
+        if (
+          ev.clientX >= rect.left &&
+          ev.clientX <= rect.right &&
+          ev.clientY >= rect.top &&
+          ev.clientY <= rect.bottom
+        ) {
           overId = colId;
         }
       });
@@ -1228,12 +1331,12 @@ export const TasksView: React.FC<TasksViewProps> = ({
     const priority = task.priority ?? 'none';
 
     return (
-      <div className="p-4 space-y-4">
-        <div className="flex items-start gap-3">
+      <div className="p-4 space-y-3.5">
+        <div className="flex items-start gap-2">
           <button
             type="button"
             onClick={() => handleToggleWithToast(task)}
-            className="inline-flex items-center justify-center w-9 h-9 -m-1.5 shrink-0"
+            className="inline-flex items-center justify-center w-11 h-11 -ml-2 -mt-2 shrink-0 rounded-full"
             aria-label={task.done ? t('tasks.actionUncheck') : t('tasks.actionDone')}
           >
             <AnimatedTaskCheck done={task.done} />
@@ -1256,12 +1359,12 @@ export const TasksView: React.FC<TasksViewProps> = ({
                   autoFocus
                   value={editDraft}
                   onChange={(e) => setEditDraft(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-focus)] outline-none text-[14.5px] text-[var(--k-ink-primary)]"
+                  className="k-well w-full h-11 px-3.5 rounded-[14px] outline-none text-[16px] text-[var(--ink)]"
                 />
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-2">
                   <button
                     type="submit"
-                    className="k-tap px-3 h-8 rounded-xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12.5px] font-semibold"
+                    className="k-cta-primary px-4 min-h-[40px] text-[13px] font-bold"
                   >
                     {t('common.save')}
                   </button>
@@ -1271,19 +1374,19 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       setEditDraft(task.text);
                       setEditingText(false);
                     }}
-                    className="k-tap px-3 h-8 rounded-xl bg-[var(--k-bg-surface-2)] text-[12.5px] text-[var(--k-ink-secondary)]"
+                    className="k-tap px-3.5 min-h-[40px] rounded-[13px] bg-[var(--well)] text-[13px] font-medium text-[var(--ink-2)]"
                   >
                     {t('common.cancel')}
                   </button>
                 </div>
               </form>
             ) : (
-              <div className="flex items-start justify-between gap-2">
+              <div className="flex items-start justify-between gap-1.5">
                 <h3
-                  className={`text-[16.5px] font-semibold leading-snug ${
+                  className={`text-[17px] font-bold leading-snug pt-0.5 ${
                     task.done
-                      ? 'line-through text-[var(--k-ink-muted)]'
-                      : 'text-[var(--k-ink-primary)]'
+                      ? 'line-through text-[var(--ink-3)]'
+                      : 'text-[var(--ink)]'
                   }`}
                 >
                   {task.text}
@@ -1295,9 +1398,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     setEditingText(true);
                   }}
                   aria-label={t('tasks.editTextAria')}
-                  className="k-tap inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)] shrink-0"
+                  className="k-tap inline-flex items-center justify-center w-11 h-11 -mr-2 -mt-2 rounded-full text-[var(--ink-2)] hover:text-[var(--ink)] shrink-0"
                 >
-                  <PencilSimple className="w-3.5 h-3.5" />
+                  <PencilSimple className="w-4 h-4" />
                 </button>
               </div>
             )}
@@ -1307,7 +1410,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenNote(task.itemId)}
-                  className="inline-flex items-center gap-1 text-[12px] text-[var(--k-accent)] max-w-full min-w-0 overflow-hidden"
+                  className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--k-accent)] max-w-full min-w-0 overflow-hidden"
                 >
                   {task.sourceType === 'voice_action' ? (
                     <Microphone className="w-3.5 h-3.5 shrink-0" />
@@ -1319,8 +1422,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
               ) : null}
               {orbit ? (
                 <span
-                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[11px] font-medium text-[var(--k-ink-primary)]"
-                  style={{ background: `color-mix(in srgb, ${orbit.color} 13%, transparent)` }}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium text-[var(--ink)]"
+                  style={{ background: `color-mix(in srgb, ${orbit.color} 15%, transparent)` }}
                 >
                   <span
                     className="w-1.5 h-1.5 rounded-full shrink-0"
@@ -1333,14 +1436,14 @@ export const TasksView: React.FC<TasksViewProps> = ({
           </div>
         </div>
 
-        {/* Column Selector */}
-        <div className="rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] p-3.5 space-y-2">
-          <div className="flex items-center justify-between text-[12px]">
-            <span className="font-medium text-[var(--k-ink-secondary)] inline-flex items-center gap-1.5">
-              <Columns className="w-3.5 h-3.5 text-[var(--k-accent)]" />
+        {/* Column Selector (flattened directly on detail pane surface — zero 4-layer box matryoshka) */}
+        <div className="pt-3.5 border-t border-[var(--line)] space-y-2.5">
+          <div className="flex items-center justify-between text-[12.5px]">
+            <span className="font-medium text-[var(--ink-2)] inline-flex items-center gap-1.5">
+              <Columns className="w-4 h-4 text-[var(--k-accent)]" />
               {t('tasks.boardColumnLabel')}
             </span>
-            <span className="text-[var(--k-ink-primary)] font-medium">
+            <span className="text-[var(--ink)] font-semibold">
               {currentCol ? getColumnTitle(currentCol) : t('tasks.colDefaultInbox')}
             </span>
           </div>
@@ -1352,10 +1455,10 @@ export const TasksView: React.FC<TasksViewProps> = ({
                   key={col.id}
                   type="button"
                   onClick={() => void handleMoveToColumn(task, col.id)}
-                  className={`k-tap inline-flex items-center gap-1.5 px-2.5 h-8 rounded-xl text-[12px] font-medium border ${
+                  className={`k-tap inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-[12px] text-[12.5px] font-medium transition-colors ${
                     active
-                      ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-ink-primary)]'
-                      : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
+                      ? 'bg-[var(--k-accent-soft)] text-[var(--ink)] font-semibold'
+                      : 'bg-[var(--well)] text-[var(--ink-2)]'
                   }`}
                 >
                   {renderColumnGlyph(col as ColumnWithIcon, 'w-3.5 h-3.5')}
@@ -1367,13 +1470,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
         </div>
 
         {/* Priority Picker */}
-        <div className="rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] p-3.5 space-y-2">
-          <div className="flex items-center justify-between text-[12px]">
-            <span className="font-medium text-[var(--k-ink-secondary)] inline-flex items-center gap-1.5">
-              <Flag className="w-3.5 h-3.5 text-[var(--k-accent)]" />
+        <div className="pt-3.5 border-t border-[var(--line)] space-y-2.5">
+          <div className="flex items-center justify-between text-[12.5px]">
+            <span className="font-medium text-[var(--ink-2)] inline-flex items-center gap-1.5">
+              <Flag className="w-4 h-4 text-[var(--k-accent)]" />
               {t('tasks.priorityLabel')}
             </span>
-            <span className="text-[var(--k-ink-primary)] font-medium">
+            <span className="text-[var(--ink)] font-semibold">
               {t(PRIORITY_META[priority].labelKey)}
             </span>
           </div>
@@ -1393,10 +1496,10 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     });
                     mobileBridge.haptic('light');
                   }}
-                  className={`k-tap px-2.5 h-8 rounded-xl text-[12px] font-medium border ${
+                  className={`k-tap px-3 min-h-[38px] rounded-[12px] text-[12.5px] font-medium transition-colors ${
                     active
-                      ? 'border-[var(--k-border-focus)] text-[var(--k-ink-primary)]'
-                      : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
+                      ? 'bg-[var(--k-accent-soft)] text-[var(--ink)] font-semibold'
+                      : 'bg-[var(--well)] text-[var(--ink-2)]'
                   }`}
                   style={active && p !== 'none' ? { background: meta.bg, color: meta.color } : undefined}
                 >
@@ -1407,14 +1510,14 @@ export const TasksView: React.FC<TasksViewProps> = ({
           </div>
         </div>
 
-        {/* Per-Task Due Date Controls (fixes shared parent remindAt collision!) */}
-        <div className="rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] p-3.5 space-y-2.5">
-          <div className="flex items-center justify-between text-[12px]">
-            <span className="font-medium text-[var(--k-ink-secondary)] inline-flex items-center gap-1.5">
-              <Bell className="w-3.5 h-3.5 text-[var(--k-accent)]" />
+        {/* Per-Task Due Date Controls */}
+        <div className="pt-3.5 border-t border-[var(--line)] space-y-2.5">
+          <div className="flex items-center justify-between text-[12.5px]">
+            <span className="font-medium text-[var(--ink-2)] inline-flex items-center gap-1.5">
+              <Bell className="w-4 h-4 text-[var(--k-accent)]" />
               {t('tasks.dueLabel')}
             </span>
-            <span className="text-[var(--k-ink-primary)] font-medium">
+            <span className="text-[var(--ink)] font-semibold">
               {due ? formatReminderStamp(due) : t('tasks.dueNotSet')}
             </span>
           </div>
@@ -1432,7 +1535,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 key={btn.id}
                 type="button"
                 onClick={() => void handleQuickSchedule(task, btn.id)}
-                className="k-tap h-9 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] text-[12.5px] font-medium text-[var(--k-ink-primary)] hover:border-[var(--k-border-strong)]"
+                className="k-tap min-h-[42px] rounded-[12px] bg-[var(--well)] text-[13px] font-medium text-[var(--ink)] hover:brightness-105"
               >
                 {btn.label}
               </button>
@@ -1442,27 +1545,33 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
         {/* Task Folder Selector */}
         {taskFolders.length > 0 ? (
-          <div className="rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] p-3.5 space-y-2">
-            <div className="flex items-center justify-between text-[12px]">
-              <span className="font-medium text-[var(--k-ink-secondary)] inline-flex items-center gap-1.5">
-                <FolderOpen className="w-3.5 h-3.5 text-[var(--k-accent)]" />
+          <div className="k-well rounded-[18px] p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between text-[12.5px]">
+              <span className="font-medium text-[var(--ink-2)] inline-flex items-center gap-1.5">
+                <FolderOpen className="w-4 h-4 text-[var(--k-accent)]" />
                 {t('tasks.foldersLabel')}
               </span>
-              <span className="text-[var(--k-ink-primary)] font-medium">
-                {task.folderId ? (folderMap.get(task.folderId)?.name ?? t('tasks.foldersNoFolder')) : t('tasks.foldersNoFolder')}
+              <span className="text-[var(--ink)] font-semibold">
+                {task.folderId
+                  ? folderMap.get(task.folderId)?.name ?? t('tasks.foldersNoFolder')
+                  : t('tasks.foldersNoFolder')}
               </span>
             </div>
             <div className="flex items-center gap-1.5 flex-wrap">
               <button
                 type="button"
                 onClick={async () => {
-                  await onUpdateTaskMeta({ itemId: task.itemId, taskKey: getTaskKey(task), folderId: null });
+                  await onUpdateTaskMeta({
+                    itemId: task.itemId,
+                    taskKey: getTaskKey(task),
+                    folderId: null,
+                  });
                   mobileBridge.haptic('light');
                 }}
-                className={`k-tap px-2.5 h-8 rounded-xl text-[12px] font-medium border ${
+                className={`k-tap px-3 min-h-[38px] rounded-[12px] text-[12.5px] font-medium ${
                   !task.folderId
-                    ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-ink-primary)]'
-                    : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
+                    ? 'bg-[var(--k-accent-soft)] text-[var(--ink)] font-semibold'
+                    : 'bg-[var(--k-bg-surface-2)] text-[var(--ink-2)]'
                 }`}
               >
                 {t('tasks.foldersNoFolder')}
@@ -1474,13 +1583,17 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     key={fld.id}
                     type="button"
                     onClick={async () => {
-                      await onUpdateTaskMeta({ itemId: task.itemId, taskKey: getTaskKey(task), folderId: fld.id });
+                      await onUpdateTaskMeta({
+                        itemId: task.itemId,
+                        taskKey: getTaskKey(task),
+                        folderId: fld.id,
+                      });
                       mobileBridge.haptic('light');
                     }}
-                    className={`k-tap inline-flex items-center gap-1.5 px-2.5 h-8 rounded-xl text-[12px] font-medium border ${
+                    className={`k-tap inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-[12px] text-[12.5px] font-medium ${
                       active
-                        ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-ink-primary)]'
-                        : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
+                        ? 'bg-[var(--k-accent-soft)] text-[var(--ink)] font-semibold'
+                        : 'bg-[var(--k-bg-surface-2)] text-[var(--ink-2)]'
                     }`}
                   >
                     <span className="w-2 h-2 rounded-full shrink-0" style={{ background: fld.color }} />
@@ -1493,8 +1606,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
         ) : null}
 
         {/* Task Notes */}
-        <div className="rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] p-3.5 space-y-2">
-          <div className="text-[12px] font-medium text-[var(--k-ink-secondary)]">
+        <div className="k-well rounded-[18px] p-3.5 space-y-2">
+          <div className="text-[12.5px] font-medium text-[var(--ink-2)]">
             {t('tasks.notesLabel')}
           </div>
           <textarea
@@ -1513,22 +1626,22 @@ export const TasksView: React.FC<TasksViewProps> = ({
               }
             }}
             placeholder={t('tasks.notesPlaceholder')}
-            className="w-full rounded-xl px-3 py-2 bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] outline-none text-[13px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)]"
+            className="w-full rounded-[12px] px-3 py-2.5 bg-[var(--k-bg-surface-2)] outline-none text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)] resize-none"
           />
         </div>
 
         {/* Scoped Labels & #Tags */}
-        <div className="rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] p-3.5 space-y-2.5">
-          <div className="flex items-center justify-between text-[12px]">
-            <span className="font-medium text-[var(--k-ink-secondary)] inline-flex items-center gap-1.5">
-              <Tag className="w-3.5 h-3.5 text-[var(--k-accent)]" />
+        <div className="k-well rounded-[18px] p-3.5 space-y-2.5">
+          <div className="flex items-center justify-between text-[12.5px]">
+            <span className="font-medium text-[var(--ink-2)] inline-flex items-center gap-1.5">
+              <Tag className="w-4 h-4 text-[var(--k-accent)]" />
               {t('tasks.labelsTagsLabel')}
             </span>
             {activeStore ? (
               <button
                 type="button"
                 onClick={() => setNewLabelOpen((v) => !v)}
-                className="k-tap px-2 h-6.5 rounded-lg bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] text-[11px] font-medium text-[var(--k-ink-primary)] inline-flex items-center gap-1"
+                className="k-tap px-2.5 min-h-[34px] rounded-[10px] bg-[var(--k-bg-surface-2)] text-[12px] font-medium text-[var(--ink)] inline-flex items-center gap-1"
               >
                 <Plus weight="bold" className="w-3 h-3 text-[var(--k-accent)]" />
                 {t('tasks.labelsAddBtn')}
@@ -1556,13 +1669,11 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     }}
                     style={
                       active
-                        ? { backgroundColor: `${lbl.color}24`, borderColor: lbl.color, color: lbl.color }
+                        ? { backgroundColor: `${lbl.color}24`, color: lbl.color }
                         : undefined
                     }
-                    className={`k-tap inline-flex items-center gap-1.5 px-2.5 h-7 rounded-full text-[11.5px] font-medium border ${
-                      active
-                        ? ''
-                        : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
+                    className={`k-tap inline-flex items-center gap-1.5 px-3 min-h-[34px] rounded-full text-[12px] font-medium ${
+                      active ? 'font-semibold' : 'bg-[var(--k-bg-surface-2)] text-[var(--ink-2)]'
                     }`}
                   >
                     <span className="w-1.5 h-1.5 rounded-full" style={{ background: lbl.color }} />
@@ -1594,14 +1705,14 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 });
                 toast.success(t('tasks.labelsCreatedToast'));
               }}
-              className="p-2.5 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] space-y-2"
+              className="p-3 rounded-[14px] bg-[var(--k-bg-surface-2)] space-y-2.5"
             >
               <input
                 type="text"
                 value={newLabelName}
                 onChange={(e) => setNewLabelName(e.target.value)}
                 placeholder={t('tasks.labelsNamePlaceholder')}
-                className="w-full h-9 px-2.5 rounded-lg bg-[var(--k-bg-surface-2)] outline-none text-[13px] text-[var(--k-ink-primary)]"
+                className="w-full h-10 px-3 rounded-[10px] bg-[var(--well)] outline-none text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
               />
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 flex-wrap">
@@ -1609,10 +1720,11 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     <button
                       key={hex}
                       type="button"
+                      aria-label={hex}
                       onClick={() => setNewLabelColor(hex)}
                       style={{ background: hex }}
-                      className={`w-5 h-5 rounded-full ${
-                        newLabelColor === hex ? 'ring-2 ring-[var(--k-ink-primary)]' : 'opacity-80'
+                      className={`w-6 h-6 rounded-full ${
+                        newLabelColor === hex ? 'ring-2 ring-[var(--ink)] scale-110' : 'opacity-80'
                       }`}
                     />
                   ))}
@@ -1620,7 +1732,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 <button
                   type="submit"
                   disabled={!newLabelName.trim()}
-                  className="k-tap px-3 h-8 rounded-xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12px] font-semibold disabled:opacity-40 shrink-0"
+                  className="k-pill-raised px-3.5 min-h-[36px] text-[12.5px] font-semibold text-[var(--ink)] disabled:opacity-40 shrink-0"
                 >
                   {t('tasks.labelsCreateBtn')}
                 </button>
@@ -1632,12 +1744,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
             {(task.tags ?? []).map((tg) => (
               <span
                 key={tg}
-                className="inline-flex items-center gap-1 h-7 pl-2 pr-1 rounded-full bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] text-[11.5px] text-[var(--k-ink-secondary)]"
+                className="inline-flex items-center gap-1 h-8 pl-2.5 pr-1 rounded-full bg-[var(--k-bg-surface-2)] text-[12px] text-[var(--ink-2)]"
               >
                 <Hash className="w-3 h-3 opacity-60" />
                 <span>{tg}</span>
                 <button
                   type="button"
+                  aria-label={t('common.delete')}
                   onClick={() =>
                     void onUpdateTaskMeta({
                       itemId: task.itemId,
@@ -1645,7 +1758,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       tags: (task.tags ?? []).filter((x) => x !== tg),
                     })
                   }
-                  className="w-5 h-5 rounded-full inline-flex items-center justify-center"
+                  className="w-6 h-6 rounded-full inline-flex items-center justify-center text-[var(--ink-3)]"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -1669,26 +1782,26 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 value={tagDraft}
                 onChange={(e) => setTagDraft(e.target.value)}
                 placeholder={t('tasks.tagsPlaceholder')}
-                className="h-7 w-24 px-2.5 rounded-full bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] outline-none text-[11.5px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)]"
+                className="h-9 w-28 px-3 rounded-full bg-[var(--k-bg-surface-2)] outline-none text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
               />
             </form>
           </div>
         </div>
 
         {/* File & Image Attachments */}
-        <div className="rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] p-3 space-y-2.5">
-          <div className="flex items-center justify-between gap-1.5 text-[12px]">
-            <span className="font-medium text-[var(--k-ink-secondary)] inline-flex items-center gap-1 min-w-0 truncate">
-              <Paperclip className="w-3.5 h-3.5 text-[var(--k-accent)] shrink-0" />
+        <div className="k-well rounded-[18px] p-3.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2 text-[12.5px]">
+            <span className="font-medium text-[var(--ink-2)] inline-flex items-center gap-1.5 min-w-0 truncate">
+              <Paperclip className="w-4 h-4 text-[var(--k-accent)] shrink-0" />
               <span className="truncate">{t('tasks.attachmentsLabel')}</span>
             </span>
             <button
               type="button"
               data-testid="mobile-task-attach-btn"
               onClick={() => mobileAttachInputRef.current?.click()}
-              className="k-tap px-2 h-7 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] text-[11px] font-medium text-[var(--k-ink-primary)] inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+              className="k-tap px-2.5 min-h-[36px] rounded-[11px] bg-[var(--k-bg-surface-2)] text-[12px] font-medium text-[var(--ink)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
-              <UploadSimple className="w-3 h-3 text-[var(--k-accent)] shrink-0" />
+              <UploadSimple className="w-3.5 h-3.5 text-[var(--k-accent)] shrink-0" />
               <span>{t('tasks.attachmentsAddBtn')}</span>
             </button>
           </div>
@@ -1704,7 +1817,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
           />
 
           {(task.attachments ?? []).length === 0 ? (
-            <div className="text-[12px] text-[var(--k-ink-muted)]">{t('tasks.attachmentsEmpty')}</div>
+            <div className="text-[12.5px] text-[var(--ink-3)]">{t('tasks.attachmentsEmpty')}</div>
           ) : (
             <div className="space-y-2">
               {(task.attachments ?? []).some((a) => a.kind === 'image') ? (
@@ -1714,7 +1827,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     .map((att) => (
                       <div
                         key={att.id}
-                        className="relative w-[84px] h-[68px] rounded-xl overflow-hidden border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)]"
+                        className="relative w-[88px] h-[70px] rounded-xl overflow-hidden bg-[var(--k-bg-surface-2)]"
                       >
                         {activeStore ? (
                           <MobileMediaImage
@@ -1728,6 +1841,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         ) : null}
                         <button
                           type="button"
+                          aria-label={t('common.delete')}
                           onClick={async () => {
                             await onUpdateTaskMeta({
                               itemId: task.itemId,
@@ -1736,7 +1850,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                             });
                             toast(t('tasks.attachmentsRemovedToast'));
                           }}
-                          className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/65 text-white inline-flex items-center justify-center"
+                          className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/70 text-white inline-flex items-center justify-center"
                         >
                           <X weight="bold" className="w-3 h-3" />
                         </button>
@@ -1750,7 +1864,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 .map((att) => (
                   <div
                     key={att.id}
-                    className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)]"
+                    className="flex items-center justify-between gap-2 px-3 py-2 rounded-[12px] bg-[var(--k-bg-surface-2)]"
                   >
                     <button
                       type="button"
@@ -1767,15 +1881,16 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       className="flex items-center gap-2 min-w-0 flex-1 text-left"
                     >
                       <File className="w-4 h-4 text-[var(--k-accent)] shrink-0" />
-                      <span className="text-[12.5px] font-medium text-[var(--k-ink-primary)] truncate">
+                      <span className="text-[13px] font-medium text-[var(--ink)] truncate">
                         {att.originalName}
                       </span>
-                      <span className="text-[11px] text-[var(--k-ink-muted)] shrink-0 k-tabular">
+                      <span className="text-[11px] text-[var(--ink-3)] shrink-0 tabular-nums">
                         {formatTaskAttachmentSize(att.size, locale)}
                       </span>
                     </button>
                     <button
                       type="button"
+                      aria-label={t('common.delete')}
                       onClick={async () => {
                         await onUpdateTaskMeta({
                           itemId: task.itemId,
@@ -1784,7 +1899,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         });
                         toast(t('tasks.attachmentsRemovedToast'));
                       }}
-                      className="w-7 h-7 rounded-lg inline-flex items-center justify-center text-[var(--k-ink-muted)] shrink-0"
+                      className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[var(--ink-3)] shrink-0"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -1795,15 +1910,15 @@ export const TasksView: React.FC<TasksViewProps> = ({
         </div>
 
         {/* Rich Links */}
-        <div className="rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] p-3.5 space-y-2.5">
-          <div className="text-[12px] font-medium text-[var(--k-ink-secondary)] inline-flex items-center gap-1.5">
-            <LinkSimple className="w-3.5 h-3.5 text-[var(--k-accent)]" />
+        <div className="k-well rounded-[18px] p-3.5 space-y-2.5">
+          <div className="text-[12.5px] font-medium text-[var(--ink-2)] inline-flex items-center gap-1.5">
+            <LinkSimple className="w-4 h-4 text-[var(--k-accent)]" />
             {t('tasks.linksLabel')}
           </div>
           {(task.links ?? []).map((lnk) => (
             <div
               key={lnk.id}
-              className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)]"
+              className="flex items-center justify-between gap-2 px-3 py-2 rounded-[12px] bg-[var(--k-bg-surface-2)]"
             >
               <button
                 type="button"
@@ -1812,16 +1927,17 @@ export const TasksView: React.FC<TasksViewProps> = ({
               >
                 <GlobeSimple className="w-4 h-4 text-[var(--k-accent)] shrink-0" />
                 <div className="min-w-0 flex-1">
-                  <div className="text-[12.5px] font-medium text-[var(--k-ink-primary)] truncate">
+                  <div className="text-[13px] font-medium text-[var(--ink)] truncate">
                     {lnk.title || lnk.domain || lnk.url}
                   </div>
-                  <div className="text-[10.5px] text-[var(--k-ink-muted)] truncate">
+                  <div className="text-[11px] text-[var(--ink-3)] truncate">
                     {lnk.domain || extractDomainFromUrl(lnk.url)}
                   </div>
                 </div>
               </button>
               <button
                 type="button"
+                aria-label={t('common.delete')}
                 onClick={() =>
                   void onUpdateTaskMeta({
                     itemId: task.itemId,
@@ -1829,7 +1945,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     links: (task.links ?? []).filter((l) => l.id !== lnk.id),
                   })
                 }
-                className="w-7 h-7 rounded-lg inline-flex items-center justify-center text-[var(--k-ink-muted)] shrink-0"
+                className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[var(--ink-3)] shrink-0"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -1840,7 +1956,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
               e.preventDefault();
               void handleMobileAddLink(task);
             }}
-            className="flex items-center gap-1.5"
+            className="flex items-center gap-2"
           >
             <input
               type="text"
@@ -1848,12 +1964,12 @@ export const TasksView: React.FC<TasksViewProps> = ({
               value={linkDraft}
               onChange={(e) => setLinkDraft(e.target.value)}
               placeholder={t('tasks.linksPlaceholder')}
-              className="flex-1 min-w-0 h-9 px-3 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] outline-none text-[12.5px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)]"
+              className="flex-1 min-w-0 h-10 px-3 rounded-[12px] bg-[var(--k-bg-surface-2)] outline-none text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
             />
             <button
               type="submit"
               disabled={!linkDraft.trim()}
-              className="k-tap px-3 h-9 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] text-[12px] font-medium text-[var(--k-ink-primary)] disabled:opacity-40 shrink-0"
+              className="k-pill-raised px-3.5 min-h-[40px] rounded-[12px] text-[12.5px] font-semibold text-[var(--ink)] disabled:opacity-40 shrink-0"
             >
               {t('tasks.linksAddBtn')}
             </button>
@@ -1861,11 +1977,11 @@ export const TasksView: React.FC<TasksViewProps> = ({
         </div>
 
         {parentItem?.body ? (
-          <div className="rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] p-3.5 space-y-1.5">
-            <div className="text-[11.5px] font-medium text-[var(--k-ink-muted)]">
+          <div className="k-well rounded-[18px] p-3.5 space-y-1.5">
+            <div className="text-[12px] font-medium text-[var(--ink-3)]">
               {t('tasks.noteContextLabel')}
             </div>
-            <p className="text-[13px] leading-relaxed text-[var(--k-ink-secondary)] whitespace-pre-wrap line-clamp-6">
+            <p className="text-[13.5px] leading-relaxed text-[var(--ink-2)] whitespace-pre-wrap line-clamp-6">
               {parentItem.body
                 .replace(/^#{1,6}\s+/gm, '')
                 .replace(/^(\s*)[-*•]\s+\[x\]\s+/gim, '$1☑ ')
@@ -1875,13 +1991,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
           </div>
         ) : null}
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 pt-1">
           <button
             type="button"
             onClick={() => onOpenNote(task.itemId)}
-            className="k-tap flex-1 inline-flex items-center justify-center gap-2 h-11 rounded-2xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[13.5px] font-semibold"
+            className="k-pill-raised flex-1 inline-flex items-center justify-center gap-2 min-h-[44px] px-3 rounded-[14px] text-[14px] font-semibold text-[var(--ink)]"
           >
-            <ArrowSquareOut className="w-4 h-4" />
+            <ArrowSquareOut className="w-4 h-4 text-[var(--k-accent)]" />
             {t('tasks.actionOpenNote')}
           </button>
           <button
@@ -1891,7 +2007,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
               void onDeleteTask(task);
             }}
             aria-label={t('tasks.actionDelete')}
-            className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[var(--k-danger)]"
+            className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-[14px] bg-[var(--well)] text-[var(--k-danger)]"
           >
             <Trash className="w-4 h-4" />
           </button>
@@ -1908,6 +2024,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
     const nextColId = getNextColumnId(col.id);
     const nextCol = nextColId ? colMap.get(nextColId) : null;
     const isDraggingThis = draggingTask?.task.id === task.id;
+    const isSelected = selectedTask?.id === task.id;
 
     return (
       <SwipeableRow
@@ -1920,7 +2037,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 label: getColumnTitle(nextCol),
                 icon: <ArrowRight weight="bold" className="w-4 h-4" />,
                 bgClass: 'bg-[var(--k-accent)]',
-                textClass: 'text-[var(--k-ink-on-accent)]',
+                tone: 'accent',
                 onTrigger: () => void handleMoveToColumn(task, nextCol.id),
               }
             : undefined
@@ -1929,6 +2046,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
           label: t('common.delete'),
           icon: <Trash weight="fill" className="w-4 h-4" />,
           bgClass: 'bg-[var(--k-danger)]',
+          tone: 'danger',
           onTrigger: () => {
             if (selectedTaskId === task.id) onSelectTask(null);
             void onDeleteTask(task);
@@ -1942,28 +2060,37 @@ export const TasksView: React.FC<TasksViewProps> = ({
           onPointerUp={() => cancelPendingDrag()}
           onPointerCancel={() => cancelPendingDrag()}
           onClick={() => onSelectTask(task.id)}
-          className={`rounded-2xl p-3 border bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] hover:border-[var(--k-border-strong)] space-y-2 cursor-pointer transition-opacity ${
+          style={{
+            background: 'var(--k-bg-surface-1)',
+            boxShadow:
+              isSelected && isExpanded
+                ? 'var(--carve), 0 0 0 1.5px var(--k-accent)'
+                : 'inset 0 1px 0 var(--line)',
+          }}
+          className={`rounded-2xl p-3 space-y-2 cursor-pointer transition-opacity ${
             isDraggingThis ? 'opacity-40' : 'opacity-100'
           }`}
         >
-          <div className="flex items-start gap-2">
+          <div className="flex items-start gap-1">
             <button
               type="button"
+              role="checkbox"
+              aria-checked={task.done}
               data-testid={`task-check-${task.id}`}
               onClick={(e) => {
                 e.stopPropagation();
                 handleToggleWithToast(task);
               }}
               aria-label={task.done ? t('tasks.actionUncheck') : t('tasks.actionDone')}
-              className="inline-flex items-center justify-center w-9 h-9 -ml-2 -my-1.5 shrink-0"
+              className="inline-flex items-center justify-center w-11 h-11 -ml-2.5 -my-2.5 shrink-0 rounded-full"
             >
               <AnimatedTaskCheck done={task.done} compact />
             </button>
             <div
-              className={`flex-1 min-w-0 text-[13.5px] leading-snug ${
+              className={`flex-1 min-w-0 text-[14px] leading-snug pt-0.5 ${
                 task.done
-                  ? 'line-through text-[var(--k-ink-muted)]'
-                  : 'text-[var(--k-ink-primary)] font-medium'
+                  ? 'line-through text-[var(--ink-3)]'
+                  : 'text-[var(--ink)] font-medium'
               }`}
             >
               {task.text}
@@ -1976,16 +2103,16 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 setActionTask(task);
               }}
               aria-label={t('tasks.actionsAria')}
-              className="inline-flex items-center justify-center w-9 h-9 -mr-2 -my-1.5 rounded-lg text-[var(--k-ink-muted)] hover:bg-[var(--k-bg-surface-2)] shrink-0"
+              className="inline-flex items-center justify-center w-11 h-11 -mr-2.5 -my-2.5 rounded-full text-[var(--ink-3)] hover:text-[var(--ink)] shrink-0"
             >
-              <DotsThree weight="bold" className="w-4 h-4" />
+              <DotsThree weight="bold" className="w-5 h-5" />
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+          <div className="flex items-center gap-1.5 flex-wrap text-[11px] pl-7">
             {priority !== 'none' ? (
               <span
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md font-semibold"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold"
                 style={{ background: priMeta.bg, color: priMeta.color }}
               >
                 <Flag weight="fill" className="w-2.5 h-2.5" />
@@ -1994,7 +2121,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
             ) : null}
 
             {due ? (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--k-accent-soft)] text-[var(--k-accent)] font-medium">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--k-accent-soft)] text-[var(--k-accent)] font-medium">
                 <CalendarBlank className="w-3 h-3" />
                 {formatReminderStamp(due)}
               </span>
@@ -2002,8 +2129,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
             {orbit ? (
               <span
-                className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-md font-medium text-[var(--k-ink-primary)]"
-                style={{ background: `color-mix(in srgb, ${orbit.color} 13%, transparent)` }}
+                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full font-medium text-[var(--ink)]"
+                style={{ background: `color-mix(in srgb, ${orbit.color} 15%, transparent)` }}
               >
                 <span
                   className="w-1.5 h-1.5 rounded-full shrink-0"
@@ -2016,7 +2143,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
             {renderMobileRichBadges(task)}
           </div>
 
-          <div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--k-border-hairline)] min-w-0">
+          <div className="flex items-center justify-between gap-2 pt-1.5 pl-7 min-w-0">
             {!isStandaloneSelfTask(task) ? (
               <button
                 type="button"
@@ -2024,7 +2151,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                   e.stopPropagation();
                   onOpenNote(task.itemId);
                 }}
-                className="flex-1 min-w-0 max-w-full inline-flex items-center gap-1 text-[11px] text-[var(--k-ink-muted)] hover:text-[var(--k-accent)] overflow-hidden text-left"
+                className="flex-1 min-w-0 max-w-full inline-flex items-center gap-1 text-[11.5px] text-[var(--ink-3)] hover:text-[var(--k-accent)] overflow-hidden text-left"
               >
                 <NotePencil className="w-3 h-3 shrink-0" />
                 <span className="truncate">{task.itemTitle}</span>
@@ -2041,9 +2168,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 mobileBridge.haptic('light');
                 setMoveColumnTask(task);
               }}
-              className="k-tap inline-flex items-center gap-1 px-2 h-6 rounded-lg bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[10.5px] font-medium text-[var(--k-ink-secondary)] shrink-0"
+              className="k-tap inline-flex items-center gap-1 px-2 min-h-[32px] rounded-lg text-[12px] font-medium text-[var(--ink-2)] hover:text-[var(--ink)] shrink-0"
             >
-              <span className="w-1.5 h-1.5 rounded-full" style={{ background: col.color }} />
+              <ArrowRight className="w-3 h-3 opacity-75 shrink-0" />
               <span>{t('tasks.moveShort')}</span>
             </button>
           </div>
@@ -2054,22 +2181,17 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
   const activeCount = tasks.filter((itemTask) => !itemTask.done).length;
   const doneCount = tasks.length - activeCount;
+  const showComposerExtras = composerFocused || newTaskText.trim().length > 0 || orbitPickerOpen;
 
   return (
     <div data-testid="mobile-tasks-view" className="flex h-full min-h-0">
       <div className="flex-1 min-w-0 flex flex-col h-full min-h-0">
-        {/* Top Controls: View Mode Toggle (List | Board) + Quick Add + Filters */}
-        <div className="px-4 pt-3 pb-2.5 space-y-2 border-b border-[var(--k-border-hairline)] shrink-0">
-          <div className="flex items-center justify-between gap-1.5 flex-wrap">
-            {/* Persisted List | Board Segmented Toggle */}
+        {/* Clean Sona Header: Row 1 (View + Status + Filter) & Row 2 (Folders) & Slim Composer */}
+        <div className="px-3.5 pt-1.5 pb-2 space-y-2 shrink-0">
+          {/* Row 1: Single slim borderless bar */}
+          <div className="flex items-center justify-between gap-2">
             <LayoutGroup id="k-tasks-viewmode-toggle">
-              <div
-                style={{
-                  backgroundColor: 'var(--k-seg-track-bg, var(--k-bg-surface-2))',
-                  borderColor: 'var(--k-seg-track-border, var(--k-border-hairline))',
-                }}
-                className="inline-flex p-0.5 rounded-xl border shrink-0"
-              >
+              <div className="inline-flex items-center gap-0.5 shrink-0">
                 {(
                   [
                     { id: 'list', label: t('tasks.modeList'), icon: ListBullets, testId: 'tasks-view-list' },
@@ -2083,32 +2205,30 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       key={m.id}
                       type="button"
                       data-testid={m.testId}
+                      aria-pressed={active}
                       onClick={() => {
                         mobileBridge.haptic('light');
                         setPersistedViewMode(m.id);
                       }}
-                      className={`relative inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[10px] text-[12px] font-semibold transition-colors ${
-                        active ? 'text-[var(--k-ink-primary)]' : 'text-[var(--k-ink-secondary)]'
+                      className={`relative inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-[14px] text-[13.5px] font-semibold transition-colors ${
+                        active ? 'text-[var(--ink)]' : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
                       }`}
                     >
                       {active ? (
                         <motion.span
                           layoutId="k-tasks-viewmode-pill"
+                          transition={SPRING_SONA}
                           style={{
-                            borderRadius: 10,
-                            backgroundColor: 'var(--k-seg-thumb-bg, var(--k-bg-surface-1))',
-                            borderColor: 'var(--k-seg-thumb-border, var(--k-border-hairline))',
-                            boxShadow: 'var(--k-seg-thumb-shadow, var(--k-shadow-thumb))',
+                            background: 'var(--well)',
+                            boxShadow: 'var(--carve)',
                           }}
-                          transition={
-                            prefersReduced
-                              ? { duration: 0.01 }
-                              : { type: 'spring', stiffness: 560, damping: 38, mass: 0.65 }
-                          }
-                          className="pointer-events-none absolute inset-0 border"
+                          className="pointer-events-none absolute inset-0 rounded-[14px]"
                         />
                       ) : null}
-                      <Icon className={`w-3.5 h-3.5 relative z-10 ${active ? 'text-[var(--k-accent)]' : ''}`} />
+                      <Icon
+                        weight={active ? 'bold' : 'regular'}
+                        className={`w-4 h-4 relative z-10 ${active ? 'text-[var(--k-accent)]' : ''}`}
+                      />
                       <span className="relative z-10">{m.label}</span>
                     </button>
                   );
@@ -2116,8 +2236,27 @@ export const TasksView: React.FC<TasksViewProps> = ({
               </div>
             </LayoutGroup>
 
-            {viewMode === 'board' ? (
-              <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1 shrink-0">
+              {viewMode === 'list' ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    mobileBridge.haptic('light');
+                    setFilter((prev) => (prev === 'done' ? 'active' : 'done'));
+                  }}
+                  className={`k-tap inline-flex items-center px-3 min-h-[40px] rounded-[14px] text-[13px] font-semibold tabular-nums transition-colors ${
+                    filter === 'done'
+                      ? 'k-well text-[var(--k-emerald)]'
+                      : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
+                  }`}
+                >
+                  {filter === 'done'
+                    ? t('tasks.filterDoneCount', { count: doneCount })
+                    : filter === 'all'
+                      ? t('tasks.filterAllCount', { count: tasks.length })
+                      : t('tasks.filterActiveCount', { count: activeCount })}
+                </button>
+              ) : (
                 <button
                   type="button"
                   data-testid="kanban-toggle-icons-btn"
@@ -2128,37 +2267,45 @@ export const TasksView: React.FC<TasksViewProps> = ({
                   aria-pressed={showColumnIcons}
                   aria-label={t('tasks.iconsAria')}
                   title={t('tasks.iconsAria')}
-                  className={`k-tap inline-flex items-center justify-center gap-1 px-2 min-[390px]:px-2.5 h-8 rounded-xl border text-[11.5px] font-medium transition-colors ${
+                  className={`k-tap inline-flex items-center justify-center w-11 h-11 rounded-full transition-colors ${
                     showColumnIcons
-                      ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-accent)]'
-                      : 'bg-[var(--k-bg-surface-2)] border-[var(--k-border-hairline)] text-[var(--k-ink-muted)]'
+                      ? 'k-well text-[var(--k-accent)]'
+                      : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
                   }`}
                 >
-                  <Sparkle weight={showColumnIcons ? 'duotone' : 'regular'} className="w-3.5 h-3.5 shrink-0" />
-                  <span className="hidden min-[390px]:inline">{t('tasks.iconsShort')}</span>
+                  <SquaresFour weight={showColumnIcons ? 'duotone' : 'regular'} className="w-[18px] h-[18px]" />
                 </button>
-                <button
-                  type="button"
-                  data-testid="kanban-add-column-btn"
-                  onClick={openColumnCreate}
-                  className="k-tap inline-flex items-center gap-1 px-2.5 h-8 rounded-xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[12px] font-medium text-[var(--k-ink-primary)] whitespace-nowrap"
-                >
-                  <Plus weight="bold" className="w-3.5 h-3.5 text-[var(--k-accent)] shrink-0" />
-                  {t('tasks.columnShort')}
-                </button>
-              </div>
-            ) : (
-              <span className="text-[11.5px] text-[var(--k-ink-muted)] k-tabular">
-                {t('tasks.activeCountLabel', { count: activeCount })}
-              </span>
-            )}
+              )}
+
+              <button
+                type="button"
+                data-testid="tasks-filter-toggle-btn"
+                aria-pressed={filtersOpen || hasExtraFilters}
+                aria-label={t('tasks.filterSectionAll')}
+                onClick={() => {
+                  mobileBridge.haptic('light');
+                  setFiltersOpen((v) => !v);
+                }}
+                className={`k-tap relative inline-flex items-center justify-center w-11 h-11 rounded-full transition-colors ${
+                  filtersOpen || hasExtraFilters
+                    ? 'k-well text-[var(--ink)]'
+                    : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
+                }`}
+              >
+                <FadersHorizontal className="w-[18px] h-[18px]" />
+                {hasExtraFilters ? (
+                  <span className="absolute top-2.5 right-2.5 w-1.5 h-1.5 rounded-full bg-[var(--k-accent)]" />
+                ) : null}
+              </button>
+            </div>
           </div>
 
-          {/* Task Folders Horizontal Chip Strip */}
-          <div
-            data-testid="mobile-task-folders-strip"
-            className="flex items-center gap-1.5 overflow-x-auto k-no-scrollbar pb-0.5"
-          >
+          {/* Row 2: Borderless Folders Strip in List View (Board uses Column Jump Strip as Row 2!) */}
+          {viewMode === 'list' ? (
+            <div
+              data-testid="mobile-task-folders-strip"
+              className="flex items-center gap-1 overflow-x-auto k-no-scrollbar k-scroll-fade-r pr-10"
+            >
             {(
               [
                 { id: 'all', label: t('tasks.foldersAll') },
@@ -2171,14 +2318,15 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 <button
                   key={smart.id}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => {
                     mobileBridge.haptic('light');
                     setFolderFilter(smart.id);
                   }}
-                  className={`k-tap h-7.5 px-2.5 rounded-xl text-[11.5px] font-medium shrink-0 border ${
+                  className={`k-tap h-[38px] px-3.5 rounded-[14px] text-[13.5px] font-semibold shrink-0 transition-colors ${
                     active
-                      ? 'bg-[var(--k-accent-soft)] border-[var(--k-accent)]/45 text-[var(--k-accent)]'
-                      : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
+                      ? 'k-well text-[var(--ink)]'
+                      : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
                   }`}
                 >
                   {smart.label}
@@ -2194,6 +2342,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 <button
                   key={fld.id}
                   type="button"
+                  aria-pressed={active}
                   data-testid={`mobile-task-folder-${fld.id}`}
                   onClick={() => {
                     mobileBridge.haptic('light');
@@ -2203,15 +2352,15 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     e.preventDefault();
                     openFolderEdit(fld);
                   }}
-                  className={`k-tap h-7.5 px-2.5 rounded-xl text-[11.5px] font-medium shrink-0 border inline-flex items-center gap-1.5 ${
+                  className={`k-tap h-[38px] px-3.5 rounded-[14px] text-[13.5px] font-semibold shrink-0 inline-flex items-center gap-1.5 transition-colors ${
                     active
-                      ? 'bg-[var(--k-accent-soft)] border-[var(--k-accent)]/45 text-[var(--k-ink-primary)]'
-                      : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
+                      ? 'k-well text-[var(--ink)]'
+                      : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
                   }`}
                 >
-                  <FolderOpen className="w-3.5 h-3.5 shrink-0" style={{ color: fld.color }} />
-                  <span className="max-w-[110px] truncate">{fld.name}</span>
-                  <span className="text-[10.5px] opacity-70 k-tabular">{cnt}</span>
+                  <FolderOpen weight="fill" className="w-3.5 h-3.5 shrink-0" style={{ color: fld.color }} />
+                  <span className="max-w-[116px] truncate">{fld.name}</span>
+                  <span className="text-[12px] opacity-65 tabular-nums">{cnt}</span>
                 </button>
               );
             })}
@@ -2221,145 +2370,27 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 type="button"
                 data-testid="mobile-task-folder-add-btn"
                 onClick={openFolderCreate}
-                className="k-tap h-7.5 px-2.5 rounded-xl border border-dashed border-[var(--k-border-strong)] bg-[var(--k-bg-surface-1)] text-[11.5px] font-medium text-[var(--k-ink-secondary)] inline-flex items-center gap-1 shrink-0"
+                className="k-tap h-[38px] px-3 rounded-[14px] bg-[color-mix(in_srgb,var(--ink)_5%,transparent)] text-[13px] font-semibold text-[var(--ink-2)] hover:text-[var(--ink)] inline-flex items-center gap-1 shrink-0"
               >
-                <Plus weight="bold" className="w-3 h-3 text-[var(--k-accent)]" />
+                <Plus weight="bold" className="w-3.5 h-3.5 text-[var(--k-accent)]" />
                 <span>{t('tasks.foldersNewBtn')}</span>
               </button>
             ) : null}
           </div>
-
-          {/* Scoped Labels & #Tags Filter Strip */}
-          {scopedMobileLabels.length > 0 || visibleMobileTags.length > 0 ? (
-            <div className="flex items-center gap-1.5 overflow-x-auto k-no-scrollbar pb-0.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setLabelFilterId(null);
-                  setTagFilter(null);
-                }}
-                className={`k-tap h-6.5 px-2 rounded-full text-[11px] font-medium shrink-0 border ${
-                  !labelFilterId && !tagFilter
-                    ? 'bg-[var(--k-accent-soft)] border-[var(--k-accent)]/40 text-[var(--k-accent)]'
-                    : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
-                }`}
-              >
-                {t('tasks.labelsFilterAll')}
-              </button>
-              {scopedMobileLabels.map((lbl) => {
-                const active = labelFilterId === lbl.id;
-                return (
-                  <button
-                    key={lbl.id}
-                    type="button"
-                    onClick={() => setLabelFilterId((prev) => (prev === lbl.id ? null : lbl.id))}
-                    style={
-                      active
-                        ? { backgroundColor: `${lbl.color}24`, borderColor: lbl.color, color: lbl.color }
-                        : undefined
-                    }
-                    className={`k-tap h-6.5 px-2.5 rounded-full text-[11px] font-medium shrink-0 border inline-flex items-center gap-1 ${
-                      active
-                        ? ''
-                        : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
-                    }`}
-                  >
-                    <span className="w-1.5 h-1.5 rounded-full" style={{ background: lbl.color }} />
-                    <span>{lbl.name}</span>
-                  </button>
-                );
-              })}
-              {visibleMobileTags.map((tg) => (
-                <button
-                  key={tg}
-                  type="button"
-                  onClick={() => setTagFilter((prev) => (prev === tg ? null : tg))}
-                  className={`k-tap h-6.5 px-2 rounded-full text-[11px] font-medium shrink-0 border inline-flex items-center gap-0.5 ${
-                    tagFilter === tg
-                      ? 'bg-[var(--k-accent-soft)] border-[var(--k-accent)]/40 text-[var(--k-accent)]'
-                      : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
-                  }`}
-                >
-                  <Hash className="w-2.5 h-2.5 opacity-60" />
-                  <span>{tg}</span>
-                </button>
-              ))}
-            </div>
           ) : null}
 
-          <form onSubmit={(e) => void handleAdd(e)} className="flex items-center gap-2">
-            <input
-              type="text"
-              data-testid="tasks-quick-add-input"
-              value={newTaskText}
-              onChange={(e) => setNewTaskText(e.target.value)}
-              placeholder={
-                viewMode === 'board'
-                  ? t('tasks.newTaskInColPlaceholder', {
-                      title: colMap.get(activeBoardColId)
-                        ? getColumnTitle(colMap.get(activeBoardColId)!)
-                        : t('tasks.colDefaultInbox'),
-                    })
-                  : t('tasks.newTaskPlaceholder')
-              }
-              className="flex-1 h-11 px-3.5 rounded-2xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] outline-none text-[14px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)]"
-            />
-            <button
-              type="submit"
-              data-testid="tasks-quick-add-submit"
-              disabled={!newTaskText.trim() || adding}
-              aria-label={t('tasks.addTaskAria')}
-              className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] disabled:opacity-40 shrink-0"
-            >
-              <Plus weight="bold" className="w-5 h-5" />
-            </button>
-          </form>
-
-          {viewMode === 'list' ? (
-            <>
-              {/* Inline quick schedule + section chips */}
-              <div className="flex items-center gap-1 flex-wrap">
-                {(
-                  [
-                    { id: 'none', label: t('tasks.groupNoDate') },
-                    { id: 'today', label: t('tasks.groupToday') },
-                    { id: 'tomorrow', label: t('tasks.duePresetTomorrow') },
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setQuickDue(opt.id)}
-                    className={`k-tap px-2 h-7 rounded-lg text-[11px] font-medium shrink-0 border transition-colors ${
-                      quickDue === opt.id
-                        ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-accent)]'
-                        : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-muted)]'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-
-                <PickerTriggerChip
-                  compact
-                  colorDot={selectedQuickOrbit?.color}
-                  icon={<FolderSimple className="w-3 h-3 text-[var(--k-accent)] shrink-0" />}
-                  label={selectedQuickOrbit?.name || t('tasks.orbitBtnFallback')}
-                  placeholder={!selectedQuickOrbit}
-                  onClick={() => setOrbitPickerOpen(true)}
-                  className="shrink-0 max-w-[124px]"
-                />
-              </div>
-
-              <div className="flex items-center justify-between gap-2">
-                <LayoutGroup id="k-tasks-filter-toggle">
-                  <div
-                    style={{
-                      backgroundColor: 'var(--k-seg-track-bg, var(--k-bg-surface-2))',
-                      borderColor: 'var(--k-seg-track-border, var(--k-border-hairline))',
-                    }}
-                    className="inline-flex p-0.5 rounded-xl border"
-                  >
+          {/* Collapsible Filter Strip (hidden at rest!) */}
+          <AnimatePresence initial={false}>
+            {filtersOpen ? (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={SLIDE_SONA}
+                className="overflow-hidden"
+              >
+                <div className="k-well rounded-[18px] p-3 space-y-2.5">
+                  <div className="flex items-center gap-1.5 flex-wrap">
                     {(
                       [
                         { id: 'active', label: t('tasks.filterActiveCount', { count: activeCount }) },
@@ -2376,83 +2407,204 @@ export const TasksView: React.FC<TasksViewProps> = ({
                             mobileBridge.haptic('light');
                             setFilter(tab.id);
                           }}
-                          className={`relative px-2.5 py-1 rounded-[10px] text-[12px] font-medium transition-colors ${
-                            active ? 'text-[var(--k-ink-primary)] font-semibold' : 'text-[var(--k-ink-secondary)]'
+                          className={`k-tap px-3 min-h-[36px] rounded-[11px] text-[12.5px] font-semibold tabular-nums transition-colors ${
+                            active
+                              ? 'bg-[var(--k-bg-surface-2)] text-[var(--ink)]'
+                              : 'text-[var(--ink-2)]'
                           }`}
                         >
-                          {active ? (
-                            <motion.span
-                              layoutId="k-tasks-filter-pill"
-                              style={{
-                                borderRadius: 10,
-                                backgroundColor: 'var(--k-seg-thumb-bg, var(--k-bg-surface-1))',
-                                borderColor: 'var(--k-seg-thumb-border, var(--k-border-hairline))',
-                                boxShadow: 'var(--k-seg-thumb-shadow, var(--k-shadow-thumb))',
-                              }}
-                              transition={
-                                prefersReduced
-                                  ? { duration: 0.01 }
-                                  : { type: 'spring', stiffness: 560, damping: 38, mass: 0.65 }
-                              }
-                              className="pointer-events-none absolute inset-0 border"
-                            />
-                          ) : null}
-                          <span className="relative z-10">{tab.label}</span>
+                          {tab.label}
                         </button>
                       );
                     })}
+                    {hasExtraFilters ? (
+                      <button
+                        type="button"
+                        onClick={resetExtraFilters}
+                        className="k-tap ml-auto px-2.5 min-h-[36px] rounded-[11px] text-[12px] font-semibold text-[var(--k-accent)]"
+                      >
+                        {t('common.reset')}
+                      </button>
+                    ) : null}
                   </div>
-                </LayoutGroup>
-              </div>
 
-              {(orbits.length > 0 || priorityFilter !== 'all' || sectionFilter !== 'all') ? (
-                <div className="flex items-center gap-1.5 overflow-x-auto k-no-scrollbar pb-0.5 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setSectionFilter('all')}
-                    className={`k-tap h-7 px-2.5 rounded-full text-[11.5px] font-medium shrink-0 border ${
-                      sectionFilter === 'all'
-                        ? 'bg-[var(--k-accent-soft)] border-[var(--k-accent)]/40 text-[var(--k-accent)]'
-                        : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
-                    }`}
-                  >
-                    {t('tasks.filterSectionAll')}
-                  </button>
-                  {orbits.map((orb) => (
-                    <button
-                      key={orb.id}
-                      type="button"
-                      onClick={() => setSectionFilter((prev) => (prev === orb.id ? 'all' : orb.id))}
-                      className={`k-tap h-7 px-2.5 rounded-full text-[11.5px] font-medium shrink-0 border inline-flex items-center gap-1.5 ${
-                        sectionFilter === orb.id
-                          ? 'bg-[var(--k-accent-soft)] border-[var(--k-accent)]/40 text-[var(--k-accent)]'
-                          : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
-                      }`}
-                    >
-                      <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: orb.color }} />
-                      <span>{orb.name}</span>
-                    </button>
-                  ))}
-                  {(['urgent', 'high', 'medium'] as const).map((prio) => (
-                    <button
-                      key={prio}
-                      type="button"
-                      onClick={() => setPriorityFilter((prev) => (prev === prio ? 'all' : prio))}
-                      className={`k-tap h-7 px-2.5 rounded-full text-[11.5px] font-medium shrink-0 border ${
-                        priorityFilter === prio
-                          ? 'bg-[var(--k-accent-soft)] border-[var(--k-accent)]/40 text-[var(--k-accent)]'
-                          : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
-                      }`}
-                    >
-                      {t(PRIORITY_META[prio].labelKey)}
-                    </button>
-                  ))}
+                  {orbits.length > 0 ? (
+                    <div className="flex items-center gap-1.5 overflow-x-auto k-no-scrollbar">
+                      <button
+                        type="button"
+                        onClick={() => setSectionFilter('all')}
+                        className={`k-tap min-h-[34px] px-2.5 rounded-full text-[12px] font-medium shrink-0 ${
+                          sectionFilter === 'all'
+                            ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)] font-semibold'
+                            : 'bg-[var(--k-bg-surface-2)] text-[var(--ink-2)]'
+                        }`}
+                      >
+                        {t('tasks.filterSectionAll')}
+                      </button>
+                      {orbits.map((orb) => (
+                        <button
+                          key={orb.id}
+                          type="button"
+                          onClick={() => setSectionFilter((prev) => (prev === orb.id ? 'all' : orb.id))}
+                          className={`k-tap min-h-[34px] px-2.5 rounded-full text-[12px] font-medium shrink-0 inline-flex items-center gap-1.5 ${
+                            sectionFilter === orb.id
+                              ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)] font-semibold'
+                              : 'bg-[var(--k-bg-surface-2)] text-[var(--ink-2)]'
+                          }`}
+                        >
+                          <span
+                            className="w-1.5 h-1.5 rounded-full shrink-0"
+                            style={{ backgroundColor: orb.color }}
+                          />
+                          <span>{orb.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+
+                  <div className="flex items-center gap-1.5 overflow-x-auto k-no-scrollbar">
+                    {(['urgent', 'high', 'medium'] as const).map((prio) => (
+                      <button
+                        key={prio}
+                        type="button"
+                        onClick={() => setPriorityFilter((prev) => (prev === prio ? 'all' : prio))}
+                        className={`k-tap min-h-[34px] px-2.5 rounded-full text-[12px] font-medium shrink-0 ${
+                          priorityFilter === prio
+                            ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)] font-semibold'
+                            : 'bg-[var(--k-bg-surface-2)] text-[var(--ink-2)]'
+                        }`}
+                      >
+                        {t(PRIORITY_META[prio].labelKey)}
+                      </button>
+                    ))}
+                    {scopedMobileLabels.map((lbl) => {
+                      const active = labelFilterId === lbl.id;
+                      return (
+                        <button
+                          key={lbl.id}
+                          type="button"
+                          onClick={() => setLabelFilterId((prev) => (prev === lbl.id ? null : lbl.id))}
+                          style={
+                            active
+                              ? { backgroundColor: `${lbl.color}24`, color: lbl.color }
+                              : undefined
+                          }
+                          className={`k-tap min-h-[34px] px-2.5 rounded-full text-[12px] font-medium shrink-0 inline-flex items-center gap-1.5 ${
+                            active ? 'font-semibold' : 'bg-[var(--k-bg-surface-2)] text-[var(--ink-2)]'
+                          }`}
+                        >
+                          <span className="w-1.5 h-1.5 rounded-full" style={{ background: lbl.color }} />
+                          <span>{lbl.name}</span>
+                        </button>
+                      );
+                    })}
+                    {visibleMobileTags.map((tg) => (
+                      <button
+                        key={tg}
+                        type="button"
+                        onClick={() => setTagFilter((prev) => (prev === tg ? null : tg))}
+                        className={`k-tap min-h-[34px] px-2.5 rounded-full text-[12px] font-medium shrink-0 inline-flex items-center gap-0.5 ${
+                          tagFilter === tg
+                            ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)] font-semibold'
+                            : 'bg-[var(--k-bg-surface-2)] text-[var(--ink-2)]'
+                        }`}
+                      >
+                        <Hash className="w-3 h-3 opacity-60" />
+                        <span>{tg}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              ) : null}
-            </>
-          ) : (
-            /* Board Column Chip Strip with live counts */
-            <div className="flex items-center gap-1.5 overflow-x-auto k-no-scrollbar k-scroll-fade-r pr-4 pb-0.5">
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
+
+          {/* Sleek Carved Quick-Add Composer in List View (Board columns have inline + & FAB) */}
+          {viewMode === 'list' ? (
+            <div
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null) && !orbitPickerOpen) {
+                  setComposerFocused(false);
+                }
+              }}
+              className="space-y-1.5"
+            >
+              <form onSubmit={(e) => void handleAdd(e)} className="k-well rounded-[18px] flex items-center pl-4 pr-1 py-1 gap-1.5">
+                <input
+                  type="text"
+                  data-testid="tasks-quick-add-input"
+                  value={newTaskText}
+                  onFocus={() => setComposerFocused(true)}
+                  onChange={(e) => setNewTaskText(e.target.value)}
+                  placeholder={t('tasks.newTaskPlaceholder')}
+                  className="flex-1 min-w-0 h-10 bg-transparent outline-none text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
+                />
+                <button
+                  type="submit"
+                  data-testid="tasks-quick-add-submit"
+                  disabled={!newTaskText.trim() || adding}
+                  aria-label={t('tasks.addTaskAria')}
+                  className="k-cta-primary inline-flex items-center justify-center w-11 h-11 shrink-0"
+                >
+                  <Plus weight="bold" className="w-[18px] h-[18px]" />
+                </button>
+              </form>
+
+              <AnimatePresence initial={false}>
+                {showComposerExtras ? (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={SLIDE_SONA}
+                    className="overflow-hidden"
+                  >
+                    <div
+                      onMouseDown={(e) => {
+                        if ((e.target as HTMLElement).closest('button')) e.preventDefault();
+                      }}
+                      className="flex items-center gap-1.5 pt-1 pb-0.5 overflow-x-auto k-no-scrollbar"
+                    >
+                      {(
+                        [
+                          { id: 'none', label: t('tasks.groupNoDate') },
+                          { id: 'today', label: t('tasks.groupToday') },
+                          { id: 'tomorrow', label: t('tasks.duePresetTomorrow') },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setQuickDue(opt.id)}
+                          className={`k-tap px-3 min-h-[36px] rounded-[12px] text-[12.5px] font-semibold shrink-0 transition-colors ${
+                            quickDue === opt.id
+                              ? 'k-well text-[var(--k-accent)]'
+                              : 'bg-[color-mix(in_srgb,var(--ink)_5%,transparent)] text-[var(--ink-2)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+
+                      <PickerTriggerChip
+                        compact
+                        colorDot={selectedQuickOrbit?.color}
+                        icon={<FolderSimple className="w-3.5 h-3.5 text-[var(--k-accent)] shrink-0" />}
+                        label={selectedQuickOrbit?.name || t('tasks.orbitBtnFallback')}
+                        placeholder={!selectedQuickOrbit}
+                        onClick={() => setOrbitPickerOpen(true)}
+                        className="shrink-0 max-w-[140px] !min-h-[36px] !h-[36px] !px-3 !rounded-[12px] !border-0 !bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]"
+                      />
+                    </div>
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+            </div>
+          ) : null}
+
+          {/* Board Column Jump Strip (single clean Row 2 in Board mode with smooth right fade) */}
+          {viewMode === 'board' ? (
+            <div className="flex items-center gap-1 overflow-x-auto k-no-scrollbar k-scroll-fade-r pr-10">
               {columns.map((col) => {
                 const count = tasksByColumn.get(col.id)?.length ?? 0;
                 const active = activeBoardColId === col.id;
@@ -2465,20 +2617,30 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       mobileBridge.haptic('light');
                       scrollToBoardColumn(col.id);
                     }}
-                    className={`k-tap inline-flex items-center gap-1.5 px-2.5 h-8 rounded-xl text-[12px] font-medium shrink-0 border transition-colors ${
+                    className={`k-tap inline-flex items-center gap-1.5 px-2.5 min-h-[36px] rounded-[12px] text-[12.5px] font-semibold shrink-0 transition-colors ${
                       active
-                        ? 'bg-[var(--k-bg-surface-2)] border-[var(--k-border-focus)] text-[var(--k-ink-primary)]'
-                        : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
+                        ? 'k-well text-[var(--ink)]'
+                        : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
                     }`}
                   >
                     {renderColumnGlyph(col as ColumnWithIcon, 'w-3.5 h-3.5')}
                     <span>{getColumnTitle(col)}</span>
-                    <span className="text-[11px] text-[var(--k-ink-muted)] k-tabular">{count}</span>
+                    <span className="text-[11.5px] text-[var(--ink-3)] tabular-nums">{count}</span>
                   </button>
                 );
               })}
+              <button
+                type="button"
+                data-testid="kanban-add-column-btn"
+                onClick={openColumnCreate}
+                aria-label={t('tasks.newColSheetTitle')}
+                className="k-tap inline-flex items-center gap-1 px-2.5 min-h-[36px] rounded-[12px] text-[12.5px] font-semibold text-[var(--ink-3)] hover:text-[var(--ink)] shrink-0"
+              >
+                <Plus weight="bold" className="w-3.5 h-3.5" />
+                <span>{t('tasks.columnShort')}</span>
+              </button>
             </div>
-          )}
+          ) : null}
         </div>
 
         {/* ==================== BOARD VIEW (COMPACT SNAP CAROUSEL / EXPANDED MULTI-COLUMN) ==================== */}
@@ -2487,11 +2649,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
             ref={carouselRef}
             data-testid="mobile-kanban-board"
             style={draggingTask ? { touchAction: 'none' } : undefined}
-            className={`flex-1 min-h-0 flex gap-3 overflow-x-auto overflow-y-hidden px-3.5 py-3 pb-24 k-no-scrollbar ${
+            className={`flex-1 min-h-0 flex gap-3 overflow-x-auto overflow-y-hidden px-3.5 pt-1 pb-28 k-no-scrollbar ${
               draggingTask ? 'touch-none select-none' : ''
-            } ${
-              isExpanded ? '' : 'snap-x snap-mandatory scroll-px-3.5'
-            }`}
+            } ${isExpanded ? '' : 'snap-x snap-mandatory scroll-px-3.5'}`}
           >
             {columns.map((col) => {
               const colTasks = tasksByColumn.get(col.id) ?? [];
@@ -2504,26 +2664,30 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     else columnRefs.current.delete(col.id);
                   }}
                   data-testid={`kanban-column-${col.id}`}
-                  className={`flex flex-col h-full min-h-0 rounded-2xl border transition-colors shrink-0 ${
-                    isExpanded ? 'w-[290px] lg:w-[310px]' : 'w-[84vw] snap-start'
-                  } ${
-                    isDropTarget
-                      ? 'bg-[var(--k-accent-soft)] border-[var(--k-accent)]'
-                      : 'bg-[var(--k-bg-rail)] border-[var(--k-border-hairline)]'
+                  style={{
+                    background: isDropTarget
+                      ? 'var(--k-accent-soft)'
+                      : 'color-mix(in srgb, var(--well) 52%, transparent)',
+                    boxShadow: isDropTarget
+                      ? '0 0 0 2px var(--k-accent)'
+                      : 'inset 0 1px 0 var(--line)',
+                  }}
+                  className={`flex flex-col h-full min-h-0 rounded-[20px] transition-[background-color,box-shadow] shrink-0 overflow-hidden ${
+                    isExpanded ? 'w-[288px] lg:w-[308px]' : 'w-[88vw] snap-start'
                   }`}
                 >
                   {/* Column Header */}
-                  <div className="px-3 py-2.5 border-b border-[var(--k-border-hairline)] flex items-center justify-between gap-2 shrink-0">
+                  <div className="pl-4 pr-1.5 py-1.5 flex items-center justify-between gap-1 shrink-0">
                     <div className="flex items-center gap-2 min-w-0">
                       {renderColumnGlyph(col as ColumnWithIcon, 'w-4 h-4')}
-                      <h3 className="text-[13.5px] font-bold text-[var(--k-ink-primary)] truncate">
+                      <h3 className="text-[14.5px] font-bold text-[var(--ink)] truncate">
                         {getColumnTitle(col)}
                       </h3>
-                      <span className="px-1.5 py-0.5 rounded-md bg-[var(--k-bg-surface-2)] text-[11px] font-semibold text-[var(--k-ink-muted)] k-tabular">
+                      <span className="text-[12.5px] font-semibold text-[var(--ink-3)] tabular-nums">
                         {colTasks.length}
                       </span>
                     </div>
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center shrink-0">
                       <button
                         type="button"
                         onClick={() => {
@@ -2531,27 +2695,27 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           setInlineAddText('');
                         }}
                         aria-label={t('tasks.addToColAria', { title: getColumnTitle(col) })}
-                        className="k-tap inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)] hover:text-[var(--k-accent)]"
+                        className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-full text-[var(--ink-2)] hover:text-[var(--k-accent)]"
                       >
-                        <Plus weight="bold" className="w-3.5 h-3.5" />
+                        <Plus weight="bold" className="w-4 h-4" />
                       </button>
                       <button
                         type="button"
                         onClick={() => openColumnEdit(col)}
                         aria-label={t('tasks.editColAria', { title: getColumnTitle(col) })}
-                        className="k-tap inline-flex items-center justify-center w-7 h-7 rounded-lg text-[var(--k-ink-muted)] hover:bg-[var(--k-bg-surface-2)]"
+                        className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-full text-[var(--ink-3)] hover:text-[var(--ink)]"
                       >
-                        <DotsThree weight="bold" className="w-4 h-4" />
+                        <DotsThree weight="bold" className="w-5 h-5" />
                       </button>
                     </div>
                   </div>
 
                   {/* Column Cards */}
-                  <div className="flex-1 min-h-0 k-scroll p-2.5 space-y-2">
+                  <div className="flex-1 min-h-0 k-scroll px-2.5 pt-0.5 pb-3 space-y-2">
                     {inlineAddColId === col.id ? (
                       <form
                         onSubmit={(e) => void handleInlineAddInColumn(e, col.id)}
-                        className="p-2.5 rounded-2xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-focus)] space-y-2"
+                        className="k-well p-2.5 rounded-2xl space-y-2"
                       >
                         <input
                           type="text"
@@ -2559,20 +2723,20 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           value={inlineAddText}
                           onChange={(e) => setInlineAddText(e.target.value)}
                           placeholder={t('tasks.taskTextPlaceholder')}
-                          className="w-full h-9 px-2.5 rounded-xl bg-[var(--k-bg-surface-2)] outline-none text-[13.5px] text-[var(--k-ink-primary)]"
+                          className="w-full h-10 px-3 rounded-[12px] bg-[var(--k-bg-surface-2)] outline-none text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
                         />
                         <div className="flex items-center gap-1.5">
                           <button
                             type="submit"
                             disabled={!inlineAddText.trim() || adding}
-                            className="k-tap px-3 h-8 rounded-xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12px] font-semibold disabled:opacity-40"
+                            className="k-cta-primary px-3.5 min-h-[38px] text-[12.5px] font-bold"
                           >
                             {t('common.add')}
                           </button>
                           <button
                             type="button"
                             onClick={() => setInlineAddColId(null)}
-                            className="k-tap px-2.5 h-8 rounded-xl bg-[var(--k-bg-surface-2)] text-[12px] text-[var(--k-ink-secondary)]"
+                            className="k-tap px-3 min-h-[38px] rounded-[12px] bg-[var(--k-bg-surface-2)] text-[12.5px] font-medium text-[var(--ink-2)]"
                           >
                             {t('common.cancel')}
                           </button>
@@ -2581,7 +2745,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     ) : null}
 
                     {colTasks.length === 0 && inlineAddColId !== col.id ? (
-                      <div className="py-10 px-4 text-center text-[12.5px] text-[var(--k-ink-muted)]">
+                      <div className="py-12 px-4 text-center text-[13px] text-[var(--ink-3)]">
                         {isDoneColumn(col.id, columns)
                           ? t('tasks.emptyDoneCol')
                           : t('tasks.emptyCol')}
@@ -2595,157 +2759,190 @@ export const TasksView: React.FC<TasksViewProps> = ({
             })}
           </div>
         ) : (
-          /* ==================== LIST VIEW ==================== */
-          <div className="flex-1 min-h-0 k-scroll p-3.5 pb-28 space-y-5">
+          /* ==================== LIST VIEW (Flat Sona Matte Rows) ==================== */
+          <div className="flex-1 min-h-0 k-scroll px-3.5 pt-1 pb-28 space-y-5">
             {groups.length === 0 ? (
               <div className="flex flex-col items-center justify-center text-center py-14 px-6">
-                <CheckSquare weight="duotone" className="w-9 h-9 text-[var(--k-ink-muted)] mb-2.5" />
-                <div className="text-[15px] font-semibold text-[var(--k-ink-primary)]">
+                <div className="k-m-empty grid place-items-center size-14 mb-4">
+                  <CheckSquare weight="duotone" className="w-7 h-7" />
+                </div>
+                <div className="text-[17px] font-bold text-[var(--ink)]">
                   {filter === 'done' ? t('tasks.emptyDoneTitle') : t('tasks.emptyAllDoneTitle')}
                 </div>
-                <p className="text-[13px] text-[var(--k-ink-muted)] mt-1">
+                <p className="text-[13.5px] text-[var(--ink-2)] mt-1.5 max-w-[280px]">
                   {t('tasks.emptyHint')}
                 </p>
               </div>
             ) : (
               groups.map((group) => (
-                <section key={group.key} className="space-y-2">
-                  <div className="flex items-center gap-2 px-1">
+                <section key={group.key} className="space-y-1.5">
+                  <div className="flex items-center gap-2 px-1.5 pb-0.5">
                     {group.color ? (
                       <span
                         className="w-2 h-2 rounded-full"
                         style={{ background: group.color }}
                       />
                     ) : null}
-                    <h3 className="text-[12px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
+                    <h3 className="text-[13px] font-bold text-[var(--ink-2)]">
                       {group.label}
                     </h3>
-                    <span className="text-[11.5px] text-[var(--k-ink-muted)] k-tabular">
+                    <span className="text-[12px] font-medium text-[var(--ink-3)] tabular-nums">
                       {group.items.length}
                     </span>
                   </div>
 
-                  <div className="k-m-list">
-                    {group.items.map((task) => {
-                      const orbit = task.orbit ? orbitMap.get(task.orbit) : null;
-                      const col = colMap.get(task.columnId ?? '');
-                      const due = getEffectiveDueAt(task);
-                      const priority = task.priority ?? 'none';
-                      const priMeta = PRIORITY_META[priority];
-                      const selected = selectedTask?.id === task.id;
-                      return (
-                        <SwipeableRow
-                          key={task.id}
-                          onLongPress={() => setActionTask(task)}
-                          leftAction={{
-                            label: task.done ? t('tasks.swipeReopen') : t('tasks.swipeDone'),
-                            icon: <Check weight="bold" className="w-4 h-4" />,
-                            bgClass: 'bg-[var(--k-emerald)]',
-                            onTrigger: () => handleToggleWithToast(task),
-                          }}
-                          rightAction={{
-                            label: t('common.delete'),
-                            icon: <Trash weight="fill" className="w-4 h-4" />,
-                            bgClass: 'bg-[var(--k-danger)]',
-                            onTrigger: () => {
-                              if (selectedTaskId === task.id) onSelectTask(null);
-                              void onDeleteTask(task);
-                            },
-                          }}
-                        >
-                          <div
-                            data-testid={`task-row-${task.id}`}
-                            onClick={() => onSelectTask(task.id)}
-                            className={`flex items-start gap-3 k-m-card rounded-2xl border cursor-pointer transition-colors ${
-                              selected && isExpanded
-                                ? 'bg-[var(--k-bg-surface-2)] border-[var(--k-border-focus)]'
-                                : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)]'
-                            }`}
+                  <div className="flex flex-col gap-1">
+                    <AnimatePresence initial={false}>
+                      {group.items.map((task) => {
+                        const orbit = task.orbit ? orbitMap.get(task.orbit) : null;
+                        const col = colMap.get(task.columnId ?? '');
+                        const due = getEffectiveDueAt(task);
+                        const priority = task.priority ?? 'none';
+                        const priMeta = PRIORITY_META[priority];
+                        const selected = selectedTask?.id === task.id;
+                        return (
+                          <motion.div
+                            key={task.id}
+                            layout="position"
+                            initial={{ opacity: 0.7, y: -4 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, height: 0, scale: 0.985, marginBottom: 0 }}
+                            transition={SLIDE_SONA}
+                            className="overflow-hidden"
                           >
-                            <button
-                              type="button"
-                              data-testid={`task-check-${task.id}`}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleToggleWithToast(task);
+                            <SwipeableRow
+                              onLongPress={() => setActionTask(task)}
+                              leftAction={{
+                                label: task.done ? t('tasks.swipeReopen') : t('tasks.swipeDone'),
+                                icon: <Check weight="bold" className="w-4 h-4" />,
+                                bgClass: 'bg-[var(--k-emerald)]',
+                                tone: 'success',
+                                onTrigger: () => handleToggleWithToast(task),
                               }}
-                              aria-label={task.done ? t('tasks.actionUncheck') : t('tasks.actionDone')}
-                              className="inline-flex items-center justify-center w-9 h-9 -ml-1.5 -my-1.5 shrink-0"
+                              rightAction={{
+                                label: t('common.delete'),
+                                icon: <Trash weight="fill" className="w-4 h-4" />,
+                                bgClass: 'bg-[var(--k-danger)]',
+                                tone: 'danger',
+                                onTrigger: () => {
+                                  if (selectedTaskId === task.id) onSelectTask(null);
+                                  void onDeleteTask(task);
+                                },
+                              }}
                             >
-                              <AnimatedTaskCheck done={task.done} />
-                            </button>
-
-                            <div className="flex-1 min-w-0">
                               <div
-                                className={`text-[14px] leading-snug ${
-                                  task.done
-                                    ? 'line-through text-[var(--k-ink-muted)]'
-                                    : 'text-[var(--k-ink-primary)] font-medium'
+                                data-testid={`task-row-${task.id}`}
+                                onClick={() => onSelectTask(task.id)}
+                                style={
+                                  selected && isExpanded
+                                    ? { background: 'var(--well)', boxShadow: 'var(--carve)' }
+                                    : undefined
+                                }
+                                className={`flex items-start gap-1 py-2.5 px-1.5 rounded-2xl cursor-pointer transition-[background-color,box-shadow] duration-150 ${
+                                  selected && isExpanded
+                                    ? ''
+                                    : 'bg-[color-mix(in_srgb,var(--k-bg-surface-1)_52%,transparent)] hover:bg-[var(--k-bg-surface-1)]'
                                 }`}
                               >
-                                {task.text}
-                              </div>
-                              <div className="flex items-center gap-2 mt-1 text-[11.5px] text-[var(--k-ink-muted)] flex-wrap min-w-0">
-                                {!isStandaloneSelfTask(task) ? (
-                                  <span className="max-w-full truncate">{task.itemTitle}</span>
-                                ) : null}
-                                {col ? (
-                                  <span className="inline-flex items-center gap-1 text-[11px]">
-                                    <span
-                                      className="w-1.5 h-1.5 rounded-full"
-                                      style={{ background: col.color }}
-                                    />
-                                    {getColumnTitle(col)}
-                                  </span>
-                                ) : null}
-                                {priority !== 'none' ? (
-                                  <span
-                                    className="px-1.5 py-0.5 rounded font-semibold text-[10.5px]"
-                                    style={{ background: priMeta.bg, color: priMeta.color }}
-                                  >
-                                    {priMeta.shortKey ? t(priMeta.shortKey) : ''}
-                                  </span>
-                                ) : null}
-                                {due ? (
-                                  <span className="inline-flex items-center gap-1 text-[var(--k-accent)]">
-                                    <CalendarBlank className="w-3 h-3" />
-                                    {formatReminderStamp(due)}
-                                  </span>
-                                ) : null}
-                                {orbit ? (
-                                  <span
-                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md font-medium text-[var(--k-ink-primary)]"
-                                    style={{
-                                      background: `color-mix(in srgb, ${orbit.color} 13%, transparent)`,
-                                    }}
-                                  >
-                                    <span
-                                      className="w-1.5 h-1.5 rounded-full shrink-0"
-                                      style={{ background: orbit.color }}
-                                    />
-                                    {orbit.name}
-                                  </span>
-                                ) : null}
-                                {renderMobileRichBadges(task)}
-                              </div>
-                            </div>
+                                <button
+                                  type="button"
+                                  role="checkbox"
+                                  aria-checked={task.done}
+                                  data-testid={`task-check-${task.id}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleToggleWithToast(task);
+                                  }}
+                                  aria-label={task.done ? t('tasks.actionUncheck') : t('tasks.actionDone')}
+                                  className="inline-flex items-center justify-center w-11 h-11 -ml-1 -my-2 shrink-0 rounded-full"
+                                >
+                                  <AnimatedTaskCheck done={task.done} />
+                                </button>
 
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                mobileBridge.haptic('light');
-                                setActionTask(task);
-                              }}
-                              aria-label={t('tasks.actionsAria')}
-                              className="inline-flex items-center justify-center w-9 h-9 -mr-2 -my-1.5 rounded-lg text-[var(--k-ink-muted)] hover:bg-[var(--k-bg-surface-2)] shrink-0"
-                            >
-                              <DotsThree weight="bold" className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </SwipeableRow>
-                      );
-                    })}
+                                <div className="flex-1 min-w-0 pt-0.5">
+                                  <div
+                                    className={`text-[15px] leading-snug transition-colors ${
+                                      task.done
+                                        ? 'line-through text-[var(--ink-3)]'
+                                        : 'text-[var(--ink)] font-medium'
+                                    }`}
+                                  >
+                                    {task.text}
+                                  </div>
+                                  {(!isStandaloneSelfTask(task) ||
+                                    col ||
+                                    priority !== 'none' ||
+                                    due ||
+                                    orbit ||
+                                    task.folderId ||
+                                    (task.labelIds?.length ?? 0) > 0 ||
+                                    (task.tags?.length ?? 0) > 0 ||
+                                    (task.attachments?.length ?? 0) > 0 ||
+                                    (task.links?.length ?? 0) > 0) ? (
+                                    <div className="flex items-center gap-1.5 mt-1 text-[12px] text-[var(--ink-3)] flex-wrap min-w-0">
+                                      {!isStandaloneSelfTask(task) ? (
+                                        <span className="max-w-full truncate">{task.itemTitle}</span>
+                                      ) : null}
+                                      {col ? (
+                                        <span className="inline-flex items-center gap-1 text-[11.5px] text-[var(--ink-2)]">
+                                          <span
+                                            className="w-1.5 h-1.5 rounded-full"
+                                            style={{ background: col.color }}
+                                          />
+                                          {getColumnTitle(col)}
+                                        </span>
+                                      ) : null}
+                                      {priority !== 'none' ? (
+                                        <span
+                                          className="px-2 py-0.5 rounded-full font-semibold text-[11px]"
+                                          style={{ background: priMeta.bg, color: priMeta.color }}
+                                        >
+                                          {priMeta.shortKey ? t(priMeta.shortKey) : ''}
+                                        </span>
+                                      ) : null}
+                                      {due ? (
+                                        <span className="inline-flex items-center gap-1 text-[var(--k-accent)] font-medium tabular-nums">
+                                          <CalendarBlank className="w-3 h-3" />
+                                          {formatReminderStamp(due)}
+                                        </span>
+                                      ) : null}
+                                      {orbit ? (
+                                        <span
+                                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium text-[var(--ink)] text-[11px]"
+                                          style={{
+                                            background: `color-mix(in srgb, ${orbit.color} 15%, transparent)`,
+                                          }}
+                                        >
+                                          <span
+                                            className="w-1.5 h-1.5 rounded-full shrink-0"
+                                            style={{ background: orbit.color }}
+                                          />
+                                          {orbit.name}
+                                        </span>
+                                      ) : null}
+                                      {renderMobileRichBadges(task)}
+                                    </div>
+                                  ) : null}
+                                </div>
+
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    mobileBridge.haptic('light');
+                                    setActionTask(task);
+                                  }}
+                                  aria-label={t('tasks.actionsAria')}
+                                  className="inline-flex items-center justify-center w-11 h-11 -mr-1 -my-2 rounded-full text-[var(--ink-3)] hover:text-[var(--ink)] shrink-0"
+                                >
+                                  <DotsThree weight="bold" className="w-5 h-5" />
+                                </button>
+                              </div>
+                            </SwipeableRow>
+                          </motion.div>
+                        );
+                      })}
+                    </AnimatePresence>
                   </div>
                 </section>
               ))
@@ -2767,14 +2964,16 @@ export const TasksView: React.FC<TasksViewProps> = ({
             zIndex: 80,
             pointerEvents: 'none',
             willChange: 'transform',
+            background: 'var(--face)',
+            boxShadow: 'var(--k-shadow-popover), 0 0 0 1.5px var(--k-accent)',
           }}
-          className="rounded-2xl p-3 bg-[var(--k-bg-surface-1)] border-2 border-[var(--k-accent)] shadow-[var(--k-shadow-sheet)]"
+          className="rounded-2xl p-3"
         >
-          <div className="text-[13.5px] font-semibold text-[var(--k-ink-primary)] line-clamp-2">
+          <div className="text-[14px] font-semibold text-[var(--ink)] line-clamp-2">
             {draggingTask.task.text}
           </div>
           {draggingTask.overColumnId ? (
-            <div className="text-[11px] text-[var(--k-accent)] mt-1">
+            <div className="text-[11.5px] font-medium text-[var(--k-accent)] mt-1">
               → {colMap.get(draggingTask.overColumnId)
                 ? getColumnTitle(colMap.get(draggingTask.overColumnId)!)
                 : ''}
@@ -2783,39 +2982,36 @@ export const TasksView: React.FC<TasksViewProps> = ({
         </div>
       ) : null}
 
-      {/* Expanded Fold Right Details Pane */}
-      {isExpanded && (viewMode === 'list' || selectedTaskId) ? (
-        <aside
-          data-testid="tasks-detail-pane"
-          className="w-[320px] lg:w-[360px] shrink-0 border-l border-[var(--k-border-hairline)] bg-[var(--k-bg-rail)] h-full min-h-0 k-scroll"
-        >
-          {selectedTask ? (
-            <div>
-              {viewMode === 'board' ? (
-                <div className="flex items-center justify-between px-4 py-2.5 border-b border-[var(--k-border-hairline)]">
-                  <span className="text-[13px] font-semibold text-[var(--k-ink-secondary)]">
-                    {t('tasks.detailsTitle')}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => onSelectTask(null)}
-                    aria-label={t('common.closePanel')}
-                    className="k-tap inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)]"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              ) : null}
-              {renderTaskDetail(selectedTask)}
+      {/* Expanded Fold Right Details Pane — ONLY when a task is actually selected! */}
+      <AnimatePresence>
+        {isExpanded && selectedTask ? (
+          <motion.aside
+            key={selectedTask.id}
+            data-testid="tasks-detail-pane"
+            initial={{ x: 24, opacity: 0.25 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={{ x: 24, opacity: 0 }}
+            transition={SPRING_SOFT}
+            style={{ background: 'var(--face)', boxShadow: 'var(--rise)' }}
+            className="w-[320px] lg:w-[360px] shrink-0 my-2 mr-3 rounded-[22px] overflow-hidden flex flex-col min-h-0"
+          >
+            <div className="flex items-center justify-between pl-4 pr-1.5 py-1.5 shrink-0">
+              <span className="text-[13px] font-semibold text-[var(--ink-2)]">
+                {t('tasks.detailsTitle')}
+              </span>
+              <button
+                type="button"
+                onClick={() => onSelectTask(null)}
+                aria-label={t('common.closePanel')}
+                className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-full bg-[var(--well)] text-[var(--ink-2)] hover:text-[var(--ink)]"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
-          ) : (
-            <div className="h-full flex flex-col items-center justify-center text-center p-6 text-[var(--k-ink-muted)]">
-              <CheckSquare weight="duotone" className="w-8 h-8 mb-2 opacity-60" />
-              <div className="text-[14px]">{t('tasks.selectPrompt')}</div>
-            </div>
-          )}
-        </aside>
-      ) : null}
+            <div className="flex-1 min-h-0 k-scroll k-scroll-fade-b pb-8">{renderTaskDetail(selectedTask)}</div>
+          </motion.aside>
+        ) : null}
+      </AnimatePresence>
 
       {!isExpanded ? (
         <BottomSheet
@@ -2867,7 +3063,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
             value={colTitleDraft}
             onChange={(e) => setColTitleDraft(e.target.value)}
             placeholder={t('tasks.colNamePlaceholder')}
-            className="w-full h-11 px-3.5 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] outline-none text-[14px] text-[var(--k-ink-primary)]"
+            className="k-well w-full h-12 px-4 rounded-[16px] outline-none text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
           />
 
           <div className="grid grid-cols-8 gap-2 justify-items-center">
@@ -2875,21 +3071,22 @@ export const TasksView: React.FC<TasksViewProps> = ({
               <button
                 key={c}
                 type="button"
+                aria-label={c}
                 onClick={() => setColColorDraft(c)}
                 style={{ background: c }}
-                className={`w-6 h-6 rounded-full flex items-center justify-center transition-transform ${
+                className={`w-7 h-7 rounded-full flex items-center justify-center transition-transform ${
                   colColorDraft === c
-                    ? 'ring-2 ring-[var(--k-ink-primary)] ring-offset-2 ring-offset-[var(--k-bg-surface-2)] scale-110'
+                    ? 'ring-2 ring-[var(--ink)] ring-offset-2 ring-offset-[var(--k-bg-surface-2)] scale-110'
                     : 'opacity-80'
                 }`}
               >
-                {colColorDraft === c ? <Check weight="bold" className="w-3 h-3 text-white" /> : null}
+                {colColorDraft === c ? <Check weight="bold" className="w-3.5 h-3.5 text-white" /> : null}
               </button>
             ))}
           </div>
 
           <div className="space-y-2">
-            <div className="text-[12px] font-medium text-[var(--k-ink-secondary)]">
+            <div className="text-[12.5px] font-medium text-[var(--ink-2)]">
               {t('tasks.colIconLabel')}
             </div>
             <div className="grid grid-cols-6 gap-1.5" data-testid="kanban-column-icon-picker">
@@ -2906,17 +3103,15 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       mobileBridge.haptic('light');
                       setColIconDraft(opt.id);
                     }}
-                    className={`k-tap h-10 rounded-xl border flex items-center justify-center transition-colors ${
-                      active
-                        ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)]'
-                        : 'bg-[var(--k-bg-surface-2)] border-[var(--k-border-hairline)]'
+                    className={`k-tap h-11 rounded-[12px] flex items-center justify-center transition-colors ${
+                      active ? 'k-well' : 'bg-[var(--k-bg-surface-2)]'
                     }`}
                   >
                     {IconComp ? (
                       <IconComp
                         weight="duotone"
-                        className="w-4.5 h-4.5"
-                        style={{ color: active ? colColorDraft : 'var(--k-ink-secondary)' }}
+                        className="w-5 h-5"
+                        style={{ color: active ? colColorDraft : 'var(--ink-2)' }}
                       />
                     ) : (
                       <span
@@ -2933,7 +3128,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
           <div className="flex items-center gap-2">
             <button
               type="submit"
-              className="k-tap flex-1 h-11 rounded-2xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[14px] font-semibold"
+              className="k-cta-primary flex-1 h-12 text-[15px] font-bold"
             >
               {editingColumn ? t('common.save') : t('tasks.createColBtn')}
             </button>
@@ -2942,7 +3137,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 type="button"
                 onClick={() => void handleDeleteColumn(editingColumn)}
                 aria-label={t('tasks.deleteColAria')}
-                className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-[var(--k-danger-soft)] text-[var(--k-danger)]"
+                className="k-tap inline-flex items-center justify-center w-12 h-12 rounded-full bg-[var(--k-danger-soft)] text-[var(--k-danger)]"
               >
                 <Trash className="w-4 h-4" />
               </button>
@@ -3003,7 +3198,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
             value={folderNameDraft}
             onChange={(e) => setFolderNameDraft(e.target.value)}
             placeholder={t('tasks.foldersNamePlaceholder')}
-            className="w-full h-11 px-3.5 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] outline-none text-[14px] text-[var(--k-ink-primary)]"
+            className="k-well w-full h-12 px-4 rounded-[16px] outline-none text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
           />
 
           <div className="flex items-center gap-2.5 flex-wrap">
@@ -3011,11 +3206,12 @@ export const TasksView: React.FC<TasksViewProps> = ({
               <button
                 key={c}
                 type="button"
+                aria-label={c}
                 onClick={() => setFolderColorDraft(c)}
                 style={{ background: c }}
-                className={`w-7 h-7 rounded-full flex items-center justify-center transition-transform ${
+                className={`w-8 h-8 rounded-full flex items-center justify-center transition-transform ${
                   folderColorDraft === c
-                    ? 'ring-2 ring-[var(--k-ink-primary)] ring-offset-2 ring-offset-[var(--k-bg-surface-2)] scale-110'
+                    ? 'ring-2 ring-[var(--ink)] ring-offset-2 ring-offset-[var(--k-bg-surface-2)] scale-110'
                     : 'opacity-80'
                 }`}
               >
@@ -3028,7 +3224,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
             <button
               type="submit"
               data-testid="mobile-task-folder-save-btn"
-              className="k-tap flex-1 h-11 rounded-2xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[14px] font-semibold"
+              className="k-cta-primary flex-1 h-12 text-[15px] font-bold"
             >
               {editingFolder ? t('common.save') : t('tasks.foldersCreateBtn')}
             </button>
@@ -3037,7 +3233,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 type="button"
                 aria-label={t('tasks.foldersDeleteAria')}
                 onClick={() => void handleDeleteFolder(editingFolder)}
-                className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-[var(--k-danger-soft)] text-[var(--k-danger)]"
+                className="k-tap inline-flex items-center justify-center w-12 h-12 rounded-full bg-[var(--k-danger-soft)] text-[var(--k-danger)]"
               >
                 <Trash className="w-4 h-4" />
               </button>
@@ -3056,7 +3252,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
             type="button"
             aria-label={t('common.close')}
             onClick={() => setPreviewImgSrc(null)}
-            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 text-white inline-flex items-center justify-center"
+            className="absolute top-4 right-4 w-11 h-11 rounded-full bg-white/15 text-white inline-flex items-center justify-center"
           >
             <X className="w-5 h-5" />
           </button>

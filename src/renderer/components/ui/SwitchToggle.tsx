@@ -1,3 +1,4 @@
+import { SPRING_SONA } from '../motion-primitives/sona';
 import React from 'react';
 import { Switch } from '@animate-ui/react/primitives/base-ui/switch';
 import { playTactileSound } from '../../lib/tactileSound';
@@ -33,7 +34,7 @@ export const SwitchToggle: React.FC<SwitchToggleProps> = ({
     } ${disabled ? 'opacity-50 pointer-events-none' : ''}`}
   >
     <Switch.Thumb
-      transition={{ type: 'spring', stiffness: 540, damping: 32, mass: 0.68 }}
+      transition={SPRING_SONA}
       className="block h-4 w-4 rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.28)]"
     />
   </Switch.Root>

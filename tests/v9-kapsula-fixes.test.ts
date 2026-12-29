@@ -556,7 +556,8 @@ describe('Kapsula v9 UX, parser, AI studio, revisions & capture fixes', () => {
 
   it('prevents reduced-motion wildcard transition-property injection and keys mutually exclusive layout containers', () => {
     const tokensCss = fs.readFileSync(path.resolve(process.cwd(), 'src/renderer/styles/tokens.css'), 'utf8');
-    const reducedStart = tokensCss.indexOf('@media (prefers-reduced-motion: reduce)');
+    expect(tokensCss).not.toContain('@media (prefers-reduced-motion: reduce)');
+    const reducedStart = tokensCss.indexOf(':root[data-motion="reduced"] *');
     expect(reducedStart).toBeGreaterThan(-1);
     const wildcardBlock = tokensCss.slice(reducedStart, reducedStart + 320);
 

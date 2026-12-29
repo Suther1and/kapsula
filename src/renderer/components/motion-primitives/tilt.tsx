@@ -1,3 +1,4 @@
+import { SPRING_SOFT } from './sona';
 
 import React, { useRef } from 'react';
 import {
@@ -25,7 +26,7 @@ export function Tilt({
   style,
   rotationFactor = 15,
   isRevese = false,
-  springOptions,
+  springOptions = SPRING_SOFT,
 }: TiltProps) {
   const ref = useRef<HTMLDivElement>(null);
 

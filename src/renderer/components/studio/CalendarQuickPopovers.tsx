@@ -5,7 +5,6 @@ import {
   Clock,
   MapPin,
   Plus,
-  Sparkle,
 } from '@phosphor-icons/react';
 import { useI18n } from '@shared/i18n/react';
 import { tCal, type CalendarExtraKey } from '@shared/i18n/calendar-extra';
@@ -172,7 +171,7 @@ export const CalendarQuickCreatePopover: React.FC<CalendarQuickCreatePopoverProp
       onOpenChange={onOpenChange}
       align="start"
       side="bottom"
-      widthClass="w-[312px]"
+      widthClass="w-[360px]"
       trigger={trigger}
     >
       <form
@@ -181,20 +180,23 @@ export const CalendarQuickCreatePopover: React.FC<CalendarQuickCreatePopoverProp
         onSubmit={(e) => void handleSubmit(e)}
         className="space-y-3"
       >
-        <div className="flex items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[var(--k-ink-primary)] min-w-0">
+        <div className="flex items-center justify-between gap-3">
+          <div className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--k-ink-primary)] min-w-0">
             <CalendarBlank weight="fill" className="w-3.5 h-3.5 shrink-0" style={{ color }} />
             <span className="truncate">{dayHeading}</span>
           </div>
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 pr-0.5">
             {QUICK_COLORS.map((hex) => (
               <button
                 key={hex}
                 type="button"
                 aria-label={t('nav.pickColor', { hex })}
+                aria-pressed={color === hex}
                 onClick={() => setColor(hex)}
-                className={`w-3.5 h-3.5 rounded-full cursor-pointer transition-transform ${
-                  color === hex ? 'scale-125 ring-2 ring-[var(--k-ink-primary)]/40' : 'opacity-65 hover:opacity-100'
+                className={`w-4 h-4 rounded-full cursor-pointer transition-opacity shrink-0 ${
+                  color === hex
+                    ? 'ring-2 ring-[var(--k-ink-primary)]/55 ring-offset-2 ring-offset-[var(--k-bg-elevated)]'
+                    : 'opacity-65 hover:opacity-100'
                 }`}
                 style={{ backgroundColor: hex }}
               />
@@ -202,10 +204,10 @@ export const CalendarQuickCreatePopover: React.FC<CalendarQuickCreatePopoverProp
           </div>
         </div>
 
-        <div className="relative">
-          <Sparkle
-            weight="fill"
-            className="w-3.5 h-3.5 text-[var(--k-accent)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+        <div className="k-well relative flex items-center h-10 rounded-[12px] px-3 gap-2">
+          <Plus
+            weight="bold"
+            className="w-3.5 h-3.5 text-[var(--k-ink-muted)] shrink-0 pointer-events-none"
           />
           <input
             ref={inputRef}
@@ -214,17 +216,17 @@ export const CalendarQuickCreatePopover: React.FC<CalendarQuickCreatePopoverProp
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder={tCal(locale, 'cal.quickPop.placeholder')}
-            className="w-full h-9 pl-8 pr-3 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[13px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] outline-none focus:border-[var(--k-border-focus)]"
+            className="flex-1 min-w-0 bg-transparent border-0 text-[13px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] outline-none focus:outline-none focus:ring-0"
           />
         </div>
 
         {parsed && text.trim().length >= 2 ? (
           <div
             data-testid="calendar-quick-create-preview"
-            className="flex flex-wrap items-center gap-1.5 px-2 py-1.5 rounded-lg bg-[var(--k-accent-soft)]/60 border border-[var(--k-accent)]/20 text-[11px]"
+            className="flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 rounded-[10px] bg-[var(--k-accent-soft)]/55 text-[11px]"
           >
-            <span className="k-mono font-semibold text-[var(--k-accent)]">{parsed.label}</span>
-            <span className="text-[var(--k-ink-primary)] font-medium truncate max-w-[165px]">
+            <span className="k-tabular font-semibold text-[var(--k-accent)]">{parsed.label}</span>
+            <span className="text-[var(--k-ink-primary)] font-medium truncate max-w-[180px]">
               {parsed.title}
             </span>
             {parsed.location ? (
@@ -236,26 +238,28 @@ export const CalendarQuickCreatePopover: React.FC<CalendarQuickCreatePopoverProp
           </div>
         ) : null}
 
-        <div className="space-y-1">
-          <div className="text-[10.5px] font-medium text-[var(--k-ink-muted)] inline-flex items-center gap-1">
-            <Clock className="w-3 h-3" />
-            {tCal(locale, 'cal.quickPop.timePresets')}
-          </div>
-          <div className="flex flex-wrap items-center gap-1">
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-[11px] font-medium text-[var(--k-ink-muted)] inline-flex items-center gap-1">
+              <Clock className="w-3 h-3" />
+              <span>{tCal(locale, 'cal.quickPop.timePresets')}</span>
+            </div>
             <button
               type="button"
               onClick={() => {
                 setAllDay((v) => !v);
                 setSelectedTime(null);
               }}
-              className={`k-interactive h-6.5 px-2 rounded-lg border text-[11px] font-medium cursor-pointer ${
+              className={`k-interactive h-6 px-2 rounded-[7px] text-[11px] font-medium cursor-pointer ${
                 allDay
-                  ? 'bg-[var(--k-accent-soft)] border-[var(--k-accent)]/45 text-[var(--k-accent)]'
-                  : 'bg-[var(--k-bg-surface-2)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
+                  ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
+                  : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)]'
               }`}
             >
               {t('common.allDay')}
             </button>
+          </div>
+          <div className="grid grid-cols-5 gap-1.5">
             {QUICK_TIME_PRESETS.map((preset) => {
               const active = !allDay && selectedTime === preset;
               return (
@@ -266,10 +270,10 @@ export const CalendarQuickCreatePopover: React.FC<CalendarQuickCreatePopoverProp
                     setAllDay(false);
                     setSelectedTime((prev) => (prev === preset ? null : preset));
                   }}
-                  className={`k-interactive k-mono h-6.5 px-2 rounded-lg border text-[11px] font-medium cursor-pointer ${
+                  className={`k-interactive k-tabular h-7 rounded-[8px] text-[12px] font-medium cursor-pointer flex items-center justify-center ${
                     active
-                      ? 'bg-[var(--k-accent-soft)] border-[var(--k-accent)]/45 text-[var(--k-accent)]'
-                      : 'bg-[var(--k-bg-surface-2)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
+                      ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
+                      : 'bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[color-mix(in_srgb,var(--ink)_10%,transparent)]'
                   }`}
                 >
                   {preset}
@@ -279,14 +283,14 @@ export const CalendarQuickCreatePopover: React.FC<CalendarQuickCreatePopoverProp
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--k-border-hairline)]">
+        <div className="flex items-center justify-between gap-2 pt-1">
           <button
             type="button"
             onClick={() => {
               onOpenChange(false);
               onOpenFullEditor({ rawText: text.trim(), day, selectedTime, allDay, color });
             }}
-            className="k-interactive text-[11.5px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
+            className="k-interactive text-[12px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
           >
             {tCal(locale, 'cal.quickPop.fullEditor')}
           </button>
@@ -294,7 +298,7 @@ export const CalendarQuickCreatePopover: React.FC<CalendarQuickCreatePopoverProp
             type="submit"
             data-testid="calendar-quick-create-submit"
             disabled={!text.trim() || submitting}
-            className="k-interactive h-7.5 px-3 rounded-lg bg-[var(--k-accent)] hover:bg-[var(--k-accent-hover)] text-[var(--k-ink-on-accent)] text-[12px] font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-45"
+            className="k-cta-primary h-8.5 px-4 text-[12.5px] font-semibold inline-flex items-center gap-1.5 border-0 cursor-pointer"
           >
             <Plus weight="bold" className="w-3.5 h-3.5" />
             <span>{tCal(locale, 'cal.quickPop.createBtn')}</span>
@@ -365,7 +369,7 @@ export const CalendarQuickReschedulePopover: React.FC<CalendarQuickReschedulePop
               type="button"
               data-testid={`quick-shift-${opt.id}`}
               onClick={() => void pickDay(opt.targetDay)}
-              className="k-interactive w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--k-bg-surface-2)]/70 hover:bg-[var(--k-accent-soft)] text-[12px] text-[var(--k-ink-primary)] hover:text-[var(--k-accent)] cursor-pointer transition-colors"
+              className="k-interactive w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[10px] hover:bg-[var(--well)] text-[12px] text-[var(--k-ink-primary)] hover:text-[var(--k-accent)] cursor-pointer transition-colors"
             >
               <span className="font-medium">{tCal(locale, SHIFT_LABEL_KEYS[opt.id])}</span>
               <span className="k-mono text-[10.5px] text-[var(--k-ink-muted)]">
@@ -375,7 +379,7 @@ export const CalendarQuickReschedulePopover: React.FC<CalendarQuickReschedulePop
           ))}
         </div>
 
-        <div className="pt-2 border-t border-[var(--k-border-hairline)] space-y-1">
+        <div className="pt-2 space-y-1">
           <label className="text-[10.5px] font-medium text-[var(--k-ink-muted)] block">
             {tCal(locale, 'cal.shift.pickDate')}
           </label>
@@ -393,7 +397,7 @@ export const CalendarQuickReschedulePopover: React.FC<CalendarQuickReschedulePop
                 }
               }
             }}
-            className="w-full h-8 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-2.5 text-[12px] text-[var(--k-ink-primary)] outline-none focus:border-[var(--k-border-focus)]"
+            className="k-well w-full h-8.5 rounded-[10px] px-2.5 text-[12px] text-[var(--k-ink-primary)] k-tabular outline-none"
           />
         </div>
       </div>

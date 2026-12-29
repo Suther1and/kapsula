@@ -256,10 +256,10 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
             }
             onClick={(e) => e.stopPropagation()}
             onPaste={handleSheetPaste}
-            className="relative z-10 w-[min(480px,94vw)] h-full bg-[var(--k-bg-surface-1)] border-l border-[var(--k-border-strong)] shadow-[var(--k-shadow-sheet)] flex flex-col overflow-hidden"
+            className="k-sheet-surface relative z-10 w-[min(480px,94vw)] h-full rounded-r-none flex flex-col overflow-hidden"
           >
             {/* Header */}
-            <div className="shrink-0 px-4 py-3 border-b border-[var(--k-border-hairline)] flex items-center justify-between gap-2">
+            <div className="shrink-0 px-5 pt-4 pb-3 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
                 <AnimatedCheckbox
                   checked={task.done}
@@ -298,7 +298,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
             </div>
 
             {/* Body */}
-            <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 space-y-5">
+            <div className="flex-1 min-h-0 overflow-y-auto k-scroll-fade px-5 py-3 space-y-5">
               {/* Editable Task Title */}
               <div>
                 <textarea
@@ -321,7 +321,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
                       (e.currentTarget as HTMLTextAreaElement).blur();
                     }
                   }}
-                  className={`w-full resize-none rounded-xl px-3 py-2 text-[15px] font-semibold leading-snug bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] focus:border-[var(--k-accent)] focus:outline-none text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-subtle)] ${
+                  className={`k-well w-full resize-none rounded-[14px] px-3.5 py-2.5 text-[15.5px] font-semibold leading-snug focus:outline-none text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-subtle)] ${
                     task.done ? 'line-through text-[var(--k-ink-muted)]' : ''
                   }`}
                 />
@@ -397,10 +397,10 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
                         type="button"
                         data-testid={`task-sheet-priority-${prio}`}
                         onClick={() => void onUpdateMeta(task, { priority: prio })}
-                        className={`k-interactive h-7 px-2.5 rounded-lg text-[11.5px] font-medium inline-flex items-center gap-1.5 border cursor-pointer transition-colors ${
+                        className={`k-interactive h-7.5 px-3 rounded-[10px] text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-[background-color,color,box-shadow] ${
                           active
-                            ? 'bg-[var(--k-accent-soft)] border-[var(--k-accent)] text-[var(--k-accent)]'
-                            : 'bg-[var(--k-bg-surface-2)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
+                            ? 'bg-[var(--well)] shadow-[var(--carve)] text-[var(--k-accent)]'
+                            : 'bg-[color-mix(in_srgb,var(--ink)_5%,transparent)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
                         }`}
                       >
                         <span
@@ -430,7 +430,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
                       setTimeInput(formatTaskTimeInputValue(ts));
                       void onUpdateMeta(task, { dueAt: ts });
                     }}
-                    className="h-7 px-2.5 rounded-lg text-[11px] font-medium bg-[var(--k-bg-surface-2)] hover:bg-[var(--k-bg-surface-3)] text-[var(--k-ink-primary)] cursor-pointer whitespace-nowrap"
+                    className="k-pill-raised h-7.5 px-2.5 rounded-[10px] text-[11.5px] font-medium cursor-pointer whitespace-nowrap"
                   >
                     {t('tasks.ctx.tonight')}
                   </button>
@@ -442,7 +442,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
                       setTimeInput(formatTaskTimeInputValue(ts));
                       void onUpdateMeta(task, { dueAt: ts });
                     }}
-                    className="h-7 px-2.5 rounded-lg text-[11px] font-medium bg-[var(--k-bg-surface-2)] hover:bg-[var(--k-bg-surface-3)] text-[var(--k-ink-primary)] cursor-pointer whitespace-nowrap"
+                    className="k-pill-raised h-7.5 px-2.5 rounded-[10px] text-[11.5px] font-medium cursor-pointer whitespace-nowrap"
                   >
                     {t('tasks.ctx.tomorrow10')}
                   </button>
@@ -454,7 +454,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
                       setTimeInput(formatTaskTimeInputValue(ts));
                       void onUpdateMeta(task, { dueAt: ts });
                     }}
-                    className="h-7 px-2.5 rounded-lg text-[11px] font-medium bg-[var(--k-bg-surface-2)] hover:bg-[var(--k-bg-surface-3)] text-[var(--k-ink-primary)] cursor-pointer whitespace-nowrap"
+                    className="k-pill-raised h-7.5 px-2.5 rounded-[10px] text-[11.5px] font-medium cursor-pointer whitespace-nowrap"
                   >
                     {t('tasks.ctx.in3Days')}
                   </button>
@@ -465,13 +465,13 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
                       setTimeInput('');
                       void onUpdateMeta(task, { dueAt: null });
                     }}
-                    className="h-7 px-2.5 rounded-lg text-[11px] font-medium text-[var(--k-ink-muted)] hover:text-[#EF4444] hover:bg-[#EF4444]/10 cursor-pointer whitespace-nowrap"
+                    className="k-interactive h-7.5 px-2.5 rounded-[10px] text-[11.5px] font-medium text-[var(--k-ink-muted)] hover:text-[var(--k-danger)] hover:bg-[var(--k-danger-soft)] cursor-pointer whitespace-nowrap"
                   >
                     {t('tasks.ctx.clearDue')}
                   </button>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2.5">
                   <div>
                     <span className="block text-[10.5px] text-[var(--k-ink-subtle)] mb-1">
                       {t('tasks.sheet.dueDate')}
@@ -481,7 +481,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
                       data-testid="task-sheet-date-input"
                       value={dateInput}
                       onChange={(e) => applyDateAndTime(e.target.value, timeInput)}
-                      className="w-full h-8 px-2.5 rounded-lg bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[12px] text-[var(--k-ink-primary)] focus:outline-none focus:border-[var(--k-accent)]"
+                      className="k-well w-full h-8.5 px-2.5 rounded-[11px] text-[12px] k-tabular text-[var(--k-ink-primary)] focus:outline-none"
                     />
                   </div>
                   <div>
@@ -506,7 +506,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
                       value={timeInput}
                       disabled={!dateInput}
                       onChange={(e) => applyDateAndTime(dateInput, e.target.value)}
-                      className="w-full h-8 px-2.5 rounded-lg bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[12px] text-[var(--k-ink-primary)] focus:outline-none focus:border-[var(--k-accent)] disabled:opacity-45"
+                      className="k-well w-full h-8.5 px-2.5 rounded-[11px] text-[12px] k-tabular text-[var(--k-ink-primary)] focus:outline-none disabled:opacity-45"
                     />
                   </div>
                 </div>
@@ -530,7 +530,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
                       void onUpdateMeta(task, { notes: trimmed || null });
                     }
                   }}
-                  className="w-full resize-y min-h-[88px] rounded-xl px-3 py-2.5 text-[13px] leading-relaxed bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] focus:border-[var(--k-accent)] focus:outline-none text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-subtle)]"
+                  className="k-well w-full resize-y min-h-[88px] rounded-[14px] px-3.5 py-2.5 text-[13px] leading-relaxed focus:outline-none text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-subtle)]"
                 />
               </div>
 
@@ -548,7 +548,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
               />
 
               {/* Source note link / section info */}
-              <div className="pt-2 border-t border-[var(--k-border-hairline)] flex items-center justify-between gap-2 text-[12px]">
+              <div className="pt-2 pb-1 flex items-center justify-between gap-2 text-[12px]">
                 <div className="flex items-center gap-2 min-w-0 text-[var(--k-ink-muted)]">
                   {activeOrbit ? (
                     <span
@@ -570,7 +570,7 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = ({
                       handleRequestClose();
                       onOpenItem(task.itemId);
                     }}
-                    className="k-interactive shrink-0 h-7 px-2.5 rounded-lg inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--k-accent)] bg-[var(--k-accent-soft)] hover:brightness-105 cursor-pointer"
+                    className="k-pill-raised shrink-0 h-8 px-3 rounded-[11px] inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--k-accent)] cursor-pointer"
                   >
                     <span>{t('tasks.sheet.openNoteBtn')}</span>
                     <ArrowSquareOut size={13} />

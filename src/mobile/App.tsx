@@ -1,7 +1,6 @@
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MotionConfig } from 'motion/react';
-import { ArrowCircleUp, Cloud, MagnifyingGlass, X } from '@phosphor-icons/react';
 import { Toaster, toast } from 'sonner';
 import type { AppLocale } from '@shared/i18n/core';
 import type { MobileDictKey } from '@shared/i18n/mobile-dict';
@@ -80,53 +79,15 @@ import {
   type NoteDraftBuffer,
   type QuickCaptureTab,
 } from './lib/note-draft-types';
-import { FeedView } from './components/FeedView';
 import {
   MOBILE_NAV_TABS,
   MobileBottomDock,
   MobileNavRail,
 } from './components/MobileBottomDock';
-
-const CalendarView = lazy(() =>
-  import('./components/CalendarView').then((m) => ({ default: m.CalendarView }))
-);
-const NotesView = lazy(() =>
-  import('./components/NotesView').then((m) => ({ default: m.NotesView }))
-);
-const TasksView = lazy(() =>
-  import('./components/TasksView').then((m) => ({ default: m.TasksView }))
-);
-const VaultView = lazy(() =>
-  import('./components/VaultView').then((m) => ({ default: m.VaultView }))
-);
-const MobileImageLightbox = lazy(() =>
-  import('./components/MobileImageLightbox').then((m) => ({ default: m.MobileImageLightbox }))
-);
-const MobileSearchOverlay = lazy(() =>
-  import('./components/MobileSearchOverlay').then((m) => ({ default: m.MobileSearchOverlay }))
-);
-const MobileWelcomeSheet = lazy(() =>
-  import('./components/MobileWelcomeSheet').then((m) => ({ default: m.MobileWelcomeSheet }))
-);
-const QuickCaptureSheet = lazy(() =>
-  import('./components/QuickCaptureSheet').then((m) => ({ default: m.QuickCaptureSheet }))
-);
-const SettingsCloudSheet = lazy(() =>
-  import('./components/SettingsCloudSheet').then((m) => ({ default: m.SettingsCloudSheet }))
-);
-const ShareTargetSheet = lazy(() =>
-  import('./components/ShareTargetSheet').then((m) => ({ default: m.ShareTargetSheet }))
-);
-
-function useMountOnce(active: boolean): boolean {
-  const [mounted, setMounted] = useState(active);
-  useEffect(() => {
-    if (active && !mounted) {
-      setMounted(true);
-    }
-  }, [active, mounted]);
-  return active || mounted;
-}
+import { MobileOverlayStack } from './components/shell/MobileOverlayStack';
+import { MobileShellHeader } from './components/shell/MobileShellHeader';
+import { MobileTabContent } from './components/shell/MobileTabContent';
+import { MobileUpdateBanner } from './components/shell/MobileUpdateBanner';
 
 function readInitialTheme(): ThemeMode {
   try {
@@ -206,6 +167,7 @@ export const App: React.FC = () => {
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(() => syncEngine.getStatus());
 
   // Fold-continuous navigation & selection state (lifted above compact/expanded switch!)
+  const [feedMode, setFeedMode] = useState<'feed' | 'media'>('feed');
   const [activeTab, setActiveTab] = useState<MobileTabId>('feed');
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -271,12 +233,6 @@ export const App: React.FC = () => {
   const [lightboxImage, setLightboxImage] = useState<{ src: string; caption?: string } | null>(
     null
   );
-  const mountSearch = useMountOnce(searchOpen);
-  const mountWelcome = useMountOnce(welcomeOpen);
-  const mountCapture = useMountOnce(captureOpen);
-  const mountShare = useMountOnce(shareQueue.length > 0);
-  const mountSettings = useMountOnce(settingsOpen);
-  const mountLightbox = useMountOnce(Boolean(lightboxImage));
 
   // App Version & In-App Updates state
   const [appVersion, setAppVersion] = useState<NativeAppVersion>({
@@ -676,6 +632,7 @@ export const App: React.FC = () => {
   }, []);
 
   const handleOpenExternalItemStable = useCallback((id: string) => {
+    setFeedMode('feed');
     setSelectedFeedItemId(id);
     setActiveTab('feed');
   }, []);
@@ -1428,6 +1385,7 @@ export const App: React.FC = () => {
         if (!firstCreatedId) firstCreatedId = created.id;
       }
 
+      setFeedMode('feed');
       setActiveTab('feed');
       setSelectedFeedItemId(
         typeof window !== 'undefined' && window.innerWidth >= 600 ? firstCreatedId : null
@@ -1484,16 +1442,23 @@ export const App: React.FC = () => {
   // Floating bottom dock hides cleanly during fullscreen note editing, global search, or open keyboard!
   const showBottomDock =
     !fold.isExpanded && !isFullscreenCompactNote && !searchOpen && !keyboardOpen;
-  const showCaptureOrb = !(activeTab === 'vault' && vaultLocked);
+  const defaultCaptureTab = activeTab === 'feed' && feedMode === 'media' ? 'photo' : 'text';
+  // Keep + FAB persistently mounted on all 5 cover tabs so the bottom dock NEVER snaps horizontally
+  const showCaptureOrb = true;
 
-  // Fold vertical hinge alignment when half-opened in Book mode
+  // Clear stale toasts whenever the user navigates tabs, switches sub-views, or opens a sheet/editor/detail
+  useEffect(() => {
+    toast.dismiss();
+  }, [activeTab, feedMode, searchOpen, settingsOpen, captureOpen, activeNoteId, selectedTaskId, selectedSecretId]);
+
+  // Fold vertical hinge alignment: the 80px rail has two 8px margins.
   const hingeListWidthPx =
     fold.isExpanded &&
     fold.isSeparating &&
     fold.hingeOrientation === 'vertical' &&
     fold.hingeBounds &&
     fold.hingeBounds.left > 280
-      ? fold.hingeBounds.left - 78
+      ? fold.hingeBounds.left - 96
       : null;
 
   const hingeRightOffsetPx =
@@ -1530,22 +1495,25 @@ export const App: React.FC = () => {
     );
   }
 
+  const reduced = document.documentElement.dataset.motion === 'reduced';
+  const toastBottom = `calc(${compactToastBottom}px + env(safe-area-inset-bottom, 0px))`;
   const toasterElement = (
     <Toaster
-      position={fold.isExpanded ? 'bottom-right' : 'bottom-center'}
-      offset={fold.isExpanded ? { bottom: 62, right: 20 } : { bottom: compactToastBottom }}
-      mobileOffset={{ bottom: compactToastBottom, left: 14, right: 14 }}
+      position="bottom-center"
+      offset={{ bottom: toastBottom }}
+      mobileOffset={{ bottom: toastBottom, left: 14, right: 14 }}
       visibleToasts={1}
-      duration={2800}
+      duration={2200}
       theme={theme}
       className="z-[10000]"
       style={{ zIndex: 10000 }}
       toastOptions={{
         style: {
-          background: 'var(--k-bg-surface-1)',
+          background: 'var(--popover-face)',
           color: 'var(--k-ink-primary)',
-          border: '1px solid var(--k-border-strong)',
-          borderRadius: '18px',
+          border: 'none',
+          borderRadius: '16px',
+          padding: '10px 14px',
           boxShadow: 'var(--k-shadow-popover)',
         },
       }}
@@ -1554,15 +1522,16 @@ export const App: React.FC = () => {
 
   return (
     <MobileI18nProvider locale={locale} onLocaleChange={handleChangeLocale}>
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion={reduced ? 'always' : 'never'}>
     <MobileMediaCacheContext.Provider value={mediaCacheCtx}>
     <div
       data-testid="kapsula-mobile-root"
       data-fold-mode={fold.isExpanded ? 'expanded' : 'compact'}
       data-fold-posture={fold.posture}
       data-keyboard-open={keyboardOpen ? 'true' : 'false'}
-      className="h-full w-full flex bg-[var(--k-bg-canvas)] text-[var(--k-ink-primary)] overflow-hidden"
+      className="k-mobile-shell h-full w-full flex bg-[var(--k-bg-canvas)] text-[var(--k-ink-primary)] overflow-hidden"
     >
+      <div aria-hidden="true" className="top-aurora" data-section={activeTab} />
       {/* Toasts — portaled to document.body above Base UI drawers, single clean toast never overlapping header/editor controls */}
       {typeof document !== 'undefined' ? createPortal(toasterElement, document.body) : toasterElement}
 
@@ -1575,7 +1544,11 @@ export const App: React.FC = () => {
           syncDotColor={syncDotColor}
           onSelectTab={setActiveTab}
           onQuickCapture={() => {
-            setCaptureTab('text');
+            if (activeTab === 'vault' && !vaultLocked) {
+              setVaultCreateSignal((n) => n + 1);
+              return;
+            }
+            setCaptureTab(defaultCaptureTab);
             setCaptureOpen(true);
           }}
           onOpenSettings={() => openSettingsAt('cloud')}
@@ -1585,309 +1558,135 @@ export const App: React.FC = () => {
       {/* ==================== MAIN SHELL COLUMN ==================== */}
       <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
         {!isFullscreenCompactNote ? (
-          <header className="shrink-0 bg-[var(--k-bg-canvas)] border-b border-[var(--k-border-hairline)]">
-            <div className="h-[52px] px-4 flex items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2.5 min-w-0">
-                {!fold.isExpanded ? <KapsulaEmblem size={22} /> : null}
-                <h1 className="text-[17px] font-bold tracking-[-0.015em] text-[var(--k-ink-primary)] truncate">
-                  {currentTabTitle}
-                </h1>
-              </div>
-
-              {fold.isExpanded ? (
-                <div className="relative flex-1 max-w-md mx-2 flex items-center gap-1.5">
-                  <div className="relative flex-1 min-w-0">
-                    <MagnifyingGlass className="w-4 h-4 text-[var(--k-ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="search"
-                      data-testid="mobile-search-input"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder={t('header.searchPlaceholder')}
-                      className="w-full h-9 pl-9 pr-8 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] outline-none text-[13px] text-[var(--k-ink-primary)]"
-                    />
-                    {searchQuery ? (
-                      <button
-                        type="button"
-                        onClick={() => setSearchQuery('')}
-                        aria-label={t('header.clearSearch')}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[var(--k-ink-muted)]"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    ) : null}
-                  </div>
-                  <button
-                    type="button"
-                    data-testid="expanded-global-search-btn"
-                    onClick={() => {
-                      mobileBridge.haptic('light');
-                      setSearchOpen(true);
-                    }}
-                    className="k-tap px-2.5 h-9 rounded-xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[12px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] shrink-0"
-                  >
-                    {t('header.everywhere')}
-                  </button>
-                </div>
-              ) : null}
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                {!fold.isExpanded ? (
-                  <button
-                    type="button"
-                    data-testid="mobile-search-toggle"
-                    onClick={() => {
-                      mobileBridge.haptic('light');
-                      setSearchOpen(true);
-                    }}
-                    aria-label={t('common.search')}
-                    className="k-tap inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)]"
-                  >
-                    <MagnifyingGlass className="w-4 h-4" />
-                  </button>
-                ) : null}
-
-                <button
-                  type="button"
-                  data-testid="header-cloud-btn"
-                  onClick={() => {
-                    mobileBridge.haptic('light');
-                    openSettingsAt('cloud');
-                  }}
-                  aria-label={t('nav.cloudAndSettings')}
-                  className="k-tap inline-flex items-center gap-1.5 px-2.5 h-9 rounded-xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[12px] font-medium text-[var(--k-ink-primary)]"
-                >
-                  <span
-                    className="w-2 h-2 rounded-full shrink-0"
-                    style={{ background: syncDotColor }}
-                  />
-                  <Cloud className="w-4 h-4 text-[var(--k-ink-secondary)]" />
-                  {fold.isExpanded ? (
-                    <span>
-                      {syncStatus.state === 'synced' || (syncStatus.state === 'syncing' && !showMobileSyncing)
-                        ? t('header.cloud')
-                        : syncStatus.state === 'syncing'
-                          ? t('header.syncing')
-                          : syncStatus.state === 'offline'
-                            ? t('header.offline')
-                            : t('header.setup')}
-                    </span>
-                  ) : null}
-                </button>
-              </div>
-            </div>
-          </header>
+          <MobileShellHeader
+            isExpanded={fold.isExpanded}
+            title={currentTabTitle}
+            feedMode={activeTab === 'feed' ? feedMode : undefined}
+            onFeedModeChange={setFeedMode}
+            searchQuery={searchQuery}
+            syncStatus={syncStatus}
+            syncDotColor={syncDotColor}
+            showMobileSyncing={showMobileSyncing}
+            onSearchQueryChange={setSearchQuery}
+            onOpenSearch={() => setSearchOpen(true)}
+            onOpenCloud={() => openSettingsAt('cloud')}
+          />
         ) : null}
 
-        {!isFullscreenCompactNote &&
-        isSelfUpdateAllowed(appVersion) &&
-        updateInfo?.status === 'update_available' &&
-        updateInfo.latestVersion &&
-        updateInfo.apkUrl &&
-        dismissedUpdateVersion !== updateInfo.latestVersion ? (
-          <div
-            data-testid="mobile-update-banner"
-            className="shrink-0 px-3.5 py-2 bg-[var(--k-accent-soft)] border-b border-[var(--k-border-focus)] flex items-center justify-between gap-2"
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              <ArrowCircleUp weight="duotone" className="w-4 h-4 text-[var(--k-accent)] shrink-0" />
-              <span className="text-[12px] font-medium text-[var(--k-ink-primary)] truncate">
-                {t('header.updateAvailable', { version: updateInfo.latestVersion })}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                disabled={updateInstalling}
-                onClick={() => void handleInstallUpdate()}
-                className="k-tap px-2.5 h-7 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[11.5px] font-semibold disabled:opacity-60"
-              >
-                {updateInstalling
-                  ? updateDownloadPercent !== null
-                    ? `${updateDownloadPercent}%`
-                    : t('header.updateDownloading')
-                  : t('header.updateNow')}
-              </button>
-              <button
-                type="button"
-                aria-label={t('header.updateDismissAria')}
-                onClick={() => {
-                  const ver = updateInfo.latestVersion!;
-                  setDismissedUpdateVersion(ver);
-                  void store.setSyncState('dismissed_update_version', ver);
-                }}
-                className="k-tap inline-flex items-center justify-center w-7 h-7 rounded-lg text-[var(--k-ink-secondary)]"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
+        {!isFullscreenCompactNote ? (
+          <MobileUpdateBanner
+            appVersion={appVersion}
+            updateInfo={updateInfo}
+            dismissedUpdateVersion={dismissedUpdateVersion}
+            updateInstalling={updateInstalling}
+            updateDownloadPercent={updateDownloadPercent}
+            onInstallUpdate={() => void handleInstallUpdate()}
+            onDismissUpdate={(ver) => {
+              setDismissedUpdateVersion(ver);
+              void store.setSyncState('dismissed_update_version', ver);
+            }}
+          />
         ) : null}
 
-        <main className="flex-1 min-h-0 relative overflow-hidden">
-          {activeTab === 'feed' ? (
-            <FeedView
-              items={items}
-              orbits={orbits}
-              boards={boards}
-              isExpanded={fold.isExpanded}
-              hingeListWidthPx={hingeListWidthPx}
-              hingeRightOffsetPx={hingeRightOffsetPx}
-              searchQuery={searchQuery}
-              selectedOrbitId={selectedOrbitId}
-              selectedBoardId={selectedBoardId}
-              selectedItemId={selectedFeedItemId}
-              onSelectOrbit={setSelectedOrbitId}
-              onSelectBoard={setSelectedBoardId}
-              onSelectItem={setSelectedFeedItemId}
-              onOpenInNotes={(id) => {
-                setActiveNoteId(id);
-                setSelectedFeedItemId(null);
-                setActiveTab('notes');
-              }}
-              onOpenImage={(src, caption) => setLightboxImage({ src, caption })}
-              onCreateOrbit={handleCreateOrbitQuick}
-              onCreateBoard={handleCreateBoardQuick}
-              onUpdateItem={handleUpdateItemOptimistic}
-              onToggleMarkdownTask={handleToggleMarkdownTaskOptimistic}
-              onDeleteItem={(id) => handleDeleteItemWithUndo(id, t('common.movedToTrash'))}
-              onBulkDeleteItems={handleBulkDeleteWithUndo}
-              onTranscribeVoice={handleTranscribeVoice}
-              onExtractTasks={handleExtractTasks}
-              onRefreshLinkPreview={handleRefreshLinkPreview}
-              onQuickCapture={() => {
-                setCaptureTab('text');
-                setCaptureOpen(true);
-              }}
-              ensureMediaUrl={ensureMediaUrl}
-            />
-          ) : null}
-
-          {activeTab === 'notes' ? (
-            <Suspense fallback={null}>
-              <NotesView
-                items={items}
-                orbits={orbits}
-                boards={boards}
-                isExpanded={fold.isExpanded}
-                hingeListWidthPx={hingeListWidthPx}
-                hingeRightOffsetPx={hingeRightOffsetPx}
-                searchQuery={searchQuery}
-                selectedOrbitId={selectedOrbitId}
-                activeNoteId={activeNoteId}
-                noteDrafts={noteDrafts}
-                ensureMediaUrl={ensureMediaUrl}
-                flushEditorRef={flushEditorRef}
-                onSelectOrbit={setSelectedOrbitId}
-                onSelectNote={setActiveNoteId}
-                onOpenImage={handleOpenImageStable}
-                onCreateOrbit={handleCreateOrbitQuick}
-                onCreateBoard={handleCreateBoardQuick}
-                onMaterializeDraft={handleMaterializeDraft}
-                onDraftChange={handleDraftChange}
-                onDraftSaved={handleDraftSaved}
-                onSaveNote={handleSaveNoteStable}
-                onInsertInlinePhoto={handleInsertInlinePhoto}
-                onAttachPhoto={handleAttachPhotoToNote}
-                listRevisions={handleListRevisionsStable}
-                onRevertRevision={handleRevertRevisionStable}
-                onTranscribeVoice={handleTranscribeVoice}
-                onExtractTasks={handleExtractTasks}
-                onPolishNote={handlePolishNote}
-                onOpenExternalItem={handleOpenExternalItemStable}
-                onDeleteNote={handleDeleteNoteStable}
-              />
-            </Suspense>
-          ) : null}
-
-          {activeTab === 'tasks' ? (
-            <Suspense fallback={null}>
-              <TasksView
-                tasks={tasks}
-                items={items}
-                orbits={orbits}
-                columns={taskColumns}
-                isExpanded={fold.isExpanded}
-                hingeRightOffsetPx={hingeRightOffsetPx}
-                searchQuery={searchQuery}
-                selectedTaskId={selectedTaskId}
-                onSelectTask={setSelectedTaskId}
-                onToggleTask={handleToggleTaskOptimistic}
-                onAddQuickTask={async (text, orbit, dueAt, columnId, priority) => {
-                  await store.addQuickTask(text, orbit, dueAt, columnId, priority);
-                }}
-                onEditTaskText={async (task, nextText) => {
-                  await store.updateVaultTaskText(task, nextText);
-                }}
-                onDeleteTask={handleDeleteTaskWithUndo}
-                onMoveTaskOnBoard={async (input) => {
-                  await store.moveTaskOnBoard(input);
-                }}
-                onUpdateTaskMeta={async (input) => {
-                  await store.updateTaskMeta(input);
-                }}
-                onSaveColumns={async (cols) => {
-                  await store.saveTaskBoardColumns(cols);
-                }}
-                onOpenNote={(itemId) => {
-                  setActiveNoteId(itemId);
-                  setActiveTab('notes');
-                }}
-                onCreateOrbit={handleCreateOrbitQuick}
-              />
-            </Suspense>
-          ) : null}
-
-          {activeTab === 'calendar' ? (
-            <Suspense fallback={null}>
-              <CalendarView
-                events={events}
-                tasks={tasks}
-                isExpanded={fold.isExpanded}
-                isWide={fold.isWide}
-                hingeRightOffsetPx={hingeRightOffsetPx}
-                searchQuery={searchQuery}
-                selectedDateIso={selectedDateIso}
-                onSelectDateIso={setSelectedDateIso}
-                onSaveEvent={(input) => store.upsertCalendarEvent(input)}
-                onDeleteEvent={handleDeleteEventWithUndo}
-                onToggleTask={handleToggleTaskOptimistic}
-              />
-            </Suspense>
-          ) : null}
-
-          {activeTab === 'vault' ? (
-            <Suspense fallback={null}>
-              <VaultView
-                items={items}
-                orbits={orbits}
-                isExpanded={fold.isExpanded}
-                hingeRightOffsetPx={hingeRightOffsetPx}
-                searchQuery={searchQuery}
-                vaultLocked={vaultLocked}
-                biometricEnabled={biometricEnabled}
-                hasMasterPin={hasMasterPin}
-                pinLockoutRemainingSec={pinLockoutRemainingSec}
-                wipeSeconds={wipeSeconds}
-                selectedSecretId={selectedSecretId}
-                openCreateSignal={vaultCreateSignal}
-                onSelectSecret={setSelectedSecretId}
-                onUnlockVault={handleUnlockVault}
-                onUnlockWithPin={handleUnlockWithPin}
-                onOpenSecuritySettings={() => openSettingsAt('appearance')}
-                onLockVault={() => {
-                  store.lockVault();
-                  setVaultLocked(true);
-                }}
-                onRevealSecret={(id) => store.revealSecret(id)}
-                onCopySecretField={handleCopySecretField}
-                onUpsertSecret={(input) => store.upsertSecret(input)}
-                onDeleteSecret={(id) => handleDeleteItemWithUndo(id, t('common.secretMovedToTrash'))}
-                onCreateOrbit={handleCreateOrbitQuick}
-              />
-            </Suspense>
-          ) : null}
-        </main>
+        <MobileTabContent
+          feedMode={feedMode}
+          onFeedModeChange={setFeedMode}
+          activeTab={activeTab}
+          items={items}
+          orbits={orbits}
+          boards={boards}
+          events={events}
+          tasks={tasks}
+          taskColumns={taskColumns}
+          isExpanded={fold.isExpanded}
+          isWide={fold.isWide}
+          hingeListWidthPx={hingeListWidthPx}
+          hingeRightOffsetPx={hingeRightOffsetPx}
+          searchQuery={searchQuery}
+          selectedOrbitId={selectedOrbitId}
+          selectedBoardId={selectedBoardId}
+          selectedFeedItemId={selectedFeedItemId}
+          activeNoteId={activeNoteId}
+          noteDrafts={noteDrafts}
+          selectedTaskId={selectedTaskId}
+          selectedDateIso={selectedDateIso}
+          selectedSecretId={selectedSecretId}
+          vaultLocked={vaultLocked}
+          biometricEnabled={biometricEnabled}
+          hasMasterPin={hasMasterPin}
+          pinLockoutRemainingSec={pinLockoutRemainingSec}
+          wipeSeconds={wipeSeconds}
+          vaultCreateSignal={vaultCreateSignal}
+          flushEditorRef={flushEditorRef}
+          ensureMediaUrl={ensureMediaUrl}
+          onSelectTab={setActiveTab}
+          onSelectOrbit={setSelectedOrbitId}
+          onSelectBoard={setSelectedBoardId}
+          onSelectFeedItem={setSelectedFeedItemId}
+          onSelectNote={setActiveNoteId}
+          onSelectTask={setSelectedTaskId}
+          onSelectDateIso={setSelectedDateIso}
+          onSelectSecret={setSelectedSecretId}
+          onOpenImage={handleOpenImageStable}
+          onCreateOrbit={handleCreateOrbitQuick}
+          onCreateBoard={handleCreateBoardQuick}
+          onUpdateItem={handleUpdateItemOptimistic}
+          onToggleMarkdownTask={handleToggleMarkdownTaskOptimistic}
+          onDeleteFeedItem={handleDeleteNoteStable}
+          onBulkDeleteItems={handleBulkDeleteWithUndo}
+          onTranscribeVoice={handleTranscribeVoice}
+          onExtractTasks={handleExtractTasks}
+          onRefreshLinkPreview={handleRefreshLinkPreview}
+          onQuickCapture={() => {
+            if (activeTab === 'vault' && !vaultLocked) {
+              setVaultCreateSignal((n) => n + 1);
+              return;
+            }
+            setCaptureTab(defaultCaptureTab);
+            setCaptureOpen(true);
+          }}
+          onMaterializeDraft={handleMaterializeDraft}
+          onDraftChange={handleDraftChange}
+          onDraftSaved={handleDraftSaved}
+          onSaveNote={handleSaveNoteStable}
+          onInsertInlinePhoto={handleInsertInlinePhoto}
+          onAttachPhoto={handleAttachPhotoToNote}
+          listRevisions={handleListRevisionsStable}
+          onRevertRevision={handleRevertRevisionStable}
+          onPolishNote={handlePolishNote}
+          onOpenExternalItem={handleOpenExternalItemStable}
+          onDeleteNote={handleDeleteNoteStable}
+          onToggleTask={handleToggleTaskOptimistic}
+          onAddQuickTask={async (text, orbit, dueAt, columnId, priority) => {
+            await store.addQuickTask(text, orbit, dueAt, columnId, priority);
+          }}
+          onEditTaskText={async (task, nextText) => {
+            await store.updateVaultTaskText(task, nextText);
+          }}
+          onDeleteTask={handleDeleteTaskWithUndo}
+          onMoveTaskOnBoard={async (input) => {
+            await store.moveTaskOnBoard(input);
+          }}
+          onUpdateTaskMeta={async (input) => {
+            await store.updateTaskMeta(input);
+          }}
+          onSaveColumns={async (cols) => {
+            await store.saveTaskBoardColumns(cols);
+          }}
+          onSaveEvent={(input) => store.upsertCalendarEvent(input)}
+          onDeleteEvent={handleDeleteEventWithUndo}
+          onUnlockVault={handleUnlockVault}
+          onUnlockWithPin={handleUnlockWithPin}
+          onOpenSecuritySettings={() => openSettingsAt('appearance')}
+          onLockVault={() => {
+            store.lockVault();
+            setVaultLocked(true);
+          }}
+          onRevealSecret={(id) => store.revealSecret(id)}
+          onCopySecretField={handleCopySecretField}
+          onUpsertSecret={(input) => store.upsertSecret(input)}
+          onDeleteSecret={(id) => handleDeleteItemWithUndo(id, t('common.secretMovedToTrash'))}
+        />
       </div>
 
       {/* ==================== COMPACT FOLD: FLAGSHIP FLOATING GLASS DOCK + PAIRED + ORB ==================== */}
@@ -1902,7 +1701,7 @@ export const App: React.FC = () => {
             setVaultCreateSignal((n) => n + 1);
             return;
           }
-          setCaptureTab('text');
+          setCaptureTab(defaultCaptureTab);
           setCaptureOpen(true);
         }}
         onQuickVoiceCapture={() => {
@@ -1911,201 +1710,27 @@ export const App: React.FC = () => {
         }}
       />
 
-      {/* ==================== FULL-HEIGHT GLOBAL SEARCH OVERLAY ==================== */}
-      {mountSearch ? (
-        <Suspense fallback={null}>
-          <MobileSearchOverlay
-            open={searchOpen}
-            query={searchQuery}
-            items={items}
-            tasks={tasks}
-            events={events}
-            orbits={orbits}
-            vaultLocked={vaultLocked}
-            onChangeQuery={setSearchQuery}
-            onClose={() => {
-              setSearchOpen(false);
-              setSearchQuery('');
-            }}
-            onOpenItem={(item) => {
-              setSearchOpen(false);
-              setSearchQuery('');
-              if (item.dna === 'note') {
-                setActiveNoteId(item.id);
-                setActiveTab('notes');
-              } else {
-                setSelectedFeedItemId(item.id);
-                setActiveTab('feed');
-              }
-            }}
-            onOpenTask={(task) => {
-              setSearchOpen(false);
-              setSearchQuery('');
-              setSelectedTaskId(task.id);
-              setActiveTab('tasks');
-            }}
-            onToggleTask={(task) => void handleToggleTaskOptimistic(task).catch(() => {})}
-            onOpenEvent={(ev) => {
-              setSearchOpen(false);
-              setSearchQuery('');
-              setSelectedDateIso(toDateIso(new Date(ev.startAt)));
-              setActiveTab('calendar');
-            }}
-            onOpenSecret={(sec) => {
-              setSearchOpen(false);
-              setSearchQuery('');
-              setSelectedSecretId(sec.id);
-              setActiveTab('vault');
-            }}
-            onUnlockVault={async () => {
-              const res = await handleUnlockVault();
-              if (!res.ok && res.needsPinFallback) {
-                setSearchOpen(false);
-                setActiveTab('vault');
-              }
-              return res.ok;
-            }}
-          />
-        </Suspense>
-      ) : null}
-
-      {/* ==================== SHEETS, LIGHTBOX & SYSTEM OVERLAYS ==================== */}
-      {mountWelcome ? (
-        <Suspense fallback={null}>
-          <MobileWelcomeSheet
-            open={welcomeOpen}
-            isExpanded={fold.isExpanded}
-            hingeRightOffsetPx={hingeRightOffsetPx}
-            theme={theme}
-            onChangeTheme={setTheme}
-            onComplete={async ({ selectedOrbits, createWelcomeNote }) => {
-              for (const o of selectedOrbits) {
-                await store.createOrbit({
-                  name: o.name,
-                  color: o.color,
-                  icon: o.icon,
-                  description: o.description,
-                });
-              }
-              if (createWelcomeNote) {
-                const { welcomeNote } = getMobileOnboardingPresets(locale);
-                await store.createItem({
-                  dna: 'note',
-                  title: welcomeNote.title,
-                  summary: welcomeNote.summary,
-                  body: welcomeNote.body,
-                  tags: welcomeNote.tags,
-                });
-              }
-              await store.setSyncState('pref_onboarded', '1');
-              setWelcomeOpen(false);
-            }}
-            onOpenCloud={() => {
-              void store.setSyncState('pref_onboarded', '1');
-              setWelcomeOpen(false);
-              openSettingsAt('cloud');
-            }}
-            onSkip={() => {
-              void store.setSyncState('pref_onboarded', '1');
-              setWelcomeOpen(false);
-            }}
-          />
-        </Suspense>
-      ) : null}
-
-      {mountCapture ? (
-        <Suspense fallback={null}>
-          <QuickCaptureSheet
-            open={captureOpen}
-            initialTab={captureTab}
-            isExpanded={fold.isExpanded}
-            hingeRightOffsetPx={hingeRightOffsetPx}
-            orbits={orbits}
-            boards={boards}
-            onClose={() => setCaptureOpen(false)}
-            onCreateOrbit={handleCreateOrbitQuick}
-            onCreateBoard={handleCreateBoardQuick}
-            onSaveText={async (data) => {
-              const privateTg = data.url
-                ? classifyMobilePrivateTelegramUrl(data.url, locale)
-                : null;
-              const created = await store.createItem({
-                dna: data.url ? 'link' : 'note',
-                title:
-                  privateTg && isMobileLinkStubTitle(data.title, data.url)
-                    ? privateTg.title
-                    : data.title,
-                body:
-                  privateTg && isMobileLinkStubBody(data.body, data.url)
-                    ? privateTg.body
-                    : data.body,
-                summary: privateTg?.summary ?? '',
-                url: data.url,
-                orbit: data.orbit,
-                focusBoardId: data.focusBoardId,
-                mediaMeta: privateTg?.mediaMetaPatch ?? null,
-              });
-              if (data.url && !privateTg) {
-                void enrichMobileLinkItem(created.id, data.url);
-              }
-            }}
-            onSaveMedia={async (data) => {
-              await store.saveMediaFile(data.fileName, data.mime, data.bytes);
-              await store.createItem({
-                dna: data.kind,
-                title: data.title,
-                body: data.body,
-                orbit: data.orbit,
-                focusBoardId: data.focusBoardId,
-                imagePath: data.kind === 'shot' ? data.fileName : null,
-                thumbPath: data.kind === 'shot' ? data.fileName : null,
-                mediaPath: data.kind !== 'shot' ? data.fileName : null,
-                mediaType: data.mime,
-                mediaDurationSec: data.durationSec ?? null,
-                mediaMeta:
-                  data.kind === 'voice'
-                    ? { waveformPeaks: data.peaks }
-                    : data.kind === 'doc'
-                      ? { fileName: data.title, fileSize: data.bytes.byteLength }
-                      : null,
-              });
-            }}
-            onOpenVaultAdd={() => {
-              setActiveTab('vault');
-              setVaultCreateSignal((n) => n + 1);
-              if (vaultLocked) {
-                void handleUnlockVault();
-              }
-            }}
-          />
-        </Suspense>
-      ) : null}
-
-      {mountShare ? (
-        <Suspense fallback={null}>
-          <ShareTargetSheet
-            share={currentShare}
-            isExpanded={fold.isExpanded}
-            hingeRightOffsetPx={hingeRightOffsetPx}
-            isCloudConnected={isCloudConnected}
-            orbits={orbits}
-            boards={boards}
-            onClose={() => setShareQueue((prev) => prev.slice(1))}
-            onCreateOrbit={handleCreateOrbitQuick}
-            onCreateBoard={handleCreateBoardQuick}
-            onConfirmSave={handleConfirmShare}
-          />
-        </Suspense>
-      ) : null}
-
-      {mountSettings ? (
-        <Suspense fallback={null}>
-          <SettingsCloudSheet
-        open={settingsOpen}
-        initialSection={settingsInitialSection}
+      <MobileOverlayStack
         isExpanded={fold.isExpanded}
         keyboardOpen={keyboardOpen}
         hingeRightOffsetPx={hingeRightOffsetPx}
+        isCloudConnected={isCloudConnected}
+        items={items}
+        trashedItems={trashedItems}
+        archivedItems={archivedItems}
+        orbits={orbits}
+        boards={boards}
+        events={events}
+        tasks={tasks}
+        searchOpen={searchOpen}
+        searchQuery={searchQuery}
+        welcomeOpen={welcomeOpen}
+        captureOpen={captureOpen}
+        captureTab={captureTab}
+        currentShare={currentShare}
+        settingsOpen={settingsOpen}
+        settingsInitialSection={settingsInitialSection}
+        lightboxImage={lightboxImage}
         theme={theme}
         appearance={appearance}
         biometricEnabled={biometricEnabled}
@@ -2121,11 +1746,112 @@ export const App: React.FC = () => {
         updateChecking={updateChecking}
         updateDownloadPercent={updateDownloadPercent}
         updateInstalling={updateInstalling}
-        orbits={orbits}
-        boards={boards}
-        trashedItems={trashedItems}
-        archivedItems={archivedItems}
-        onClose={() => setSettingsOpen(false)}
+        onSearchQueryChange={setSearchQuery}
+        onCloseSearch={() => {
+          setSearchOpen(false);
+          setSearchQuery('');
+        }}
+        onSelectTab={setActiveTab}
+        onSelectFeedItem={(id) => {
+          setFeedMode('feed');
+          setSelectedFeedItemId(id);
+        }}
+        onSelectNote={setActiveNoteId}
+        onSelectTask={setSelectedTaskId}
+        onSelectDateIso={setSelectedDateIso}
+        onSelectSecret={setSelectedSecretId}
+        onToggleTask={handleToggleTaskOptimistic}
+        onUnlockVault={handleUnlockVault}
+        onCompleteWelcome={async ({ selectedOrbits, createWelcomeNote }) => {
+          for (const o of selectedOrbits) {
+            await store.createOrbit({
+              name: o.name,
+              color: o.color,
+              icon: o.icon,
+              description: o.description,
+            });
+          }
+          if (createWelcomeNote) {
+            const { welcomeNote } = getMobileOnboardingPresets(locale);
+            await store.createItem({
+              dna: 'note',
+              title: welcomeNote.title,
+              summary: welcomeNote.summary,
+              body: welcomeNote.body,
+              tags: welcomeNote.tags,
+            });
+          }
+          await store.setSyncState('pref_onboarded', '1');
+          setWelcomeOpen(false);
+        }}
+        onOpenWelcomeCloud={() => {
+          void store.setSyncState('pref_onboarded', '1');
+          setWelcomeOpen(false);
+          openSettingsAt('cloud');
+        }}
+        onSkipWelcome={() => {
+          void store.setSyncState('pref_onboarded', '1');
+          setWelcomeOpen(false);
+        }}
+        onCloseCapture={() => setCaptureOpen(false)}
+        onCreateOrbitQuick={handleCreateOrbitQuick}
+        onCreateBoardQuick={handleCreateBoardQuick}
+        onSaveCaptureText={async (data) => {
+          const privateTg = data.url
+            ? classifyMobilePrivateTelegramUrl(data.url, locale)
+            : null;
+          const created = await store.createItem({
+            dna: data.url ? 'link' : 'note',
+            title:
+              privateTg && isMobileLinkStubTitle(data.title, data.url)
+                ? privateTg.title
+                : data.title,
+            body:
+              privateTg && isMobileLinkStubBody(data.body, data.url)
+                ? privateTg.body
+                : data.body,
+            summary: privateTg?.summary ?? '',
+            url: data.url,
+            orbit: data.orbit,
+            focusBoardId: data.focusBoardId,
+            mediaMeta: privateTg?.mediaMetaPatch ?? null,
+          });
+          setFeedMode('feed');
+          if (data.url && !privateTg) {
+            void enrichMobileLinkItem(created.id, data.url);
+          }
+        }}
+        onSaveCaptureMedia={async (data) => {
+          await store.saveMediaFile(data.fileName, data.mime, data.bytes);
+          await store.createItem({
+            dna: data.kind,
+            title: data.title,
+            body: data.body,
+            orbit: data.orbit,
+            focusBoardId: data.focusBoardId,
+            imagePath: data.kind === 'shot' ? data.fileName : null,
+            thumbPath: data.kind === 'shot' ? data.fileName : null,
+            mediaPath: data.kind !== 'shot' ? data.fileName : null,
+            mediaType: data.mime,
+            mediaDurationSec: data.durationSec ?? null,
+            mediaMeta:
+              data.kind === 'voice'
+                ? { waveformPeaks: data.peaks }
+                : data.kind === 'doc'
+                  ? { fileName: data.title, fileSize: data.bytes.byteLength }
+                  : null,
+          });
+        }}
+        onOpenVaultAdd={() => {
+          setActiveTab('vault');
+          setVaultCreateSignal((n) => n + 1);
+          if (vaultLocked) {
+            void handleUnlockVault();
+          }
+        }}
+        onCloseShare={() => setShareQueue((prev) => prev.slice(1))}
+        onConfirmShare={handleConfirmShare}
+        onCloseSettings={() => setSettingsOpen(false)}
         onChangeTheme={setTheme}
         onChangeAppearance={handleChangeAppearance}
         onCheckUpdates={() => handleCheckUpdates(true)}
@@ -2267,19 +1993,8 @@ export const App: React.FC = () => {
           await store.updateItem(id, { isArchived: false });
         }}
         onSensitiveOverlayChange={setSensitiveOverlayVisible}
-          />
-        </Suspense>
-      ) : null}
-
-      {mountLightbox ? (
-        <Suspense fallback={null}>
-          <MobileImageLightbox
-            src={lightboxImage?.src ?? null}
-            caption={lightboxImage?.caption}
-            onClose={() => setLightboxImage(null)}
-          />
-        </Suspense>
-      ) : null}
+        onCloseLightbox={() => setLightboxImage(null)}
+      />
     </div>
     </MobileMediaCacheContext.Provider>
     </MotionConfig>

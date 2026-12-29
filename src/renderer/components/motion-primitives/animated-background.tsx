@@ -1,3 +1,4 @@
+import { SPRING_SONA } from './sona';
 import { cn } from '../../lib/cn';
 import { AnimatePresence, Transition, motion } from 'motion/react';
 import {
@@ -25,7 +26,7 @@ export function AnimatedBackground({
   defaultValue,
   onValueChange,
   className,
-  transition,
+  transition = SPRING_SONA,
   enableHover = false,
 }: AnimatedBackgroundProps) {
   const [activeId, setActiveId] = useState<string | null>(null);

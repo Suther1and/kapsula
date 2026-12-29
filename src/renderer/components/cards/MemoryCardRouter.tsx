@@ -455,8 +455,8 @@ export const MemoryCardRouter: React.FC<MemoryCardRouterProps> = React.memo(({
           onOpenStudio(item);
         }}
         style={{ padding: 'var(--k-card-pad)' }}
-        className={`group relative k-card-surface k-card-lift rounded-2xl flex flex-col gap-3 cursor-pointer select-none transition-[opacity,filter,border-color,background-color] duration-180 ${
-          selected ? 'ring-1 ring-[var(--k-accent)] !border-[var(--k-accent)] bg-[var(--k-accent-soft)]/14' : ''
+        className={`group relative k-card-surface flex flex-col gap-3.5 cursor-pointer select-none ${
+          selected ? 'outline outline-[var(--k-accent)] -outline-offset-1' : ''
         } ${
           item.isMuted && !selected
             ? 'opacity-[0.52] saturate-[0.3] hover:opacity-[0.9] hover:saturate-[0.88] border-dashed'
@@ -486,11 +486,7 @@ export const MemoryCardRouter: React.FC<MemoryCardRouterProps> = React.memo(({
                         type="button"
                         data-testid={`card-orbit-chip-${item.id}`}
                         title={t('cards.sectionChipTitle', { name: orbit.name })}
-                        style={{
-                          backgroundColor: `color-mix(in srgb, ${orbit.color} 12%, transparent)`,
-                          borderColor: `color-mix(in srgb, ${orbit.color} 26%, transparent)`,
-                        }}
-                        className="k-interactive inline-flex items-center gap-1.5 h-[22px] px-2 rounded-[7px] border text-[11px] font-medium text-[var(--k-ink-primary)] hover:brightness-105 max-w-[148px] truncate cursor-pointer"
+                        className="k-interactive inline-flex items-center gap-1.5 h-6 -ml-1 px-1 rounded-lg text-[12px] font-medium text-[var(--k-ink-secondary)] hover:bg-[var(--k-bg-surface-3)] max-w-[148px] truncate cursor-pointer"
                       >
                         <SectionIcon name={orbit.icon} className="w-3 h-3 shrink-0" color={orbit.color} />
                         <span className="truncate">{orbit.name}</span>
@@ -532,11 +528,7 @@ export const MemoryCardRouter: React.FC<MemoryCardRouterProps> = React.memo(({
               ) : (
                 <span
                   data-testid={`card-orbit-chip-${item.id}`}
-                  style={{
-                    backgroundColor: `color-mix(in srgb, ${orbit.color} 12%, transparent)`,
-                    borderColor: `color-mix(in srgb, ${orbit.color} 26%, transparent)`,
-                  }}
-                  className="inline-flex items-center gap-1.5 h-[22px] px-2 rounded-[7px] border text-[11px] font-medium text-[var(--k-ink-primary)] max-w-[148px] truncate"
+                  className="inline-flex items-center gap-1.5 h-6 -ml-1 px-1 rounded-lg text-[12px] font-medium text-[var(--k-ink-secondary)] max-w-[148px] truncate"
                 >
                   <SectionIcon name={orbit.icon} className="w-3 h-3 shrink-0" color={orbit.color} />
                   <span className="truncate">{orbit.name}</span>
@@ -545,9 +537,9 @@ export const MemoryCardRouter: React.FC<MemoryCardRouterProps> = React.memo(({
             ) : null}
 
             {item.remindAt ? (
-              <span className="inline-flex shrink-0 max-w-[130px] items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--k-amber-soft)] text-[11px] font-medium text-[var(--k-amber)]">
+              <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-[var(--k-amber)] k-tabular whitespace-nowrap">
                 <Bell weight="fill" className="w-2.5 h-2.5 shrink-0" />
-                <span className="truncate">{formatReminderStamp(item.remindAt, locale)}</span>
+                <span>{formatReminderStamp(item.remindAt, locale)}</span>
               </span>
             ) : null}
 
@@ -556,7 +548,7 @@ export const MemoryCardRouter: React.FC<MemoryCardRouterProps> = React.memo(({
                 key={tag}
                 data-testid={`card-tag-${tag}`}
                 title={`#${tag}`}
-                className="inline-flex shrink-0 items-center gap-0.5 h-[20px] px-2 rounded-full border border-[var(--k-border-hairline)] bg-transparent text-[11px] text-[var(--k-ink-muted)] max-w-[116px]"
+                className="inline-flex shrink-0 items-center gap-0.5 h-[20px] px-2 rounded-full bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] text-[11px] text-[var(--k-ink-muted)] max-w-[116px]"
               >
                 <span className="opacity-65 shrink-0">#</span>
                 <span className="truncate">{tag}</span>
@@ -567,7 +559,7 @@ export const MemoryCardRouter: React.FC<MemoryCardRouterProps> = React.memo(({
               <span
                 data-testid="card-tags-overflow"
                 title={overflowTags.map((tg) => `#${tg}`).join(', ')}
-                className="inline-flex shrink-0 items-center h-[20px] px-1.5 rounded-full border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[10.5px] font-medium k-tabular text-[var(--k-ink-muted)]"
+                className="inline-flex shrink-0 items-center h-[20px] px-1.5 rounded-full bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] text-[10.5px] font-medium k-tabular text-[var(--k-ink-muted)]"
               >
                 +{overflowTags.length}
               </span>
@@ -645,7 +637,7 @@ export const MemoryCardRouter: React.FC<MemoryCardRouterProps> = React.memo(({
             <div
               data-testid={onToggleSelect ? `card-select-badge-${item.id}` : undefined}
               onClick={(e) => e.stopPropagation()}
-              className={`absolute right-0 top-1/2 -translate-y-1/2 z-20 flex items-center gap-0.5 h-6 px-1 rounded-full border border-transparent bg-transparent shadow-none group-hover:bg-[var(--k-bg-surface-2)] group-hover:border-[var(--k-border-hairline)] group-hover:shadow-sm transition-[opacity,background-color,border-color,box-shadow] duration-140 ease-[var(--k-ease-out)] ${
+              className={`absolute right-0 top-1/2 -translate-y-1/2 z-20 flex items-center gap-0.5 h-9 px-1.5 rounded-full border border-transparent bg-transparent shadow-none group-hover:bg-[var(--k-bg-surface-2)] group-hover:border-[var(--k-border-hairline)] group-hover:shadow-sm transition-[opacity,background-color,border-color,box-shadow] duration-140 ease-[var(--k-ease-out)] ${
                 selected || selectionMode
                   ? 'opacity-100 pointer-events-none group-hover:pointer-events-auto'
                   : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto'
@@ -663,7 +655,7 @@ export const MemoryCardRouter: React.FC<MemoryCardRouterProps> = React.memo(({
                     title={item.isMuted ? t('cards.unmuteHint') : t('cards.muteHint')}
                     aria-label={item.isMuted ? t('cards.unmuteHint') : t('cards.muteHint')}
                     onClick={() => onToggleMute(item)}
-                    className={`k-icon-toggle inline-flex items-center justify-center w-5 h-5 rounded-full cursor-pointer ${
+                    className={`k-icon-toggle inline-flex items-center justify-center w-6 h-6 rounded-full cursor-pointer ${
                       item.isMuted
                         ? 'text-[var(--k-accent)] bg-[var(--k-accent-soft)]'
                         : 'text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-3)]'
@@ -681,7 +673,7 @@ export const MemoryCardRouter: React.FC<MemoryCardRouterProps> = React.memo(({
                   data-no-press-scale="true"
                   title={item.isPinned ? t('ui.quickLook.unpin') : t('ui.quickLook.pin')}
                   onClick={() => onTogglePin(item)}
-                  className={`k-icon-toggle inline-flex items-center justify-center w-5 h-5 rounded-full cursor-pointer ${
+                  className={`k-icon-toggle inline-flex items-center justify-center w-6 h-6 rounded-full cursor-pointer ${
                     item.isPinned
                       ? 'text-[var(--k-accent)] bg-[var(--k-accent-soft)]'
                       : 'text-[var(--k-ink-muted)] hover:text-[var(--k-accent)] hover:bg-[var(--k-bg-surface-3)]'
@@ -698,7 +690,7 @@ export const MemoryCardRouter: React.FC<MemoryCardRouterProps> = React.memo(({
                   data-no-press-scale="true"
                   title={t('common.delete')}
                   onClick={() => onDelete(item.id)}
-                  className="k-icon-toggle inline-flex items-center justify-center w-5 h-5 rounded-full text-[var(--k-ink-muted)] hover:text-[var(--k-danger)] hover:bg-[var(--k-danger-soft)] cursor-pointer"
+                  className="k-icon-toggle inline-flex items-center justify-center w-6 h-6 rounded-full text-[var(--k-ink-muted)] hover:text-[var(--k-danger)] hover:bg-[var(--k-danger-soft)] cursor-pointer"
                 >
                   <Trash className="w-3 h-3" />
                 </button>

@@ -248,7 +248,7 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
 
   if (!status) {
     return (
-      <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-4 text-[12.5px] text-[var(--k-ink-secondary)]">
+      <div className="py-6 text-[12.5px] text-[var(--k-ink-secondary)]">
         {t('sync.loading')}
       </div>
     );
@@ -590,12 +590,12 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
   const failedCount = status.failedDirtyCount ?? 0;
 
   return (
-    <div className="flex flex-col gap-3" data-testid="sync-settings-panel">
+    <div className="flex flex-col gap-4" data-testid="sync-settings-panel">
       {/* One-time Recovery Key banner (persisted in parent modal until acknowledged) */}
       {freshRecoveryKey ? (
         <div
           data-testid="sync-recovery-key-banner"
-          className="rounded-xl border border-[var(--k-accent)]/40 bg-[var(--k-accent)]/10 p-4 flex flex-col gap-2.5"
+          className="rounded-[16px] bg-[color-mix(in_srgb,var(--k-accent)_10%,transparent)] p-4 flex flex-col gap-3"
         >
           <div>
             <div className="text-[13.5px] font-semibold text-[var(--k-ink-primary)] flex items-center gap-1.5">
@@ -606,7 +606,7 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
               {t('sync.recovery.desc')}
             </div>
           </div>
-          <div className="rounded-lg bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] px-3 py-2.5 font-mono text-[12px] text-[var(--k-ink-primary)] select-all break-all">
+          <div className="k-well rounded-[12px] px-3.5 py-2.5 font-mono text-[12px] text-[var(--k-ink-primary)] select-all break-all">
             {freshRecoveryKey}
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -622,10 +622,10 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
                     : t('sync.recovery.copied')
                 );
               }}
-              className={`k-interactive inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-[12px] font-medium cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 h-8.5 px-3.5 text-[12px] font-semibold cursor-pointer ${
                 copiedRecovery
-                  ? 'bg-[var(--k-emerald)] text-white'
-                  : 'bg-[var(--k-accent)] text-[var(--k-ink-on-accent)]'
+                  ? 'rounded-full bg-[var(--k-emerald)] text-white shadow-sm'
+                  : 'k-cta-primary'
               }`}
             >
               {copiedRecovery ? <Check weight="bold" className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
@@ -634,7 +634,7 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
             <button
               type="button"
               onClick={() => onFreshRecoveryKeyChange(null)}
-              className="k-interactive inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[12px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
+              className="k-pill-raised inline-flex items-center gap-1.5 h-8.5 px-3.5 rounded-full text-[12px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
             >
               <span>{t('sync.recovery.doneBtn')}</span>
             </button>
@@ -650,53 +650,34 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
 
       {/* Signed out / Email confirmation */}
       {isSignedOut ? (
-        <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-4 flex flex-col gap-3">
-          <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[var(--k-accent)]/12 text-[var(--k-accent)] flex items-center justify-center shrink-0">
-              <CloudCheck className="w-5 h-5" />
-            </div>
+        <div className="max-w-[480px] w-full flex flex-col gap-4 py-1">
+          <div className="flex items-start gap-2.5">
+            <CloudCheck weight="duotone" className="w-5 h-5 text-[var(--k-accent)] shrink-0 mt-0.5" />
             <div>
-              <div className="text-[13.5px] font-medium">
+              <div className="text-[15px] font-semibold tracking-[-0.015em] text-[var(--k-ink-primary)]">
                 {t('sync.header.title')}
               </div>
-              <div className="text-[12px] text-[var(--k-ink-secondary)] mt-0.5 leading-relaxed">
+              <div className="text-[12.5px] text-[var(--k-ink-secondary)] mt-1 leading-relaxed">
                 {t('sync.header.desc')}
               </div>
             </div>
           </div>
 
           {status.state === 'awaiting_email_confirm' ? (
-            <div className="rounded-lg border border-[var(--k-amber)]/35 bg-[var(--k-amber-soft)] px-3 py-2.5 text-[12px] text-[var(--k-ink-primary)]">
+            <div className="rounded-[12px] bg-[var(--k-amber-soft)] px-3.5 py-2.5 text-[12px] text-[var(--k-ink-primary)]">
               {t('sync.confirmEmailBanner', { email: status.email || '' })}
             </div>
           ) : null}
-
-          <button
-            type="button"
-            disabled={googleBusy || authBusy}
-            data-testid="sync-google-btn"
-            onClick={() => void handleGoogleSignIn()}
-            className="k-interactive h-9.5 px-3.5 rounded-lg border border-[var(--k-border-strong)] bg-[var(--k-bg-surface-1)] hover:bg-[var(--k-bg-surface-3)] text-[var(--k-ink-primary)] text-[13px] font-medium inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-          >
-            <GoogleColorIcon className="w-4 h-4 shrink-0" />
-            <span>{googleBusy ? t('sync.googleWait') : t('sync.googleBtn')}</span>
-          </button>
-
-          <div className="flex items-center gap-2.5 text-[11px] text-[var(--k-ink-muted)]">
-            <span className="h-px flex-1 bg-[var(--k-border-hairline)]" />
-            <span>{t('sync.orEmailPass')}</span>
-            <span className="h-px flex-1 bg-[var(--k-border-hairline)]" />
-          </div>
 
           <SegmentedControl<'signup' | 'signin'>
             value={authMode}
             onChange={setAuthMode}
             size="sm"
-            fullWidth
             options={[
               { value: 'signup', label: t('sync.tab.signup') },
               { value: 'signin', label: t('sync.tab.signin') },
             ]}
+            className="self-start"
           />
 
           <form onSubmit={handleAuthSubmit} className="flex flex-col gap-2.5">
@@ -708,7 +689,7 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
               onChange={(e) => setEmail(e.target.value)}
               placeholder={t('sync.emailPlaceholder')}
               data-testid="sync-email-input"
-              className="h-9 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] px-3 text-[13px] text-[var(--k-ink-primary)] outline-none focus:border-[var(--k-accent)]"
+              className="k-well h-10 w-full max-w-[400px] rounded-[12px] px-3.5 text-[13px] text-[var(--k-ink-primary)] outline-none"
             />
             <input
               type="password"
@@ -719,39 +700,46 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
               onChange={(e) => setPassword(e.target.value)}
               placeholder={t('sync.passwordPlaceholder')}
               data-testid="sync-password-input"
-              className="h-9 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] px-3 text-[13px] text-[var(--k-ink-primary)] outline-none focus:border-[var(--k-accent)]"
+              className="k-well h-10 w-full max-w-[400px] rounded-[12px] px-3.5 text-[13px] text-[var(--k-ink-primary)] outline-none"
             />
-            <button
-              type="submit"
-              disabled={authBusy || googleBusy}
-              data-testid="sync-auth-submit"
-              className="k-interactive h-9 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[13px] font-medium cursor-pointer disabled:opacity-60"
-            >
-              {authBusy
-                ? t('common.connecting')
-                : authMode === 'signup'
-                  ? t('sync.createAccountBtn')
-                  : t('sync.signInBtn')}
-            </button>
-            {authMode === 'signup' ? (
-              <div className="text-[11.5px] text-[var(--k-ink-muted)] text-center">
-                {t('sync.noVerifyNeeded')}
-              </div>
-            ) : null}
+            <div className="flex flex-wrap items-center gap-2.5 pt-1.5">
+              <button
+                type="submit"
+                disabled={authBusy || googleBusy}
+                data-testid="sync-auth-submit"
+                className="k-cta-primary h-10 px-5 text-[13px] font-semibold cursor-pointer disabled:opacity-50 disabled:shadow-none"
+              >
+                {authBusy
+                  ? t('common.connecting')
+                  : authMode === 'signup'
+                    ? t('sync.createAccountBtn')
+                    : t('sync.signInBtn')}
+              </button>
+              <button
+                type="button"
+                disabled={googleBusy || authBusy}
+                data-testid="sync-google-btn"
+                onClick={() => void handleGoogleSignIn()}
+                className="k-pill-raised h-10 px-4 rounded-full text-[var(--k-ink-primary)] text-[13px] font-medium inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55"
+              >
+                <GoogleColorIcon className="w-4 h-4 shrink-0" />
+                <span>{googleBusy ? t('sync.googleWait') : t('sync.googleBtn')}</span>
+              </button>
+            </div>
           </form>
         </div>
       ) : null}
 
       {/* Step 2a: First-time passphrase setup */}
       {status.state === 'needs_passphrase_setup' ? (
-        <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-4 flex flex-col gap-3">
+        <div className="max-w-[440px] w-full flex flex-col gap-3.5 py-1">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <div className="text-[13.5px] font-medium flex items-center gap-1.5">
+              <div className="text-[14.5px] font-semibold flex items-center gap-1.5">
                 <LockKey className="w-4 h-4 text-[var(--k-accent)]" />
                 <span>{t('sync.setPassTitle')}</span>
               </div>
-              <div className="text-[12px] text-[var(--k-ink-secondary)] mt-0.5 leading-relaxed">
+              <div className="text-[12.5px] text-[var(--k-ink-secondary)] mt-1 leading-relaxed">
                 {t('sync.setPassDesc', { email: status.email || '', min: MIN_NEW_PASSPHRASE_LENGTH })}
               </div>
             </div>
@@ -760,7 +748,7 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
               disabled={signOutBusy || deleteBusy}
               onClick={() => setConfirmAction((prev) => (prev === 'signout' ? null : 'signout'))}
               data-testid="sync-signout-trigger"
-              className="text-[11.5px] text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] cursor-pointer shrink-0 disabled:opacity-50"
+              className="text-[12px] text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] cursor-pointer shrink-0 disabled:opacity-50"
             >
               {t('sync.signOutBtn')}
             </button>
@@ -775,7 +763,7 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
               onChange={(e) => setPassphrase(e.target.value)}
               placeholder={t('sync.passPlaceholder', { min: MIN_NEW_PASSPHRASE_LENGTH })}
               data-testid="sync-setup-passphrase-input"
-              className="h-9 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] px-3 text-[13px] text-[var(--k-ink-primary)] outline-none focus:border-[var(--k-accent)]"
+              className="k-well h-10 rounded-[12px] px-3.5 text-[13px] text-[var(--k-ink-primary)] outline-none"
             />
             <PassphraseStrengthMeter value={passphrase} />
             <input
@@ -786,30 +774,32 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
               onChange={(e) => setPassphraseConfirm(e.target.value)}
               placeholder={t('sync.repeatPassPlaceholder')}
               data-testid="sync-setup-passphrase-confirm"
-              className="h-9 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] px-3 text-[13px] text-[var(--k-ink-primary)] outline-none focus:border-[var(--k-accent)]"
+              className="k-well h-10 rounded-[12px] px-3.5 text-[13px] text-[var(--k-ink-primary)] outline-none"
             />
-            <button
-              type="submit"
-              disabled={cryptoBusy || passphrase.trim().length < MIN_NEW_PASSPHRASE_LENGTH}
-              data-testid="sync-setup-passphrase-submit"
-              className="k-interactive h-9 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[13px] font-medium cursor-pointer disabled:bg-[var(--k-bg-surface-3)] disabled:text-[var(--k-ink-muted)] disabled:cursor-default"
-            >
-              {cryptoBusy ? t('sync.cryptoCreating') : t('sync.enableE2eBtn')}
-            </button>
+            <div className="pt-1">
+              <button
+                type="submit"
+                disabled={cryptoBusy || passphrase.trim().length < MIN_NEW_PASSPHRASE_LENGTH}
+                data-testid="sync-setup-passphrase-submit"
+                className="k-cta-primary h-10 px-5 text-[13px] font-semibold cursor-pointer disabled:opacity-45 disabled:shadow-none disabled:cursor-default"
+              >
+                {cryptoBusy ? t('sync.cryptoCreating') : t('sync.enableE2eBtn')}
+              </button>
+            </div>
           </form>
         </div>
       ) : null}
 
       {/* Step 2b: Unlock existing encrypted vault on a new device */}
       {status.state === 'needs_passphrase_unlock' ? (
-        <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-4 flex flex-col gap-3">
+        <div className="max-w-[440px] w-full flex flex-col gap-3.5 py-1">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <div className="text-[13.5px] font-medium flex items-center gap-1.5">
+              <div className="text-[14.5px] font-semibold flex items-center gap-1.5">
                 <LockKey className="w-4 h-4 text-[var(--k-accent)]" />
                 <span>{t('sync.unlockTitle')}</span>
               </div>
-              <div className="text-[12px] text-[var(--k-ink-secondary)] mt-0.5 leading-relaxed">
+              <div className="text-[12.5px] text-[var(--k-ink-secondary)] mt-1 leading-relaxed">
                 {t('sync.unlockDesc', { email: status.email || '' })}
               </div>
             </div>
@@ -818,7 +808,7 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
               disabled={signOutBusy || deleteBusy}
               onClick={() => setConfirmAction((prev) => (prev === 'signout' ? null : 'signout'))}
               data-testid="sync-signout-trigger"
-              className="text-[11.5px] text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] cursor-pointer shrink-0 disabled:opacity-50"
+              className="text-[12px] text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] cursor-pointer shrink-0 disabled:opacity-50"
             >
               {t('sync.signOutBtn')}
             </button>
@@ -828,11 +818,11 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
             value={unlockMode}
             onChange={setUnlockMode}
             size="sm"
-            fullWidth
             options={[
               { value: 'passphrase', label: t('sync.mode.passphrase') },
               { value: 'recovery', label: t('sync.mode.recovery') },
             ]}
+            className="self-start"
           />
 
           <form onSubmit={handleUnlockSubmit} className="flex flex-col gap-2.5">
@@ -844,7 +834,7 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
                 onChange={(e) => setPassphrase(e.target.value)}
                 placeholder={t('sync.yourPassPlaceholder')}
                 data-testid="sync-unlock-passphrase-input"
-                className="h-9 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] px-3 text-[13px] text-[var(--k-ink-primary)] outline-none focus:border-[var(--k-accent)]"
+                className="k-well h-10 rounded-[12px] px-3.5 text-[13px] text-[var(--k-ink-primary)] outline-none"
               />
             ) : (
               <>
@@ -855,7 +845,7 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
                   onChange={(e) => setRecoveryInput(e.target.value)}
                   placeholder="KAPS-XXXX-XXXX-XXXX-…"
                   data-testid="sync-unlock-recovery-input"
-                  className="h-9 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] px-3 font-mono text-[12.5px] text-[var(--k-ink-primary)] outline-none focus:border-[var(--k-accent)]"
+                  className="k-well h-10 rounded-[12px] px-3.5 font-mono text-[12.5px] text-[var(--k-ink-primary)] outline-none"
                 />
                 <div className="grid grid-cols-2 gap-2">
                   <input
@@ -863,27 +853,29 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
                     value={recoveryNewPass}
                     onChange={(e) => setRecoveryNewPass(e.target.value)}
                     placeholder={t('sync.newPassOptional')}
-                    className="h-9 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] px-3 text-[12.5px] text-[var(--k-ink-primary)] outline-none focus:border-[var(--k-accent)]"
+                    className="k-well h-10 rounded-[12px] px-3.5 text-[12.5px] text-[var(--k-ink-primary)] outline-none"
                   />
                   <input
                     type="password"
                     value={recoveryNewPassConfirm}
                     onChange={(e) => setRecoveryNewPassConfirm(e.target.value)}
                     placeholder={t('sync.repeatNewPass')}
-                    className="h-9 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] px-3 text-[12.5px] text-[var(--k-ink-primary)] outline-none focus:border-[var(--k-accent)]"
+                    className="k-well h-10 rounded-[12px] px-3.5 text-[12.5px] text-[var(--k-ink-primary)] outline-none"
                   />
                 </div>
                 {recoveryNewPass.trim() ? <PassphraseStrengthMeter value={recoveryNewPass} /> : null}
               </>
             )}
-            <button
-              type="submit"
-              disabled={cryptoBusy}
-              data-testid="sync-unlock-submit"
-              className="k-interactive h-9 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[13px] font-medium cursor-pointer disabled:opacity-60"
-            >
-              {cryptoBusy ? t('sync.verifyingAndLoading') : t('sync.connectDeviceBtn')}
-            </button>
+            <div className="pt-1">
+              <button
+                type="submit"
+                disabled={cryptoBusy}
+                data-testid="sync-unlock-submit"
+                className="k-cta-primary h-10 px-5 text-[13px] font-semibold cursor-pointer disabled:opacity-50 disabled:shadow-none"
+              >
+                {cryptoBusy ? t('sync.verifyingAndLoading') : t('sync.connectDeviceBtn')}
+              </button>
+            </div>
           </form>
         </div>
       ) : null}
@@ -891,28 +883,28 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
       {/* Active synced / offline / error dashboard */}
       {isActive ? (
         <>
-          <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-4 flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+          <div className="k-settings-section p-4 flex flex-col gap-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <span
+                  className={`mt-0.5 shrink-0 ${
                     status.state === 'error'
-                      ? 'bg-[var(--k-danger-soft)] text-[var(--k-danger)]'
+                      ? 'text-[var(--k-danger)]'
                       : status.state === 'offline'
-                        ? 'bg-[var(--k-amber-soft)] text-[var(--k-amber)]'
-                        : 'bg-[var(--k-emerald-soft)] text-[var(--k-emerald)]'
+                        ? 'text-[var(--k-amber)]'
+                        : 'text-[var(--k-emerald)]'
                   }`}
                 >
                   {status.state === 'offline' ? (
-                    <CloudSlash className="w-5 h-5" />
+                    <CloudSlash weight="duotone" className="w-5 h-5" />
                   ) : status.state === 'error' ? (
-                    <CloudWarning className="w-5 h-5" />
+                    <CloudWarning weight="duotone" className="w-5 h-5" />
                   ) : (
-                    <CloudCheck className="w-5 h-5" />
+                    <CloudCheck weight="duotone" className="w-5 h-5" />
                   )}
-                </div>
+                </span>
                 <div className="min-w-0">
-                  <div className="text-[13.5px] font-medium flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                  <div className="text-[14px] font-semibold flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span>
                       {status.state === 'syncing'
                         ? t('sync.state.syncing')
@@ -923,7 +915,7 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
                             : t('sync.state.active')}
                     </span>
                     {status.realtimeConnected ? (
-                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[var(--k-emerald-soft)] text-[var(--k-emerald)] text-[10.5px] font-medium whitespace-nowrap shrink-0">
+                      <span className="text-[11.5px] font-medium text-[var(--k-emerald)] whitespace-nowrap shrink-0">
                         {t('sync.realtimeBadge')}
                       </span>
                     ) : null}
@@ -940,14 +932,14 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   disabled={reconcileBusy || syncBusy || status.state === 'syncing'}
                   onClick={() => void handleReconcileFull()}
                   data-testid="sync-reconcile-btn"
                   title={t('sync.reconcileTitle')}
-                  className="k-interactive inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-[var(--k-border-strong)] bg-[var(--k-bg-surface-1)] text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-3)] text-[12px] font-medium cursor-pointer shrink-0 disabled:opacity-60"
+                  className="k-pill-raised inline-flex items-center gap-1.5 h-8.5 px-3 rounded-full text-[var(--k-ink-primary)] text-[12px] font-medium cursor-pointer shrink-0 disabled:opacity-55"
                 >
                   <ShieldCheck className={`w-3.5 h-3.5 text-[var(--k-accent)] ${reconcileBusy ? 'animate-pulse' : ''}`} />
                   <span>{reconcileBusy ? t('sync.reconcileBusy') : t('sync.reconcileBtn')}</span>
@@ -957,7 +949,7 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
                   disabled={syncBusy || reconcileBusy || status.state === 'syncing'}
                   onClick={() => void handleSyncNow()}
                   data-testid="sync-now-btn"
-                  className="k-interactive inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12px] font-medium cursor-pointer shrink-0 disabled:opacity-60"
+                  className="k-cta-primary inline-flex items-center gap-1.5 h-8.5 px-4 text-[12px] font-semibold cursor-pointer shrink-0 disabled:opacity-50 disabled:shadow-none"
                 >
                   <ArrowsClockwise
                     className={`w-3.5 h-3.5 ${syncBusy || status.state === 'syncing' ? 'animate-spin' : ''}`}
@@ -970,7 +962,7 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
             {failedCount > 0 ? (
               <div
                 data-testid="sync-failed-dirty-warning"
-                className="flex items-center justify-between gap-2 rounded-lg border border-[var(--k-amber)]/35 bg-[var(--k-amber-soft)] px-3 py-2 text-[12px] text-[var(--k-amber)]"
+                className="flex items-center justify-between gap-2 rounded-[12px] bg-[var(--k-amber-soft)] px-3.5 py-2.5 text-[12px] text-[var(--k-amber)]"
               >
                 <span className="inline-flex items-center gap-1.5">
                   <WarningCircle weight="fill" className="w-4 h-4 shrink-0" />
@@ -980,12 +972,12 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
             ) : null}
 
             {status.error ? (
-              <div className="rounded-lg border border-[var(--k-danger)]/35 bg-[var(--k-danger-soft)] px-3 py-2 text-[12px] text-[var(--k-danger)]">
+              <div className="rounded-[12px] bg-[var(--k-danger-soft)] px-3.5 py-2.5 text-[12px] text-[var(--k-danger)]">
                 {status.error}
               </div>
             ) : null}
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--k-border-hairline)] text-[12px] text-[var(--k-ink-secondary)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[12px] text-[var(--k-ink-secondary)]">
               <span className="inline-flex items-center gap-1.5 k-tabular">
                 <CheckCircle className="w-3.5 h-3.5 text-[var(--k-emerald)]" />
                 <span>
@@ -995,7 +987,7 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
                     : ''}
                 </span>
               </span>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   disabled={regenBusy}
@@ -1037,7 +1029,7 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
             {showChangePass ? (
               <form
                 onSubmit={handleChangePassphrase}
-                className="pt-2 border-t border-[var(--k-border-hairline)] flex flex-col gap-2"
+                className="pt-2 flex flex-col gap-2 max-w-[440px]"
               >
                 <div className="text-[12px] text-[var(--k-ink-secondary)]">
                   {t('sync.changePassNote')}
@@ -1048,7 +1040,7 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
                   value={curPassDraft}
                   onChange={(e) => setCurPassDraft(e.target.value)}
                   placeholder={t('sync.currentPassPh')}
-                  className="h-8 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] px-2.5 text-[12.5px] text-[var(--k-ink-primary)] outline-none focus:border-[var(--k-accent)]"
+                  className="k-well h-9 rounded-[11px] px-3 text-[12.5px] text-[var(--k-ink-primary)] outline-none"
                 />
                 <div className="grid grid-cols-2 gap-2">
                   <input
@@ -1058,7 +1050,7 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
                     value={newPassDraft}
                     onChange={(e) => setNewPassDraft(e.target.value)}
                     placeholder={t('sync.newPassMinPh', { min: MIN_NEW_PASSPHRASE_LENGTH })}
-                    className="h-8 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] px-2.5 text-[12.5px] text-[var(--k-ink-primary)] outline-none focus:border-[var(--k-accent)]"
+                    className="k-well h-9 rounded-[11px] px-3 text-[12.5px] text-[var(--k-ink-primary)] outline-none"
                   />
                   <input
                     type="password"
@@ -1067,15 +1059,15 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
                     value={newPassConfirmDraft}
                     onChange={(e) => setNewPassConfirmDraft(e.target.value)}
                     placeholder={t('sync.repeatNewPass')}
-                    className="h-8 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] px-2.5 text-[12.5px] text-[var(--k-ink-primary)] outline-none focus:border-[var(--k-accent)]"
+                    className="k-well h-9 rounded-[11px] px-3 text-[12.5px] text-[var(--k-ink-primary)] outline-none"
                   />
                 </div>
                 <PassphraseStrengthMeter value={newPassDraft} />
-                <div className="flex justify-end">
+                <div className="flex justify-start pt-0.5">
                   <button
                     type="submit"
                     disabled={changePassBusy || newPassDraft.trim().length < MIN_NEW_PASSPHRASE_LENGTH}
-                    className="k-interactive h-8 px-3 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12px] font-medium cursor-pointer disabled:opacity-60"
+                    className="k-pill-raised h-8.5 px-4 rounded-full text-[12px] font-semibold text-[var(--k-ink-primary)] cursor-pointer disabled:opacity-45"
                   >
                     {changePassBusy ? t('common.updating') : t('sync.saveNewPassBtn')}
                   </button>
@@ -1086,28 +1078,28 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
 
           {/* Connected devices roster */}
           {status.devices.length > 0 ? (
-            <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-4 flex flex-col gap-2">
-              <div className="text-[12.5px] font-medium text-[var(--k-ink-primary)]">
+            <div className="k-settings-section p-4 flex flex-col gap-2">
+              <div className="k-tabular text-[13px] font-semibold text-[var(--k-ink-primary)]">
                 {t('sync.devicesHeading', { count: status.devices.length })}
               </div>
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-2 pt-0.5">
                 {status.devices.map((dev) => (
                   <div
                     key={dev.deviceId}
-                    className="flex items-center justify-between gap-2 rounded-lg bg-[var(--k-bg-surface-1)]/70 border border-[var(--k-border-hairline)] px-3 py-2"
+                    className="flex items-center justify-between gap-2 py-1"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <PlatformIcon platform={dev.platform} />
                       <div className="min-w-0">
-                        <div className="text-[12.5px] font-medium text-[var(--k-ink-primary)] truncate flex items-center gap-1.5">
+                        <div className="text-[13px] font-medium text-[var(--k-ink-primary)] truncate flex items-center gap-2">
                           <span className="truncate">{dev.deviceName}</span>
                           {dev.isCurrent ? (
-                            <span className="px-1.5 py-0.5 rounded bg-[var(--k-accent)]/15 text-[var(--k-accent)] text-[10px] font-medium shrink-0">
+                            <span className="text-[11px] font-medium text-[var(--k-accent)] shrink-0">
                               {t('sync.thisDevice')}
                             </span>
                           ) : null}
                         </div>
-                        <div className="text-[11px] text-[var(--k-ink-muted)]">
+                        <div className="k-tabular text-[11.5px] text-[var(--k-ink-muted)]">
                           {t('sync.deviceActivity', {
                             platform: platformLabel(dev.platform, t),
                             when: formatLastSeenIso(dev.lastSeenAt, t, dateLocale),
@@ -1126,12 +1118,12 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
       {status.userId && confirmAction === 'signout' ? (
         <div
           data-testid="sync-signout-confirm-card"
-          className="rounded-xl border border-[var(--k-warning)]/40 bg-[var(--k-warning)]/10 p-3.5 flex flex-col gap-2.5"
+          className="rounded-[14px] bg-[color-mix(in_srgb,var(--k-amber)_10%,transparent)] p-4 flex flex-col gap-3"
         >
-          <div className="flex items-start gap-2 text-[12.5px]">
-            <WarningCircle className="w-4 h-4 text-[var(--k-warning)] shrink-0 mt-0.5" />
+          <div className="flex items-start gap-2.5 text-[12.5px]">
+            <WarningCircle weight="fill" className="w-4 h-4 text-[var(--k-amber)] shrink-0 mt-0.5" />
             <div>
-              <div className="font-medium text-[var(--k-ink-primary)]">
+              <div className="font-semibold text-[var(--k-ink-primary)]">
                 {t('sync.signOutConfirmTitle')}
               </div>
               <div className="text-[11.5px] text-[var(--k-ink-secondary)] mt-0.5 leading-relaxed">
@@ -1144,7 +1136,7 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
               type="button"
               disabled={exportBackupBusy || signOutBusy}
               onClick={() => void handleExportBackupBeforeSignOut()}
-              className="h-8 px-3 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[12px] font-medium text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer disabled:opacity-50"
+              className="k-pill-raised h-8.5 px-3 rounded-full text-[12px] font-medium text-[var(--k-ink-primary)] cursor-pointer disabled:opacity-50"
             >
               {t('sync.signOutExportFirstBtn')}
             </button>
@@ -1152,7 +1144,7 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
               type="button"
               disabled={signOutBusy}
               onClick={() => setConfirmAction(null)}
-              className="h-8 px-3 rounded-lg border border-[var(--k-border-hairline)] text-[12px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer disabled:opacity-50"
+              className="k-pill-raised h-8.5 px-3 rounded-full text-[12px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer disabled:opacity-50"
             >
               {t('common.cancel')}
             </button>
@@ -1161,7 +1153,7 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
               disabled={signOutBusy}
               onClick={() => void handleSignOut()}
               data-testid="sync-signout-confirm-btn"
-              className="h-8 px-3 rounded-lg bg-[var(--k-danger)] text-white text-[12px] font-medium cursor-pointer hover:opacity-90 disabled:opacity-50"
+              className="h-8.5 px-3.5 rounded-full bg-[var(--k-danger)] text-white text-[12px] font-semibold cursor-pointer hover:brightness-110 disabled:opacity-50"
             >
               {t('sync.signOutConfirmBtn')}
             </button>
@@ -1172,12 +1164,12 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
       {status.userId && confirmAction === 'delete' ? (
         <div
           data-testid="sync-delete-account-confirm-card"
-          className="rounded-xl border border-[var(--k-danger)]/45 bg-[var(--k-danger)]/10 p-3.5 flex flex-col gap-2.5"
+          className="rounded-[14px] bg-[color-mix(in_srgb,var(--k-danger)_12%,transparent)] p-4 flex flex-col gap-3"
         >
-          <div className="flex items-start gap-2 text-[12.5px]">
-            <WarningCircle className="w-4 h-4 text-[var(--k-danger)] shrink-0 mt-0.5" />
+          <div className="flex items-start gap-2.5 text-[12.5px]">
+            <WarningCircle weight="fill" className="w-4 h-4 text-[var(--k-danger)] shrink-0 mt-0.5" />
             <div>
-              <div className="font-medium text-[var(--k-ink-primary)]">
+              <div className="font-semibold text-[var(--k-ink-primary)]">
                 {t('sync.deleteAccountConfirmTitle')}
               </div>
               <div className="text-[11.5px] text-[var(--k-ink-secondary)] mt-0.5 leading-relaxed">
@@ -1190,7 +1182,7 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
               type="button"
               disabled={deleteBusy}
               onClick={() => setConfirmAction(null)}
-              className="h-8 px-3 rounded-lg border border-[var(--k-border-hairline)] text-[12px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer disabled:opacity-50"
+              className="k-pill-raised h-8.5 px-3 rounded-full text-[12px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer disabled:opacity-50"
             >
               {t('common.cancel')}
             </button>
@@ -1199,7 +1191,7 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
               disabled={deleteBusy}
               onClick={() => void handleDeleteAccount()}
               data-testid="sync-delete-account-confirm-btn"
-              className="h-8 px-3 rounded-lg bg-[var(--k-danger)] text-white text-[12px] font-medium cursor-pointer hover:opacity-90 disabled:opacity-50"
+              className="h-8.5 px-3.5 rounded-full bg-[var(--k-danger)] text-white text-[12px] font-semibold cursor-pointer hover:brightness-110 disabled:opacity-50"
             >
               {t('sync.deleteAccountConfirmBtn')}
             </button>
@@ -1207,60 +1199,58 @@ export const SyncSettingsPanel: React.FC<SyncSettingsPanelProps> = ({
         </div>
       ) : null}
 
-      {/* Progressive disclosure: Optional custom sync server (zero technical brand jargon) */}
-      <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-4 py-3">
+      {/* Progressive disclosure: Optional custom sync server (zero extra card box when collapsed) */}
+      <div className="pt-1">
         <button
           type="button"
           onClick={() => setShowCustomServer((v) => !v)}
-          className="w-full flex items-center justify-between text-[12px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
+          className="inline-flex items-center gap-2 text-[12px] text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] cursor-pointer transition-colors"
         >
-          <span className="inline-flex items-center gap-1.5">
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>
-              {status.hasCustomServer
-                ? t('sync.customServerActive', { url: status.supabaseUrl })
-                : t('sync.customServerDefault')}
-            </span>
+          <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+          <span>
+            {status.hasCustomServer
+              ? t('sync.customServerActive', { url: status.supabaseUrl })
+              : t('sync.customServerDefault')}
           </span>
-          <span className="text-[11px] text-[var(--k-ink-muted)]">
+          <span className="text-[11.5px] text-[var(--k-ink-secondary)]">
             {showCustomServer ? t('common.hide') : t('common.edit')}
           </span>
         </button>
 
         {showCustomServer ? (
-          <form onSubmit={handleSaveCustomServer} className="mt-3 flex flex-col gap-2">
+          <form onSubmit={handleSaveCustomServer} className="mt-3 max-w-[400px] flex flex-col gap-2">
             <input
               type="url"
               value={customUrl}
               onChange={(e) => setCustomUrl(e.target.value)}
               placeholder={t('sync.serverUrlPlaceholder')}
-              className="h-8 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] px-2.5 text-[12px] text-[var(--k-ink-primary)] outline-none focus:border-[var(--k-accent)]"
+              className="k-well h-9 rounded-[11px] px-3 text-[12.5px] text-[var(--k-ink-primary)] outline-none"
             />
             <input
               type="password"
               value={customKey}
               onChange={(e) => setCustomKey(e.target.value)}
               placeholder={t('sync.serverKeyPlaceholder')}
-              className="h-8 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] px-2.5 text-[12px] text-[var(--k-ink-primary)] outline-none focus:border-[var(--k-accent)]"
+              className="k-well h-9 rounded-[11px] px-3 text-[12.5px] text-[var(--k-ink-primary)] outline-none"
             />
-            <div className="flex justify-end gap-2">
+            <div className="flex items-center gap-2 pt-0.5">
+              <button
+                type="submit"
+                disabled={savingServer}
+                className="k-pill-raised h-8.5 px-4 rounded-full text-[12px] font-semibold text-[var(--k-ink-primary)] cursor-pointer disabled:opacity-50"
+              >
+                {savingServer ? t('common.saving') : t('common.save')}
+              </button>
               {status.hasCustomServer ? (
                 <button
                   type="button"
                   disabled={savingServer}
                   onClick={() => void handleResetServer()}
-                  className="h-8 px-3 rounded-lg border border-[var(--k-border-hairline)] text-[12px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer disabled:opacity-50"
+                  className="k-interactive h-8.5 px-3 rounded-full text-[12px] text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] cursor-pointer disabled:opacity-50"
                 >
                   {t('common.reset')}
                 </button>
               ) : null}
-              <button
-                type="submit"
-                disabled={savingServer}
-                className="k-interactive h-8 px-3 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12px] font-medium cursor-pointer disabled:opacity-60"
-              >
-                {savingServer ? t('common.saving') : t('common.save')}
-              </button>
             </div>
           </form>
         ) : null}

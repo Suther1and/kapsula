@@ -6,7 +6,7 @@ import {
   Check,
   CloudCheck,
   Moon,
-  Sparkle,
+  NotePencil,
   Sun,
 } from '@phosphor-icons/react';
 import { toast } from 'sonner';
@@ -158,14 +158,14 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
         {/* Top brand bar + instant language switcher + step dots + Skip */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-xl bg-[var(--k-accent-soft)] text-[var(--k-accent)] flex items-center justify-center shrink-0">
+            <div className="k-well w-9 h-9 rounded-[12px] text-[var(--k-accent)] flex items-center justify-center shrink-0">
               <KapsulaEmblem size={18} />
             </div>
             <div className="min-w-0">
               <div className="k-display text-[15px] font-semibold leading-tight text-[var(--k-ink-primary)] truncate">
                 {t('onboarding.title')}
               </div>
-              <div className="text-[11.5px] text-[var(--k-ink-muted)]">
+              <div className="k-tabular text-[11.5px] text-[var(--k-ink-muted)]">
                 {t('onboarding.stepOf', { current: step + 1, total: 3 })}
               </div>
             </div>
@@ -234,17 +234,17 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                     type="button"
                     data-testid="onboarding-clean-slate-btn"
                     onClick={() => setSelectedOrbitIds([])}
-                    className={`k-interactive h-7.5 px-2.5 rounded-lg border text-[11.5px] font-medium cursor-pointer shrink-0 ${
+                    className={`h-8 px-3 rounded-[10px] text-[11.5px] font-medium cursor-pointer shrink-0 ${
                       selectedOrbitIds.length === 0
-                        ? 'border-[var(--k-accent)] bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
-                        : 'border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
+                        ? 'k-well text-[var(--k-accent)]'
+                        : 'k-pill-raised text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
                     }`}
                   >
                     {t('onboarding.step1.blankBtn')}
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {presets.orbits.map((orb) => {
                     const selected = selectedOrbitIds.includes(orb.id);
                     return (
@@ -253,15 +253,15 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                         type="button"
                         data-testid={`onboarding-orbit-${orb.id}`}
                         onClick={() => toggleOrbit(orb.id)}
-                        className={`k-interactive flex items-start gap-2.5 rounded-xl border p-3 text-left cursor-pointer ${
+                        className={`flex items-start gap-2.5 rounded-[16px] p-3 text-left cursor-pointer transition-[background-color,box-shadow] duration-150 ${
                           selected
-                            ? 'border-[var(--k-accent)] bg-[var(--k-accent-soft)]/55'
-                            : 'border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/70 hover:border-[var(--k-border-strong)]'
+                            ? 'bg-[color-mix(in_srgb,var(--k-accent)_10%,var(--well))] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--k-accent)_38%,transparent)]'
+                            : 'bg-[color-mix(in_srgb,var(--well)_48%,transparent)] hover:bg-[color-mix(in_srgb,var(--well)_76%,transparent)]'
                         }`}
                       >
                         <span
-                          className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5"
-                          style={{ backgroundColor: `${orb.color}22` }}
+                          className="w-7.5 h-7.5 rounded-[10px] flex items-center justify-center shrink-0 mt-0.5"
+                          style={{ backgroundColor: `${orb.color}1e` }}
                         >
                           <SectionIcon name={orb.icon} color={orb.color} className="w-4 h-4" />
                         </span>
@@ -271,10 +271,10 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                               {orb.name}
                             </span>
                             <span
-                              className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                              className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 transition-colors ${
                                 selected
-                                  ? 'bg-[var(--k-accent)] border-[var(--k-accent)] text-[var(--k-ink-on-accent)]'
-                                  : 'border-[var(--k-border-strong)]'
+                                  ? 'bg-[var(--k-accent)] text-[var(--k-ink-on-accent)]'
+                                  : 'bg-[var(--k-bg-surface-3)]/70'
                               }`}
                             >
                               {selected ? <Check weight="bold" className="w-2.5 h-2.5" /> : null}
@@ -289,9 +289,9 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                   })}
                 </div>
 
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-3.5 py-2.5">
+                <div className="k-settings-section flex items-center justify-between gap-3 px-4 py-3">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <Sparkle weight="duotone" className="w-4.5 h-4.5 text-[var(--k-accent)] shrink-0" />
+                    <NotePencil weight="duotone" className="w-4.5 h-4.5 text-[var(--k-accent)] shrink-0" />
                     <div className="min-w-0">
                       <div className="text-[12.5px] font-medium text-[var(--k-ink-primary)]">
                         {t('onboarding.step1.welcomeTitle')}
@@ -325,7 +325,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-4 py-3">
+                <div className="k-settings-section flex items-center justify-between gap-3 px-4 py-3">
                   <span className="text-[13px] font-medium">{t('onboarding.step2.themeLabel')}</span>
                   <SegmentedControl<ThemeMode>
                     value={theme}
@@ -337,7 +337,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                   />
                 </div>
 
-                <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-4 space-y-2.5">
+                <div className="k-settings-section p-4 space-y-2.5">
                   <div className="text-[12.5px] font-medium text-[var(--k-ink-primary)]">
                     {t('onboarding.step2.accent')}
                   </div>
@@ -358,24 +358,24 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                               accentHex: preset.swatchDark,
                             })
                           }
-                          className={`k-interactive flex items-center gap-2 h-8.5 px-2.5 rounded-xl border cursor-pointer min-w-0 ${
+                          className={`flex items-center gap-2 h-9 px-3 rounded-[11px] cursor-pointer min-w-0 transition-colors ${
                             active
-                              ? 'border-[var(--k-accent)] bg-[var(--k-accent-soft)] text-[var(--k-ink-primary)] font-medium'
-                              : 'border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[var(--k-ink-secondary)] hover:border-[var(--k-border-strong)]'
+                              ? 'bg-[var(--k-accent-soft)] text-[var(--k-ink-primary)] font-semibold'
+                              : 'bg-transparent text-[var(--k-ink-secondary)] hover:bg-[var(--k-bg-surface-2)] hover:text-[var(--k-ink-primary)]'
                           }`}
                         >
                           <span
                             className="w-3.5 h-3.5 rounded-full shrink-0"
                             style={{ backgroundColor: swatch }}
                           />
-                          <span className="text-[12px]">{preset.label}</span>
+                          <span className="text-[12px] truncate">{preset.label}</span>
                         </button>
                       );
                     })}
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-4 space-y-2.5">
+                <div className="k-settings-section p-4 space-y-2.5">
                   <div className="text-[12.5px] font-medium text-[var(--k-ink-primary)]">
                     {t('onboarding.step2.bgPalette')}
                   </div>
@@ -396,14 +396,14 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                               bgLightness: preset.bgLightness,
                             })
                           }
-                          className={`k-interactive flex items-center gap-2 px-2.5 py-2 rounded-xl border text-left cursor-pointer ${
+                          className={`flex items-center gap-2 px-3 py-2 rounded-[11px] text-left cursor-pointer transition-colors ${
                             active
-                              ? 'border-[var(--k-accent)] bg-[var(--k-accent-soft)] text-[var(--k-ink-primary)]'
-                              : 'border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[var(--k-ink-secondary)] hover:border-[var(--k-border-strong)]'
+                              ? 'bg-[var(--k-accent-soft)] text-[var(--k-ink-primary)] font-semibold'
+                              : 'bg-transparent text-[var(--k-ink-secondary)] hover:bg-[var(--k-bg-surface-2)] hover:text-[var(--k-ink-primary)]'
                           }`}
                         >
                           <span
-                            className="w-4 h-4 rounded-full shrink-0 border border-[var(--k-border-strong)]"
+                            className="w-4 h-4 rounded-full shrink-0 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.2)]"
                             style={{ backgroundColor: preset.previewHex }}
                           />
                           <span className="text-[12px] font-medium truncate">{label}</span>
@@ -422,11 +422,9 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                 transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
                 className="flex flex-col items-center text-center py-6 gap-4"
               >
-                <div className="w-14 h-14 rounded-2xl bg-[var(--k-accent-soft)] text-[var(--k-accent)] flex items-center justify-center">
-                  <CloudCheck weight="duotone" className="w-8 h-8" />
-                </div>
+                <CloudCheck weight="duotone" className="w-12 h-12 text-[var(--k-accent)]" />
                 <div className="space-y-1.5 max-w-[440px]">
-                  <div className="text-[16px] font-semibold text-[var(--k-ink-primary)]">
+                  <div className="text-[16.5px] font-semibold text-[var(--k-ink-primary)]">
                     {t('onboarding.step3.title')}
                   </div>
                   <p className="m-0 text-[13px] leading-relaxed text-[var(--k-ink-secondary)]">
@@ -440,7 +438,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                     data-testid="onboarding-connect-sync-btn"
                     disabled={busy}
                     onClick={() => void handleFinish(true)}
-                    className="k-interactive h-10 px-5 rounded-xl bg-[var(--k-accent)] hover:bg-[var(--k-accent-hover)] text-[var(--k-ink-on-accent)] text-[13px] font-medium inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 w-full sm:w-auto"
+                    className="k-cta-primary h-10 px-5 text-[13px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55 w-full sm:w-auto"
                   >
                     <CloudCheck className="w-4 h-4" />
                     <span>{t('onboarding.step3.connectSync')}</span>
@@ -450,7 +448,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                     data-testid="onboarding-start-local-btn"
                     disabled={busy}
                     onClick={() => void handleFinish(false)}
-                    className="k-interactive h-10 px-5 rounded-xl border border-[var(--k-border-strong)] bg-[var(--k-bg-surface-2)] hover:bg-[var(--k-bg-surface-3)] text-[var(--k-ink-primary)] text-[13px] font-medium cursor-pointer disabled:opacity-60 w-full sm:w-auto"
+                    className="k-pill-raised h-10 px-5 rounded-full text-[var(--k-ink-primary)] text-[13px] font-medium cursor-pointer disabled:opacity-55 w-full sm:w-auto"
                   >
                     {t('onboarding.step3.startLocal')}
                   </button>
@@ -461,18 +459,18 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
         </div>
 
         {/* Footer Navigation */}
-        <div className="flex items-center justify-between pt-3 border-t border-[var(--k-border-hairline)]">
+        <div className="flex items-center justify-between pt-2">
           {step > 0 ? (
             <button
               type="button"
               onClick={() => setStep((s) => (s === 2 ? 1 : 0))}
-              className="k-interactive inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[12.5px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
+              className="k-pill-raised inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-[12.5px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>{t('common.back')}</span>
             </button>
           ) : (
-            <span className="text-[11.5px] text-[var(--k-ink-muted)]">
+            <span className="k-tabular text-[11.5px] text-[var(--k-ink-muted)]">
               {selectedOrbitIds.length > 0
                 ? t('onboarding.step1.selectedCount', { count: selectedOrbitIds.length })
                 : t('onboarding.step1.blankStatus')}
@@ -485,7 +483,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               autoFocus
               data-testid="onboarding-next-btn"
               onClick={() => setStep((s) => (s === 0 ? 1 : 2))}
-              className="k-interactive inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-[var(--k-accent)] hover:bg-[var(--k-accent-hover)] text-[var(--k-ink-on-accent)] text-[13px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-[var(--k-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--k-bg-surface-1)] cursor-pointer"
+              className="k-cta-primary inline-flex items-center gap-1.5 h-9 px-4.5 text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[var(--k-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--k-bg-surface-1)] cursor-pointer"
             >
               <span>{t('common.next')}</span>
               <ArrowRight className="w-3.5 h-3.5" />

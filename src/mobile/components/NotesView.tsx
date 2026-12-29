@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
+import { LayoutGroup, motion } from 'motion/react';
 import {
   CheckSquare,
   Copy,
@@ -18,6 +18,7 @@ import { stripLeadingTitle } from '@renderer/lib/format';
 import { useMobileI18n } from '../lib/mobile-i18n';
 import { filterItemsByQuery, stripMobileInlineMarkdown } from '../lib/mobile-helpers';
 import { mobileBridge } from '../native/bridge';
+import { SLIDE_SONA, SPRING_SONA } from './motion-primitives';
 import { ItemActionSheet, type ActionSheetEntry } from './ItemActionSheet';
 import {
   DRAFT_NOTE_ID,
@@ -157,8 +158,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
   onDeleteNote,
 }) => {
   const { t, formatDateCompact } = useMobileI18n();
-  const prefersReduced = useReducedMotion();
-  const [scope, setScope] = useState<'dedicated' | 'all_text'>('dedicated');
+  const [scope, setScope] = useState<'dedicated' | 'all_text'>('all_text');
   const [actionNote, setActionNote] = useState<VaultItem | null>(null);
   const [orbitPickerNote, setOrbitPickerNote] = useState<VaultItem | null>(null);
   const activeNoteIdRef = useRef(activeNoteId);
@@ -316,33 +316,54 @@ export const NotesView: React.FC<NotesViewProps> = ({
     onSelectNoteRef.current(null);
   }, []);
 
-  const showListPane = isExpanded || !activeNote;
-  const showEditorPane = isExpanded || Boolean(activeNote);
+  const listVisible = isExpanded || !activeNote;
+  const editorVisible = isExpanded || Boolean(activeNote);
 
   return (
-    <div data-testid="mobile-notes-view" className="flex h-full min-h-0">
-      {/* Left / Compact Notes List */}
-      <div
+    <div data-testid="mobile-notes-view" className="relative flex h-full min-h-0 overflow-hidden">
+      {/* Left / Compact Notes List — slides softly away on compact open, stays clean & borderless on Fold */}
+      <motion.div
         data-testid="notes-list-pane"
+        initial={false}
+        animate={
+          isExpanded
+            ? { x: 0, opacity: 1, scale: 1, visibility: 'visible' as const }
+            : listVisible
+              ? { x: 0, opacity: 1, scale: 1, visibility: 'visible' as const }
+              : {
+                  x: -28,
+                  opacity: 0,
+                  scale: 0.985,
+                  transitionEnd: { visibility: 'hidden' as const },
+                }
+        }
+        transition={SLIDE_SONA}
+        aria-hidden={!listVisible}
         style={
           isExpanded && hingeListWidthPx
             ? { width: `${Math.max(240, Math.min(420, hingeListWidthPx))}px` }
             : undefined
         }
-        className={`${showListPane ? 'flex' : 'hidden'} flex-col h-full min-h-0 ${
+        className={`flex flex-col h-full min-h-0 ${
+          listVisible ? 'pointer-events-auto' : 'pointer-events-none'
+        } ${
           isExpanded
-            ? `${hingeListWidthPx ? '' : 'w-[285px] lg:w-[320px]'} shrink-0 border-r border-[var(--k-border-hairline)] bg-[var(--k-bg-rail)]`
-            : 'flex-1 min-w-0'
+            ? `relative ${hingeListWidthPx ? '' : 'w-[292px] lg:w-[316px]'} shrink-0 bg-transparent`
+            : 'absolute inset-0 w-full bg-transparent'
         }`}
       >
-        <div className="px-3.5 pt-2.5 pb-2 space-y-2 border-b border-[var(--k-border-hairline)] shrink-0">
-          <div className="flex items-center justify-between gap-2">
+        <div className="px-3.5 pt-2 pb-1.5 space-y-1.5 shrink-0">
+          <div className="flex items-center justify-between gap-2 min-w-0">
             <LayoutGroup id="k-notes-scope-toggle">
-              <div className="inline-flex p-0.5 rounded-xl bg-[var(--k-seg-track-bg)] border border-[var(--k-seg-track-border)]">
+              <div
+                role="tablist"
+                aria-label={t('nav.notes')}
+                className="inline-flex items-center gap-0.5 min-w-0 overflow-x-auto k-no-scrollbar"
+              >
                 {(
                   [
-                    { id: 'dedicated', label: t('notes.modeDedicated') },
                     { id: 'all_text', label: t('notes.modeAllText') },
+                    { id: 'dedicated', label: t('notes.modeDedicated') },
                   ] as const
                 ).map((s) => {
                   const active = scope === s.id;
@@ -350,24 +371,25 @@ export const NotesView: React.FC<NotesViewProps> = ({
                     <button
                       key={s.id}
                       type="button"
+                      role="tab"
+                      aria-selected={active}
                       onClick={() => {
                         mobileBridge.haptic('light');
                         setScope(s.id);
                       }}
-                      className={`relative px-2.5 py-1 rounded-[10px] text-[12px] transition-colors ${
-                        active ? 'font-semibold text-[var(--k-ink-primary)]' : 'font-medium text-[var(--k-ink-muted)]'
+                      className={`relative inline-flex items-center justify-center min-h-11 ${
+                        isExpanded ? 'px-3 text-[13.5px]' : 'px-3.5 text-[14px]'
+                      } rounded-[15px] whitespace-nowrap shrink-0 transition-colors ${
+                        active
+                          ? 'font-bold text-[var(--ink)]'
+                          : 'font-semibold text-[var(--ink-2)] hover:text-[var(--ink)]'
                       }`}
                     >
                       {active ? (
                         <motion.span
                           layoutId="k-notes-scope-pill"
-                          style={{ borderRadius: 10 }}
-                          transition={
-                            prefersReduced
-                              ? { duration: 0.01 }
-                              : { type: 'spring', stiffness: 560, damping: 38, mass: 0.65 }
-                          }
-                          className="pointer-events-none absolute inset-0 bg-[var(--k-seg-thumb-bg)] border border-[var(--k-seg-thumb-border)] shadow-[var(--k-seg-thumb-shadow)]"
+                          transition={SPRING_SONA}
+                          className="pointer-events-none absolute inset-0 rounded-[15px] k-well"
                         />
                       ) : null}
                       <span className="relative z-10">{s.label}</span>
@@ -381,66 +403,83 @@ export const NotesView: React.FC<NotesViewProps> = ({
               type="button"
               data-testid="notes-create-btn"
               onClick={handleNewNote}
-              className="k-tap inline-flex items-center gap-1 px-3 h-8 rounded-xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12.5px] font-semibold"
+              aria-label={t('notes.newFull')}
+              title={t('notes.newFull')}
+              className="k-tap inline-flex items-center justify-center gap-1 px-2.5 min-h-11 h-11 rounded-[13px] text-[13.5px] font-semibold text-[var(--accent)] hover:bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] shrink-0 whitespace-nowrap"
             >
-              <Plus weight="bold" className="w-3.5 h-3.5" />
-              {t('notes.newShort')}
+              <Plus weight="bold" className="w-4 h-4 shrink-0" />
+              {!isExpanded ? <span>{t('notes.newShort')}</span> : null}
             </button>
           </div>
 
           {orbits.length > 0 ? (
-            <div className="flex items-center gap-1.5 overflow-x-auto k-no-scrollbar k-scroll-fade-r pr-4 pb-0.5">
+            <div className="flex items-center overflow-x-auto k-no-scrollbar k-scroll-fade-r pr-5 -mx-0.5 px-0.5">
               <button
                 type="button"
-                onClick={() => onSelectOrbit(null)}
-                className={`k-tap px-2.5 py-1 rounded-xl text-[11.5px] font-medium shrink-0 border ${
-                  selectedOrbitId === null
-                    ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-accent)]'
-                    : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
-                }`}
+                aria-pressed={selectedOrbitId === null}
+                onClick={() => {
+                  mobileBridge.haptic('light');
+                  onSelectOrbit(null);
+                }}
+                className="k-feed-filter"
               >
                 {t('notes.allOrbits')}
               </button>
-              {orbits.map((orbit) => (
-                <button
-                  key={orbit.id}
-                  type="button"
-                  onClick={() => onSelectOrbit(selectedOrbitId === orbit.id ? null : orbit.id)}
-                  className={`k-tap inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11.5px] font-medium shrink-0 border ${
-                    selectedOrbitId === orbit.id
-                      ? 'bg-[var(--k-bg-surface-2)] border-[var(--k-border-focus)] text-[var(--k-ink-primary)]'
-                      : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
-                  }`}
-                >
-                  <span className="w-2 h-2 rounded-full" style={{ background: orbit.color }} />
-                  {orbit.name}
-                </button>
-              ))}
+              {orbits.map((orbit) => {
+                const active = selectedOrbitId === orbit.id;
+                return (
+                  <button
+                    key={orbit.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      mobileBridge.haptic('light');
+                      onSelectOrbit(active ? null : orbit.id);
+                    }}
+                    className="k-feed-filter"
+                  >
+                    <FolderSimple
+                      weight="fill"
+                      className="w-3.5 h-3.5 shrink-0"
+                      style={{ color: orbit.color }}
+                    />
+                    {orbit.name}
+                  </button>
+                );
+              })}
             </div>
           ) : null}
         </div>
 
-        <div className="flex-1 min-h-0 k-scroll p-3 pb-28 k-m-list">
+        <div className="flex-1 min-h-0 k-scroll k-scroll-fade px-3 pt-1.5 pb-28 space-y-1">
           {notes.length === 0 ? (
-            <div className="flex flex-col items-center justify-center text-center py-14 px-5">
-              <NotePencil weight="duotone" className="w-8 h-8 text-[var(--k-ink-muted)] mb-2.5" />
-              <div className="text-[14.5px] font-semibold text-[var(--k-ink-primary)]">
+            isExpanded ? (
+              <div className="px-2 py-8 text-center text-[13px] text-[var(--ink-3)]">
                 {t('notes.emptyTitle')}
               </div>
-              <p className="text-[12.5px] text-[var(--k-ink-muted)] mt-1">
-                {t('notes.emptyHint')}
-              </p>
-              <button
-                type="button"
-                onClick={handleNewNote}
-                className="k-tap mt-4 inline-flex items-center gap-1.5 px-4 h-10 rounded-2xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[13px] font-semibold"
-              >
-                <Plus weight="bold" className="w-4 h-4" />
-                {t('notes.createNote')}
-              </button>
-            </div>
+            ) : (
+              <div className="min-h-full flex flex-col items-center justify-center text-center py-10 px-5">
+                <div className="k-m-empty grid place-items-center size-16 mb-4">
+                  <NotePencil weight="duotone" size={32} />
+                </div>
+                <div className="text-[19px] font-extrabold text-[var(--ink)]">
+                  {t('notes.emptyTitle')}
+                </div>
+                <p className="text-[14px] text-[var(--ink-2)] mt-2 max-w-[280px] text-balance">
+                  {t('notes.emptyHint')}
+                </p>
+                <button
+                  type="button"
+                  onClick={handleNewNote}
+                  className="k-pill-raised k-m-round k-tap mt-5 inline-flex items-center justify-center gap-2 px-5 h-11 text-[14px] font-bold"
+                >
+                  <Plus weight="bold" className="w-4 h-4" />
+                  {t('notes.createNote')}
+                </button>
+              </div>
+            )
           ) : (
-            renderedNotes.map((note) => {
+            renderedNotes.map((note, idx) => {
               const draft = noteDrafts[note.id];
               const displayBody = draft?.body ?? note.body ?? '';
               const explicitTitle = (draft?.title ?? note.title ?? '').trim();
@@ -460,6 +499,10 @@ export const NotesView: React.FC<NotesViewProps> = ({
               );
               const orbit = note.orbit ? orbitMap.get(note.orbit) : null;
               const selected = activeNote?.id === note.id;
+              const isActiveOnSplit = selected && isExpanded;
+              const nextSelected =
+                isExpanded && renderedNotes[idx + 1]?.id === activeNote?.id;
+              const showHairline = !isActiveOnSplit && !nextSelected && idx < renderedNotes.length - 1;
 
               return (
                 <SwipeableRow
@@ -492,6 +535,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                     role="button"
                     tabIndex={0}
                     data-testid={`note-row-${note.id}`}
+                    data-selected={isActiveOnSplit ? 'true' : undefined}
                     onClick={() => onSelectNote(note.id)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
@@ -499,21 +543,27 @@ export const NotesView: React.FC<NotesViewProps> = ({
                         onSelectNote(note.id);
                       }
                     }}
-                    className={`w-full text-left rounded-2xl k-m-card border transition-colors cursor-pointer ${
-                      selected && isExpanded
-                        ? 'bg-[var(--k-bg-surface-2)] border-[var(--k-border-focus)]'
-                        : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] hover:border-[var(--k-border-strong)]'
+                    className={`w-full text-left rounded-[16px] px-3.5 py-3 transition-[background-color,box-shadow,transform] duration-150 cursor-pointer active:scale-[0.99] ${
+                      isActiveOnSplit
+                        ? 'k-well'
+                        : `bg-[var(--k-bg-canvas)] hover:bg-[var(--k-bg-surface-1)] ${
+                            showHairline ? 'shadow-[inset_0_-1px_0_var(--line)]' : ''
+                          }`
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="text-[14px] font-semibold text-[var(--k-ink-primary)] truncate">
+                    <div className="flex items-center justify-between gap-2 mb-0.5">
+                      <span className="text-[15.5px] font-semibold tracking-[-0.01em] text-[var(--ink)] truncate">
                         {displayTitle}
                       </span>
-                      <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--k-ink-muted)] shrink-0">
+                      <span className="inline-flex items-center gap-1 text-[12px] text-[var(--ink-3)] tabular-nums shrink-0">
                         {note.isPinned ? (
-                          <PushPin weight="fill" className="w-3 h-3 text-[var(--k-accent)]" />
+                          <PushPin weight="fill" className="w-3.5 h-3.5 text-[var(--accent)]" />
                         ) : null}
-                        {formatDateCompact(note.contentUpdatedAt || note.createdAt)}
+                        {!isExpanded ? (
+                          <span className="whitespace-nowrap">
+                            {formatDateCompact(note.contentUpdatedAt || note.createdAt)}
+                          </span>
+                        ) : null}
                         <button
                           type="button"
                           data-testid={`note-row-more-${note.id}`}
@@ -523,20 +573,20 @@ export const NotesView: React.FC<NotesViewProps> = ({
                             setActionNote(note);
                           }}
                           aria-label={t('notes.actionsAria')}
-                          className="inline-flex items-center justify-center w-9 h-9 -mr-2 -my-1.5 rounded-lg text-[var(--k-ink-muted)] hover:bg-[var(--k-bg-surface-2)] hover:text-[var(--k-ink-primary)]"
+                          className="inline-flex items-center justify-center size-11 -mr-2.5 -my-2 rounded-full text-[var(--ink-3)] hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-[var(--ink)] shrink-0"
                         >
-                          <DotsThree weight="bold" className="w-4 h-4" />
+                          <DotsThree weight="bold" className="size-5" />
                         </button>
                       </span>
                     </div>
 
                     {snippet ? (
-                      <p className="text-[12.5px] text-[var(--k-ink-secondary)] line-clamp-2 leading-snug">
+                      <p className="text-[13.5px] text-[var(--ink-2)] line-clamp-2 leading-[1.45] pr-1">
                         {snippet}
                       </p>
                     ) : totalTasksCount > 0 ? (
-                      <p className="inline-flex items-center gap-1.5 text-[12px] text-[var(--k-ink-secondary)]">
-                        <CheckSquare className="w-3.5 h-3.5 text-[var(--k-accent)] shrink-0" />
+                      <p className="inline-flex items-center gap-1.5 text-[12.5px] text-[var(--ink-2)] tabular-nums">
+                        <CheckSquare className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
                         <span>
                           {totalTasksCount === 1
                             ? doneTasksCount === 1
@@ -546,27 +596,33 @@ export const NotesView: React.FC<NotesViewProps> = ({
                         </span>
                       </p>
                     ) : hasAttachment ? (
-                      <p className="text-[12px] text-[var(--k-ink-muted)]">{t('common.attachment')}</p>
+                      <p className="text-[12.5px] text-[var(--ink-3)]">{t('common.attachment')}</p>
                     ) : (
-                      <p className="text-[12px] text-[var(--k-ink-muted)] italic">{t('notes.emptyNoteItalic')}</p>
+                      <p className="text-[12.5px] text-[var(--ink-3)] italic">{t('notes.emptyNoteItalic')}</p>
                     )}
 
-                    {orbit ? (
-                      <div className="mt-2 flex items-center gap-1.5">
-                        <span
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[10.5px] font-medium text-[var(--k-ink-primary)]"
-                          style={{
-                            background: `color-mix(in srgb, ${orbit.color} 13%, transparent)`,
-                            borderColor: `color-mix(in srgb, ${orbit.color} 28%, transparent)`,
-                          }}
-                        >
-                          <FolderSimple
-                            weight="fill"
-                            className="w-3 h-3 shrink-0"
-                            style={{ color: orbit.color }}
-                          />
-                          {orbit.name}
-                        </span>
+                    {orbit || isExpanded ? (
+                      <div className="mt-1.5 flex items-center justify-between gap-2">
+                        {orbit ? (
+                          <span
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[7px] text-[12px] font-medium text-[var(--ink)]"
+                            style={{
+                              background: `color-mix(in srgb, ${orbit.color} 13%, transparent)`,
+                            }}
+                          >
+                            <FolderSimple
+                              weight="fill"
+                              className="w-3 h-3 shrink-0"
+                              style={{ color: orbit.color }}
+                            />
+                            {orbit.name}
+                          </span>
+                        ) : <span />}
+                        {isExpanded ? (
+                          <span className="text-[11.5px] text-[var(--ink-3)] tabular-nums whitespace-nowrap">
+                            {formatDateCompact(note.contentUpdatedAt || note.createdAt)}
+                          </span>
+                        ) : null}
                       </div>
                     ) : null}
                   </div>
@@ -578,16 +634,36 @@ export const NotesView: React.FC<NotesViewProps> = ({
             <div ref={notesSentinelRef} aria-hidden="true" className="h-4 w-full" />
           ) : null}
         </div>
-      </div>
+      </motion.div>
 
       {/* Continuous Single-Mount Editor Pane (never unmounts on Fold compact <-> expanded!) */}
-      <div
+      <motion.div
         data-testid={
           !isExpanded && activeNote
             ? 'mobile-notes-fullscreen-editor'
             : 'notes-editor-split-pane'
         }
-        className={`${showEditorPane ? 'flex flex-col' : 'hidden'} flex-1 min-w-0 h-full min-h-0 overflow-hidden`}
+        initial={false}
+        animate={
+          isExpanded
+            ? { x: 0, opacity: 1, visibility: 'visible' as const }
+            : editorVisible
+              ? { x: 0, opacity: 1, visibility: 'visible' as const }
+              : {
+                  x: '100%',
+                  opacity: 0,
+                  transitionEnd: { visibility: 'hidden' as const },
+                }
+        }
+        transition={SLIDE_SONA}
+        aria-hidden={!editorVisible}
+        className={`flex flex-col flex-1 min-w-0 h-full min-h-0 overflow-hidden ${
+          editorVisible ? 'pointer-events-auto' : 'pointer-events-none'
+        } ${
+          isExpanded
+            ? 'relative my-2 mr-3 ml-1 rounded-[22px] bg-[image:var(--face)] shadow-[var(--rise)]'
+            : 'absolute inset-0 z-10 bg-[var(--k-bg-canvas)]'
+        }`}
       >
         {activeNote ? (
           <MobileNoteEditor
@@ -620,22 +696,24 @@ export const NotesView: React.FC<NotesViewProps> = ({
             onBack={handleBackStable}
           />
         ) : (
-          <div className="h-full flex flex-col items-center justify-center text-center p-8 text-[var(--k-ink-muted)]">
-            <NotePencil weight="duotone" className="w-10 h-10 mb-3 opacity-70" />
-            <div className="text-[15px] font-semibold text-[var(--k-ink-primary)]">
+          <div className="h-full flex flex-col items-center justify-center text-center p-8 text-[var(--ink-3)]">
+            <div className="k-m-empty grid place-items-center size-16 mb-4">
+              <NotePencil weight="duotone" size={32} />
+            </div>
+            <div className="text-[17px] font-bold text-[var(--ink)] max-w-[280px] text-balance">
               {t('notes.selectPrompt')}
             </div>
             <button
               type="button"
               onClick={handleNewNote}
-              className="k-tap mt-4 inline-flex items-center gap-1.5 px-4 h-10 rounded-2xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[13px] font-semibold"
+              className="k-pill-raised k-m-round k-tap mt-5 inline-flex items-center justify-center gap-2 px-5 h-11 text-[14px] font-semibold"
             >
               <Plus weight="bold" className="w-4 h-4" />
               {t('notes.newFull')}
             </button>
           </div>
         )}
-      </div>
+      </motion.div>
 
       {/* Long-Press Action Sheet */}
       <ItemActionSheet

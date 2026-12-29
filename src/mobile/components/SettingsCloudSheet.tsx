@@ -1,16 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Switch } from '@base-ui/react/switch';
-import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
+import { LayoutGroup, motion } from 'motion/react';
 import {
   Archive,
   ArrowCircleUp,
   ArrowCounterClockwise,
   ArrowsClockwise,
   Check,
+  CheckCircle,
   ClipboardText,
   CloudCheck,
   CloudSlash,
   Copy,
+  Cpu,
   Desktop,
   DeviceMobile,
   Fingerprint,
@@ -19,6 +21,7 @@ import {
   Key,
   Laptop,
   LockKey,
+  MinusCircle,
   Moon,
   Palette,
   PencilSimple,
@@ -26,7 +29,6 @@ import {
   Rows,
   ShieldCheck,
   SignOut,
-  Sparkle,
   Sun,
   Swatches,
   Timer,
@@ -55,7 +57,6 @@ import type {
   VaultItem,
 } from '@shared/types';
 import type { AppLocale } from '@shared/i18n/core';
-import type { MobileDictKey } from '@shared/i18n/mobile-dict';
 import {
   fetchMobileCloudAiQuota,
   type MobileCloudAiQuota,
@@ -66,6 +67,7 @@ import { isSelfUpdateAllowed, type MobileUpdateCheckResult } from '../lib/mobile
 import { mobileBridge, type NativeAppVersion } from '../native/bridge';
 import type { MobileAiConfig } from '../storage/mobile-store';
 import type { MobileSyncEngine } from '../sync/mobile-sync-engine';
+import { QUICK_SONA, SPRING_SONA } from './motion-primitives';
 import { BottomSheet } from './BottomSheet';
 
 const GoogleBrandIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4 shrink-0' }) => (
@@ -154,7 +156,7 @@ function evaluatePassphraseStrength(
   color: string;
 } {
   const clean = pass.trim();
-  if (!clean) return { score: 0, label: '', color: 'var(--k-ink-muted)' };
+  if (!clean) return { score: 0, label: '', color: 'var(--ink-3)' };
   let score = 0;
   if (clean.length >= 10) score += 1;
   if (clean.length >= 14) score += 1;
@@ -237,7 +239,6 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
     getAccentLabel,
     getBgLabel,
   } = useMobileI18n();
-  const prefersReduced = useReducedMotion();
   const [section, setSection] = useState<'cloud' | 'appearance' | 'structure'>(initialSection);
 
   useEffect(() => {
@@ -324,7 +325,6 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
     };
   }, [open, section, isCloudAccountSignedIn, syncEngine]);
 
-  // Clear sensitive transient fields whenever settings sheet closes
   useEffect(() => {
     if (!open) {
       setCurrentPin('');
@@ -621,13 +621,13 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
   const cloudFooter =
     section === 'cloud' &&
     (syncStatus.state === 'signed_out' || syncStatus.state === 'awaiting_email_confirm') ? (
-      <div className="px-4 py-2.5">
+      <div className="px-4 pt-1 pb-4">
         <button
           type="submit"
           form="k-cloud-auth-form"
           data-testid="cloud-auth-submit"
           disabled={busy}
-          className="k-tap w-full h-11 rounded-2xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[14px] font-semibold disabled:opacity-50"
+          className="k-cta-primary w-full h-12 text-[15px] font-bold"
         >
           {busy
             ? t('settings.connecting')
@@ -637,25 +637,25 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
         </button>
       </div>
     ) : section === 'cloud' && syncStatus.state === 'needs_passphrase_setup' ? (
-      <div className="px-4 py-2.5">
+      <div className="px-4 pt-1 pb-4">
         <button
           type="submit"
           form="k-cloud-setup-form"
           data-testid="cloud-setup-submit"
           disabled={busy}
-          className="k-tap w-full h-11 rounded-2xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[14px] font-semibold disabled:opacity-50"
+          className="k-cta-primary w-full h-12 text-[15px] font-bold"
         >
           {busy ? t('settings.creatingKey') : t('settings.enableE2eeBtn')}
         </button>
       </div>
     ) : section === 'cloud' && syncStatus.state === 'needs_passphrase_unlock' ? (
-      <div className="px-4 py-2.5">
+      <div className="px-4 pt-1 pb-4">
         <button
           type="submit"
           form="k-cloud-unlock-form"
           data-testid="cloud-unlock-submit"
           disabled={busy}
-          className="k-tap w-full h-11 rounded-2xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[14px] font-semibold disabled:opacity-50"
+          className="k-cta-primary w-full h-12 text-[15px] font-bold"
         >
           {busy ? t('settings.verifyingKey') : t('settings.decryptAndSyncBtn')}
         </button>
@@ -679,11 +679,11 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
     >
       <div
         data-testid="settings-cloud-sheet"
-        className={keyboardOpen ? 'p-3 space-y-2.5' : 'p-4 space-y-4'}
+        className={keyboardOpen ? 'px-4 pt-2 pb-5 space-y-2.5' : 'px-4 pt-2 pb-10 space-y-4'}
       >
-        {/* Animated Segmented Tabs */}
+        {/* Carved Sona Section Switcher */}
         <LayoutGroup id="k-mobile-settings-tabs">
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-[var(--k-seg-track-bg)] border border-[var(--k-seg-track-border)]">
+          <div className="k-well grid grid-cols-3 gap-1 p-1 rounded-[16px]">
             {(
               [
                 { id: 'cloud', label: t('settings.tabCloud') },
@@ -703,24 +703,21 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                   key={tabItem.id}
                   type="button"
                   data-testid={`settings-tab-${tabItem.id}`}
+                  aria-pressed={active}
                   onClick={() => {
                     mobileBridge.haptic('light');
                     setSection(tabItem.id);
                   }}
-                  className={`relative ${keyboardOpen ? 'py-1.5' : 'py-2'} px-1.5 rounded-xl text-[12px] font-semibold transition-colors ${
-                    active ? 'text-[var(--k-ink-primary)]' : 'text-[var(--k-ink-muted)]'
+                  className={`relative min-h-[44px] ${keyboardOpen ? 'py-1.5' : 'py-2'} px-2 rounded-[12px] text-[13px] font-semibold transition-colors ${
+                    active ? 'text-[var(--ink)]' : 'text-[var(--ink-2)]'
                   }`}
                 >
                   {active ? (
                     <motion.span
                       layoutId="k-settings-section-pill"
                       style={{ borderRadius: 12 }}
-                      transition={
-                        prefersReduced
-                          ? { duration: 0.01 }
-                          : { type: 'spring', stiffness: 560, damping: 38, mass: 0.65 }
-                      }
-                      className="pointer-events-none absolute inset-0 bg-[var(--k-seg-thumb-bg)] border border-[var(--k-seg-thumb-border)] shadow-[var(--k-seg-thumb-shadow)]"
+                      transition={SPRING_SONA}
+                      className="pointer-events-none absolute inset-0 k-raised-tab"
                     />
                   ) : null}
                   <span className="relative z-10 truncate block">{tabItem.label}</span>
@@ -732,24 +729,30 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
 
         {/* ==================== CLOUD SYNC TAB ==================== */}
         {section === 'cloud' ? (
-          <div className={keyboardOpen ? 'space-y-2.5' : 'space-y-4'}>
+          <motion.div
+            key="settings-cloud"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={QUICK_SONA}
+            className={keyboardOpen ? 'space-y-2.5' : 'space-y-3.5'}
+          >
             {shownRecoveryKey ? (
-              <div className="rounded-2xl p-4 bg-[var(--k-accent-soft)] border border-[var(--k-border-focus)] space-y-3">
-                <div className="flex items-center gap-2 text-[14px] font-bold text-[var(--k-ink-primary)]">
-                  <Key weight="duotone" className="w-5 h-5 text-[var(--k-accent)]" />
+              <div className="rounded-[18px] p-4 bg-[color-mix(in_srgb,var(--accent)_13%,transparent)] space-y-3">
+                <div className="flex items-center gap-2 text-[14.5px] font-bold text-[var(--ink)]">
+                  <Key weight="duotone" className="w-5 h-5 text-[var(--accent)]" />
                   {t('settings.saveRecoveryTitle')}
                 </div>
-                <p className="text-[12.5px] leading-relaxed text-[var(--k-ink-secondary)]">
+                <p className="text-[13px] leading-relaxed text-[var(--ink-2)]">
                   {t('settings.saveRecoveryHint')}
                 </p>
-                <div className="k-mono text-[13px] p-3 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-strong)] break-all text-[var(--k-ink-primary)] k-selectable">
+                <div className="k-well k-mono text-[13.5px] p-3.5 rounded-[14px] break-all text-[var(--ink)] k-selectable">
                   {shownRecoveryKey}
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => void handleCopyRecovery()}
-                    className="k-tap flex-1 h-10 rounded-xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[13px] font-semibold inline-flex items-center justify-center gap-1.5"
+                    className="k-pill-raised flex-1 h-11 rounded-[14px] text-[13.5px] font-semibold text-[var(--ink)] inline-flex items-center justify-center gap-1.5"
                   >
                     <Copy className="w-4 h-4" />
                     {t('settings.copyKeyBtn')}
@@ -757,7 +760,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                   <button
                     type="button"
                     onClick={() => setShownRecoveryKey(null)}
-                    className="k-tap px-4 h-10 rounded-xl bg-[var(--k-bg-surface-2)] text-[13px] font-medium text-[var(--k-ink-primary)]"
+                    className="k-tap px-4 h-11 rounded-[14px] bg-[color-mix(in_srgb,var(--well)_72%,transparent)] text-[13.5px] font-semibold text-[var(--ink-2)]"
                   >
                     {t('settings.savedKeyBtn')}
                   </button>
@@ -770,48 +773,32 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
               <form
                 id="k-cloud-auth-form"
                 onSubmit={(e) => void handleAuthSubmit(e)}
-                className={`rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] ${
-                  keyboardOpen ? 'p-3 space-y-2.5' : 'p-4 space-y-3'
-                }`}
+                className={keyboardOpen ? 'pt-1 space-y-2.5' : 'pt-1 space-y-3'}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="text-[14px] font-semibold text-[var(--k-ink-primary)] truncate">
+                  <div className="text-[15.5px] font-bold text-[var(--ink)] truncate">
                     {t('settings.cloudTitle')}
                   </div>
-                  <div className="inline-flex p-0.5 rounded-lg bg-[var(--k-bg-surface-1)] text-[11.5px] shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setAuthMode('signin')}
-                      className={`px-2.5 py-1 rounded-md font-medium ${
-                        authMode === 'signin'
-                          ? 'bg-[var(--k-accent)] text-[var(--k-ink-on-accent)]'
-                          : 'text-[var(--k-ink-muted)]'
-                      }`}
-                    >
-                      {t('settings.authSignIn')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAuthMode('signup')}
-                      className={`px-2.5 py-1 rounded-md font-medium ${
-                        authMode === 'signup'
-                          ? 'bg-[var(--k-accent)] text-[var(--k-ink-on-accent)]'
-                          : 'text-[var(--k-ink-muted)]'
-                      }`}
-                    >
-                      {t('settings.authSignUp')}
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      mobileBridge.haptic('light');
+                      setAuthMode((prev) => (prev === 'signin' ? 'signup' : 'signin'));
+                    }}
+                    className="k-tap px-2 min-h-[40px] rounded-[10px] text-[13px] font-semibold text-[var(--accent)] shrink-0"
+                  >
+                    {authMode === 'signin' ? t('settings.authSignUp') : t('settings.authSignIn')}
+                  </button>
                 </div>
 
                 {!keyboardOpen ? (
-                  <p className="text-[12.5px] leading-relaxed text-[var(--k-ink-secondary)]">
+                  <p className="text-[13px] leading-relaxed text-[var(--ink-2)]">
                     {t('settings.cloudHint')}
                   </p>
                 ) : null}
 
                 {syncStatus.state === 'awaiting_email_confirm' ? (
-                  <div className="rounded-xl p-2.5 bg-[var(--k-amber-soft)] text-[12px] text-[var(--k-amber)]">
+                  <div className="rounded-[14px] p-3 bg-[var(--k-amber-soft)] text-[12.5px] text-[var(--k-amber)]">
                     {t('settings.emailSentHint')}
                   </div>
                 ) : null}
@@ -821,16 +808,16 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                   data-testid="cloud-google-signin-btn"
                   disabled={busy || googleBusy}
                   onClick={() => void handleGoogleSignIn()}
-                  className="k-tap w-full h-10 px-3.5 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-strong)] text-[13.5px] font-semibold text-[var(--k-ink-primary)] inline-flex items-center justify-center gap-2.5 disabled:opacity-50"
+                  className="k-pill-raised w-full h-11 px-4 rounded-[14px] text-[14px] font-semibold text-[var(--ink)] inline-flex items-center justify-center gap-2.5 disabled:opacity-50"
                 >
-                  <GoogleBrandIcon className="w-4 h-4 shrink-0" />
+                  <GoogleBrandIcon className="w-4.5 h-4.5 shrink-0" />
                   <span>{googleBusy ? t('settings.openingGoogle') : t('settings.signInGoogle')}</span>
                 </button>
 
-                <div className="flex items-center gap-2.5 text-[11px] text-[var(--k-ink-muted)]">
-                  <span className="h-px flex-1 bg-[var(--k-border-hairline)]" />
+                <div className="flex items-center gap-2.5 text-[12px] text-[var(--ink-3)]">
+                  <span className="h-px flex-1 bg-[var(--line)]" />
                   <span>{t('settings.orByEmail')}</span>
-                  <span className="h-px flex-1 bg-[var(--k-border-hairline)]" />
+                  <span className="h-px flex-1 bg-[var(--line)]" />
                 </div>
 
                 <input
@@ -843,7 +830,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                     setEmail(e.target.value);
                   }}
                   placeholder={t('settings.emailPlaceholder')}
-                  className="w-full h-10 px-3.5 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] outline-none text-[14px] text-[var(--k-ink-primary)]"
+                  className="k-well w-full h-12 px-4 rounded-[14px] outline-none text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
                 />
                 <input
                   type="password"
@@ -852,11 +839,11 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={t('settings.passwordPlaceholder')}
-                  className="w-full h-10 px-3.5 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] outline-none text-[14px] text-[var(--k-ink-primary)]"
+                  className="k-well w-full h-12 px-4 rounded-[14px] outline-none text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
                 />
 
                 {syncStatus.error ? (
-                  <div className="text-[12.5px] text-[var(--k-danger)]">{syncStatus.error}</div>
+                  <div className="text-[13px] text-[var(--k-danger)]">{syncStatus.error}</div>
                 ) : null}
               </form>
             ) : null}
@@ -865,12 +852,12 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
               <form
                 id="k-cloud-setup-form"
                 onSubmit={(e) => void handleSetupPassphrase(e)}
-                className={`rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-focus)] ${
-                  keyboardOpen ? 'p-3 space-y-2.5' : 'p-4 space-y-3'
+                className={`k-settings-section rounded-[18px] ${
+                  keyboardOpen ? 'p-3.5 space-y-2.5' : 'p-4 space-y-3'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="text-[14px] font-semibold text-[var(--k-ink-primary)] truncate">
+                  <div className="text-[15px] font-semibold text-[var(--ink)] truncate">
                     {t('settings.passphraseTitle')}
                   </div>
                   <button
@@ -879,13 +866,13 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                     onClick={() =>
                       setConfirmCloudAction((prev) => (prev === 'signout' ? null : 'signout'))
                     }
-                    className="text-[12px] text-[var(--k-ink-muted)] hover:text-[var(--k-danger)] font-medium shrink-0 disabled:opacity-50"
+                    className="k-tap min-h-[44px] px-2 text-[13px] text-[var(--ink-3)] hover:text-[var(--k-danger)] font-medium shrink-0 disabled:opacity-50"
                   >
                     {t('settings.signOutBtn')}
                   </button>
                 </div>
                 {!keyboardOpen ? (
-                  <p className="text-[12.5px] leading-relaxed text-[var(--k-ink-secondary)]">
+                  <p className="text-[13px] leading-relaxed text-[var(--ink-2)]">
                     {t('settings.passphraseHint')}
                   </p>
                 ) : null}
@@ -895,26 +882,26 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                   value={passphrase}
                   onChange={(e) => setPassphrase(e.target.value)}
                   placeholder={t('settings.passphrasePlaceholder')}
-                  className="w-full h-10 px-3.5 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] outline-none text-[14px] text-[var(--k-ink-primary)]"
+                  className="k-well w-full h-12 px-4 rounded-[14px] outline-none text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
                 />
                 {passphrase.trim().length > 0 ? (
-                  <div className="space-y-1">
-                    <div className="grid grid-cols-4 gap-1">
+                  <div className="space-y-1.5">
+                    <div className="grid grid-cols-4 gap-1.5">
                       {[1, 2, 3, 4].map((step) => (
                         <span
                           key={step}
-                          className="h-1 rounded-full transition-colors"
+                          className="h-1.5 rounded-full transition-colors"
                           style={{
                             background:
                               setupStrength.score >= step
                                 ? setupStrength.color
-                                : 'var(--k-border-hairline)',
+                                : 'color-mix(in srgb, var(--ink) 12%, transparent)',
                           }}
                         />
                       ))}
                     </div>
                     <div
-                      className="text-[11px] font-medium text-right"
+                      className="text-[12px] font-medium text-right"
                       style={{ color: setupStrength.color }}
                     >
                       {setupStrength.label}
@@ -927,7 +914,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                   value={passphraseConfirm}
                   onChange={(e) => setPassphraseConfirm(e.target.value)}
                   placeholder={t('settings.passphraseRepeatPlaceholder')}
-                  className="w-full h-10 px-3.5 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] outline-none text-[14px] text-[var(--k-ink-primary)]"
+                  className="k-well w-full h-12 px-4 rounded-[14px] outline-none text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
                 />
               </form>
             ) : null}
@@ -936,21 +923,21 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
               <form
                 id="k-cloud-unlock-form"
                 onSubmit={(e) => void handleUnlock(e)}
-                className={`rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-focus)] ${
-                  keyboardOpen ? 'p-3 space-y-2.5' : 'p-4 space-y-3'
+                className={`k-settings-section rounded-[18px] ${
+                  keyboardOpen ? 'p-3.5 space-y-2.5' : 'p-4 space-y-3'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="text-[14px] font-semibold text-[var(--k-ink-primary)] truncate">
+                  <div className="text-[15px] font-semibold text-[var(--ink)] truncate">
                     {t('settings.decryptTitle')}
                   </div>
-                  <div className="flex items-center gap-2.5 shrink-0">
+                  <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
                       onClick={() =>
                         setUnlockMode(unlockMode === 'passphrase' ? 'recovery' : 'passphrase')
                       }
-                      className="text-[12px] text-[var(--k-accent)] font-medium"
+                      className="k-tap min-h-[44px] px-2 text-[12.5px] text-[var(--accent)] font-semibold"
                     >
                       {unlockMode === 'passphrase'
                         ? t('settings.byRecoveryKey')
@@ -962,7 +949,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                       onClick={() =>
                         setConfirmCloudAction((prev) => (prev === 'signout' ? null : 'signout'))
                       }
-                      className="text-[12px] text-[var(--k-ink-muted)] hover:text-[var(--k-danger)] font-medium disabled:opacity-50"
+                      className="k-tap min-h-[44px] px-2 text-[12.5px] text-[var(--ink-3)] hover:text-[var(--k-danger)] font-medium disabled:opacity-50"
                     >
                       {t('settings.signOutBtn')}
                     </button>
@@ -976,7 +963,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                     value={passphrase}
                     onChange={(e) => setPassphrase(e.target.value)}
                     placeholder={t('settings.desktopPassphrasePlaceholder')}
-                    className="w-full h-10 px-3.5 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] outline-none text-[14px] text-[var(--k-ink-primary)]"
+                    className="k-well w-full h-12 px-4 rounded-[14px] outline-none text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
                   />
                 ) : (
                   <>
@@ -986,20 +973,20 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                       value={recoveryInput}
                       onChange={(e) => setRecoveryInput(e.target.value)}
                       placeholder="KAPS-XXXX-XXXX-…"
-                      className="w-full h-10 px-3.5 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] outline-none k-mono text-[13px] text-[var(--k-ink-primary)]"
+                      className="k-well w-full h-12 px-4 rounded-[14px] outline-none k-mono text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
                     />
                     <input
                       type="password"
                       value={newPassAfterRecovery}
                       onChange={(e) => setNewPassAfterRecovery(e.target.value)}
                       placeholder={t('settings.newOptionalPassPlaceholder')}
-                      className="w-full h-10 px-3.5 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] outline-none text-[14px] text-[var(--k-ink-primary)]"
+                      className="k-well w-full h-12 px-4 rounded-[14px] outline-none text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
                     />
                   </>
                 )}
 
                 {syncStatus.error ? (
-                  <div className="text-[12.5px] text-[var(--k-danger)]">{syncStatus.error}</div>
+                  <div className="text-[13px] text-[var(--k-danger)]">{syncStatus.error}</div>
                 ) : null}
               </form>
             ) : null}
@@ -1008,10 +995,10 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
             syncStatus.state === 'syncing' ||
             syncStatus.state === 'offline' ||
             syncStatus.state === 'error' ? (
-              <div className="space-y-3">
-                <div className="rounded-2xl p-4 bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
+              <div className="space-y-3.5">
+                <div className="k-settings-section rounded-[18px] p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-3 min-w-0">
                       {syncStatus.state === 'offline' || syncStatus.state === 'error' ? (
                         <CloudSlash
                           weight="duotone"
@@ -1024,7 +1011,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                         />
                       )}
                       <div className="min-w-0">
-                        <div className="text-[14px] font-semibold text-[var(--k-ink-primary)] truncate">
+                        <div className="text-[15px] font-semibold text-[var(--ink)] truncate">
                           {syncStatus.state === 'syncing'
                             ? t('settings.statusSyncing')
                             : syncStatus.state === 'offline'
@@ -1033,7 +1020,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                                 ? t('settings.statusError')
                                 : t('settings.statusActive')}
                         </div>
-                        <div className="text-[12px] text-[var(--k-ink-muted)] truncate">
+                        <div className="text-[12.5px] text-[var(--ink-3)] truncate k-tabular">
                           {t('settings.syncQueueSummary', {
                             time: formatSyncTimeLabel(syncStatus.lastSyncAt, locale),
                             count: syncStatus.pendingCount,
@@ -1046,7 +1033,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                       type="button"
                       disabled={busy || reconciling || syncStatus.state === 'syncing'}
                       onClick={() => void handleManualSync()}
-                      className="k-tap inline-flex items-center gap-1.5 px-3 h-9 rounded-xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12.5px] font-semibold disabled:opacity-50 shrink-0"
+                      className="k-cta-primary inline-flex items-center gap-1.5 px-4 h-11 text-[13.5px] font-bold shrink-0"
                     >
                       <ArrowsClockwise
                         className={`w-4 h-4 ${syncStatus.state === 'syncing' ? 'animate-spin' : ''}`}
@@ -1056,7 +1043,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                   </div>
 
                   {syncStatus.lastReconcileAt ? (
-                    <div className="text-[11.5px] text-[var(--k-ink-muted)]">
+                    <div className="text-[12px] text-[var(--ink-3)] k-tabular">
                       {t('settings.reconcileStamp', {
                         time: formatSyncTimeLabel(syncStatus.lastReconcileAt, locale),
                       })}
@@ -1064,7 +1051,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                   ) : null}
 
                   {(syncStatus.failedDirtyCount ?? 0) > 0 ? (
-                    <div className="flex items-center gap-2 rounded-xl p-2.5 bg-[var(--k-amber-soft)] text-[12px] text-[var(--k-amber)]">
+                    <div className="flex items-center gap-2 rounded-[14px] p-3 bg-[var(--k-amber-soft)] text-[12.5px] text-[var(--k-amber)]">
                       <WarningCircle className="w-4 h-4 shrink-0" />
                       <span>
                         {t('settings.failedDirtyHint', { count: syncStatus.failedDirtyCount ?? 0 })}
@@ -1073,7 +1060,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                   ) : null}
 
                   {syncStatus.error ? (
-                    <div className="rounded-xl p-2.5 bg-[var(--k-danger-soft)] text-[12px] text-[var(--k-danger)]">
+                    <div className="rounded-[14px] p-3 bg-[var(--k-danger-soft)] text-[12.5px] text-[var(--k-danger)]">
                       {syncStatus.error}
                     </div>
                   ) : null}
@@ -1083,15 +1070,15 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                     data-testid="cloud-reconcile-full-btn"
                     disabled={busy || reconciling || syncStatus.state === 'syncing'}
                     onClick={() => void handleFullReconcile()}
-                    className="k-tap w-full h-9 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-strong)] text-[12.5px] font-medium text-[var(--k-ink-primary)] inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+                    className="k-pill-raised w-full h-11 rounded-[14px] text-[13.5px] font-semibold text-[var(--ink)] inline-flex items-center justify-center gap-2 disabled:opacity-50"
                   >
                     <ArrowsClockwise
-                      className={`w-3.5 h-3.5 text-[var(--k-accent)] ${reconciling ? 'animate-spin' : ''}`}
+                      className={`w-4 h-4 text-[var(--accent)] ${reconciling ? 'animate-spin' : ''}`}
                     />
                     {reconciling ? t('settings.reconciling') : t('settings.reconcileBtn')}
                   </button>
 
-                  <div className="flex items-center gap-2 pt-1 flex-wrap">
+                  <div className="grid grid-cols-2 gap-2 pt-1">
                     <button
                       type="button"
                       disabled={busy}
@@ -1108,7 +1095,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                           setBusy(false);
                         }
                       }}
-                      className="k-tap flex-1 min-w-[120px] h-9 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] text-[12.5px] font-medium text-[var(--k-ink-primary)]"
+                      className="k-tap px-3 min-h-[44px] rounded-[13px] bg-[color-mix(in_srgb,var(--k-bg-surface-1)_76%,transparent)] text-[13px] font-medium text-[var(--ink)]"
                     >
                       {t('settings.newRecoveryBtn')}
                     </button>
@@ -1116,7 +1103,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowChangePass((v) => !v)}
-                      className="k-tap px-3 h-9 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] text-[12.5px] font-medium text-[var(--k-ink-primary)]"
+                      className="k-tap px-3 min-h-[44px] rounded-[13px] bg-[color-mix(in_srgb,var(--k-bg-surface-1)_76%,transparent)] text-[13px] font-medium text-[var(--ink)]"
                     >
                       {t('settings.changePassBtn')}
                     </button>
@@ -1127,9 +1114,9 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                       onClick={() =>
                         setConfirmCloudAction((prev) => (prev === 'signout' ? null : 'signout'))
                       }
-                      className="k-tap inline-flex items-center gap-1 px-3 h-9 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] text-[12.5px] font-medium text-[var(--k-danger)] disabled:opacity-50"
+                      className="k-tap inline-flex items-center justify-center gap-1.5 px-3 min-h-[44px] rounded-[13px] bg-[color-mix(in_srgb,var(--k-bg-surface-1)_76%,transparent)] text-[13px] font-medium text-[var(--k-danger)] disabled:opacity-50"
                     >
-                      <SignOut className="w-3.5 h-3.5" />
+                      <SignOut className="w-4 h-4" />
                       {t('settings.signOutBtn')}
                     </button>
 
@@ -1139,9 +1126,9 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                       onClick={() =>
                         setConfirmCloudAction((prev) => (prev === 'delete' ? null : 'delete'))
                       }
-                      className="k-tap inline-flex items-center gap-1 px-3 h-9 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] text-[12.5px] font-medium text-[var(--k-ink-muted)] hover:text-[var(--k-danger)] disabled:opacity-50"
+                      className="k-tap inline-flex items-center justify-center gap-1.5 px-3 min-h-[44px] rounded-[13px] bg-[color-mix(in_srgb,var(--k-bg-surface-1)_76%,transparent)] text-[13px] font-medium text-[var(--ink-3)] hover:text-[var(--k-danger)] disabled:opacity-50"
                     >
-                      <Trash className="w-3.5 h-3.5" />
+                      <Trash className="w-4 h-4" />
                       {t('settings.deleteAccountBtn')}
                     </button>
                   </div>
@@ -1172,7 +1159,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                           setBusy(false);
                         }
                       }}
-                      className="pt-2.5 border-t border-[var(--k-border-hairline)] space-y-2"
+                      className="pt-2.5 space-y-2.5"
                     >
                       <input
                         type="password"
@@ -1180,7 +1167,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                         value={curPassphrase}
                         onChange={(e) => setCurPassphrase(e.target.value)}
                         placeholder={t('settings.currentPassPlaceholder')}
-                        className="w-full h-10 px-3 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] outline-none text-[13px] text-[var(--k-ink-primary)]"
+                        className="k-well w-full h-12 px-4 rounded-[14px] outline-none text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
                       />
                       <input
                         type="password"
@@ -1188,11 +1175,11 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                         value={nextPassphrase}
                         onChange={(e) => setNextPassphrase(e.target.value)}
                         placeholder={t('settings.newPassPlaceholder')}
-                        className="w-full h-10 px-3 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] outline-none text-[13px] text-[var(--k-ink-primary)]"
+                        className="k-well w-full h-12 px-4 rounded-[14px] outline-none text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
                       />
                       {nextPassphrase.trim().length > 0 ? (
                         <div
-                          className="text-[11px] font-medium text-right"
+                          className="text-[12px] font-medium text-right"
                           style={{ color: changeStrength.color }}
                         >
                           {changeStrength.label}
@@ -1201,7 +1188,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                       <button
                         type="submit"
                         disabled={busy}
-                        className="k-tap w-full h-9 rounded-xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12.5px] font-semibold disabled:opacity-50"
+                        className="k-pill-raised w-full h-11 rounded-[14px] text-[13.5px] font-semibold text-[var(--ink)] disabled:opacity-50"
                       >
                         {t('settings.saveNewPassBtn')}
                       </button>
@@ -1210,8 +1197,8 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                 </div>
 
                 {syncStatus.devices.length > 0 ? (
-                  <div className="rounded-2xl p-3.5 bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] space-y-2">
-                    <div className="text-[12px] font-semibold text-[var(--k-ink-secondary)]">
+                  <div className="k-settings-section rounded-[18px] p-4 space-y-2">
+                    <div className="text-[13px] font-semibold text-[var(--ink-2)]">
                       {t('settings.devicesHeading', { count: syncStatus.devices.length })}
                     </div>
                     {syncStatus.devices.map((dev) => {
@@ -1219,15 +1206,13 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                       return (
                         <div
                           key={dev.deviceId}
-                          className="flex items-center justify-between gap-2 py-1.5 text-[13px]"
+                          className="flex items-center justify-between gap-2.5 py-2 text-[14px]"
                         >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <DevIcon className="w-4 h-4 text-[var(--k-accent)] shrink-0" />
-                            <span className="text-[var(--k-ink-primary)] truncate">
-                              {dev.deviceName}
-                            </span>
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <DevIcon className="w-4.5 h-4.5 text-[var(--accent)] shrink-0" />
+                            <span className="text-[var(--ink)] truncate">{dev.deviceName}</span>
                             {dev.isCurrent ? (
-                              <span className="px-1.5 py-0.5 rounded-md bg-[var(--k-accent-soft)] text-[10.5px] font-medium text-[var(--k-accent)] shrink-0">
+                              <span className="px-2 py-0.5 rounded-[8px] bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] text-[11.5px] font-semibold text-[var(--accent)] shrink-0">
                                 {t('settings.thisDevice')}
                               </span>
                             ) : null}
@@ -1241,14 +1226,14 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
             ) : null}
 
             {syncStatus.userId && confirmCloudAction === 'signout' ? (
-              <div className="rounded-2xl p-3.5 bg-[var(--k-bg-surface-2)] border border-[var(--k-amber)]/50 space-y-2.5">
-                <div className="flex items-start gap-2">
-                  <WarningCircle className="w-4 h-4 text-[var(--k-amber)] shrink-0 mt-0.5" />
+              <div className="rounded-[18px] p-4 bg-[var(--k-amber-soft)] space-y-3">
+                <div className="flex items-start gap-2.5">
+                  <WarningCircle className="w-5 h-5 text-[var(--k-amber)] shrink-0 mt-0.5" />
                   <div>
-                    <div className="text-[13px] font-semibold text-[var(--k-ink-primary)]">
+                    <div className="text-[14px] font-semibold text-[var(--ink)]">
                       {t('settings.signOutConfirmTitle')}
                     </div>
-                    <p className="text-[12px] text-[var(--k-ink-secondary)] mt-0.5 leading-relaxed">
+                    <p className="text-[12.5px] text-[var(--ink-2)] mt-0.5 leading-relaxed">
                       {t('settings.signOutConfirmDesc')}
                     </p>
                   </div>
@@ -1258,7 +1243,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                     type="button"
                     disabled={busy}
                     onClick={() => setConfirmCloudAction(null)}
-                    className="k-tap h-9 px-3 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] text-[12.5px] text-[var(--k-ink-secondary)] disabled:opacity-50"
+                    className="k-tap min-h-[44px] px-4 rounded-[13px] bg-[var(--k-bg-surface-1)] text-[13.5px] font-medium text-[var(--ink-2)] disabled:opacity-50"
                   >
                     {t('common.cancel')}
                   </button>
@@ -1275,7 +1260,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                         setBusy(false);
                       }
                     }}
-                    className="k-tap h-9 px-3.5 rounded-xl bg-[var(--k-danger)] text-white text-[12.5px] font-semibold disabled:opacity-50"
+                    className="k-tap min-h-[44px] px-4 rounded-[13px] bg-[var(--k-danger)] text-white text-[13.5px] font-semibold disabled:opacity-50"
                   >
                     {t('settings.signOutConfirmBtn')}
                   </button>
@@ -1284,14 +1269,14 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
             ) : null}
 
             {syncStatus.userId && confirmCloudAction === 'delete' ? (
-              <div className="rounded-2xl p-3.5 bg-[var(--k-danger)]/10 border border-[var(--k-danger)]/45 space-y-2.5">
-                <div className="flex items-start gap-2">
-                  <WarningCircle className="w-4 h-4 text-[var(--k-danger)] shrink-0 mt-0.5" />
+              <div className="rounded-[18px] p-4 bg-[var(--k-danger-soft)] space-y-3">
+                <div className="flex items-start gap-2.5">
+                  <WarningCircle className="w-5 h-5 text-[var(--k-danger)] shrink-0 mt-0.5" />
                   <div>
-                    <div className="text-[13px] font-semibold text-[var(--k-ink-primary)]">
+                    <div className="text-[14px] font-semibold text-[var(--ink)]">
                       {t('settings.deleteAccountConfirmTitle')}
                     </div>
-                    <p className="text-[12px] text-[var(--k-ink-secondary)] mt-0.5 leading-relaxed">
+                    <p className="text-[12.5px] text-[var(--ink-2)] mt-0.5 leading-relaxed">
                       {t('settings.deleteAccountConfirmDesc')}
                     </p>
                   </div>
@@ -1301,7 +1286,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                     type="button"
                     disabled={busy}
                     onClick={() => setConfirmCloudAction(null)}
-                    className="k-tap h-9 px-3 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] text-[12.5px] text-[var(--k-ink-secondary)] disabled:opacity-50"
+                    className="k-tap min-h-[44px] px-4 rounded-[13px] bg-[var(--k-bg-surface-1)] text-[13.5px] font-medium text-[var(--ink-2)] disabled:opacity-50"
                   >
                     {t('common.cancel')}
                   </button>
@@ -1322,7 +1307,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                         setBusy(false);
                       }
                     }}
-                    className="k-tap h-9 px-3.5 rounded-xl bg-[var(--k-danger)] text-white text-[12.5px] font-semibold disabled:opacity-50"
+                    className="k-tap min-h-[44px] px-4 rounded-[13px] bg-[var(--k-danger)] text-white text-[13.5px] font-semibold disabled:opacity-50"
                   >
                     {t('settings.deleteAccountConfirmBtn')}
                   </button>
@@ -1330,14 +1315,14 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
               </div>
             ) : null}
 
-            <div className="rounded-2xl p-3.5 bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)]">
+            <div className="k-settings-section rounded-[18px] p-4">
               <button
                 type="button"
                 onClick={() => setShowCustomServer((v) => !v)}
-                className="w-full flex items-center justify-between gap-2 text-left text-[12.5px] font-medium text-[var(--k-ink-secondary)]"
+                className="k-tap w-full min-h-[44px] flex items-center justify-between gap-2 text-left text-[13.5px] font-medium text-[var(--ink-2)]"
               >
                 <span className="truncate">{t('settings.customServerTitle')}</span>
-                <span className="text-[11.5px] text-[var(--k-ink-muted)] whitespace-nowrap shrink-0">
+                <span className="text-[12px] text-[var(--ink-3)] whitespace-nowrap shrink-0">
                   {syncStatus.hasCustomServer ? t('settings.customBadge') : t('settings.defaultBadge')}
                 </span>
               </button>
@@ -1366,26 +1351,26 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                       setBusy(false);
                     }
                   }}
-                  className="mt-3 space-y-2"
+                  className="mt-2.5 space-y-2.5"
                 >
                   <input
                     type="url"
                     value={customUrl}
                     onChange={(e) => setCustomUrl(e.target.value)}
                     placeholder={t('settings.serverUrlPlaceholder')}
-                    className="w-full h-10 px-3 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] outline-none text-[12.5px] text-[var(--k-ink-primary)]"
+                    className="k-well w-full h-12 px-4 rounded-[14px] outline-none text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
                   />
                   <input
                     type="password"
                     value={customKey}
                     onChange={(e) => setCustomKey(e.target.value)}
                     placeholder={t('settings.serverKeyPlaceholder')}
-                    className="w-full h-10 px-3 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] outline-none text-[12.5px] text-[var(--k-ink-primary)]"
+                    className="k-well w-full h-12 px-4 rounded-[14px] outline-none text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
                   />
                   <button
                     type="submit"
                     disabled={busy}
-                    className="k-tap w-full h-9 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-strong)] text-[12.5px] font-medium text-[var(--k-ink-primary)]"
+                    className="k-pill-raised w-full h-11 rounded-[14px] text-[13.5px] font-semibold text-[var(--ink)] disabled:opacity-50"
                   >
                     {t('settings.applyServerBtn')}
                   </button>
@@ -1398,32 +1383,32 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                 {/* App Updates Card */}
                 <div
                   data-testid="settings-updates-card"
-                  className="rounded-2xl p-3.5 bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] space-y-2.5"
+                  className="k-settings-section rounded-[18px] p-4 space-y-3"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <ArrowCircleUp
                         weight="duotone"
-                        className="w-4 h-4 text-[var(--k-accent)] shrink-0"
+                        className="w-4.5 h-4.5 text-[var(--accent)] shrink-0"
                       />
-                      <span className="text-[13px] font-semibold text-[var(--k-ink-primary)] truncate">
+                      <span className="text-[14px] font-semibold text-[var(--ink)] truncate">
                         {t('settings.appUpdatesTitle')}
                       </span>
                     </div>
-                    <span className="px-2 py-0.5 rounded-md bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] text-[11px] font-medium text-[var(--k-ink-muted)] k-mono shrink-0">
+                    <span className="k-well px-2.5 py-1 rounded-[9px] text-[11.5px] font-medium text-[var(--ink-3)] k-mono k-tabular shrink-0">
                       v{appVersion.versionName}
                     </span>
                   </div>
 
                   {!isSelfUpdateAllowed(appVersion) ? (
-                    <div className="text-[12px] leading-relaxed text-[var(--k-ink-secondary)]">
+                    <div className="text-[13px] leading-relaxed text-[var(--ink-2)]">
                       {t('settings.playUpdatesHint')}
                     </div>
                   ) : (
                     <>
-                      <div className="text-[12px] leading-relaxed text-[var(--k-ink-secondary)]">
+                      <div className="text-[13px] leading-relaxed text-[var(--ink-2)]">
                         {updateInfo?.status === 'update_available' && updateInfo.latestVersion ? (
-                          <span className="text-[var(--k-accent)] font-medium">
+                          <span className="text-[var(--accent)] font-medium">
                             {t('settings.updateAvailableLabel', { version: updateInfo.latestVersion })}
                           </span>
                         ) : updateInfo?.status === 'up_to_date' ? (
@@ -1436,14 +1421,18 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                       </div>
 
                       {updateInstalling && updateDownloadPercent !== null ? (
-                        <div className="space-y-1">
-                          <div className="h-1.5 w-full rounded-full bg-[var(--k-bg-surface-1)] overflow-hidden">
+                        <div className="space-y-1.5">
+                          <div className="k-well h-2 w-full rounded-full overflow-hidden">
                             <div
-                              className="h-full rounded-full bg-[var(--k-accent)] transition-[width] duration-150"
-                              style={{ width: `${Math.max(4, Math.min(100, updateDownloadPercent))}%` }}
+                              className="w-full h-full rounded-full bg-[var(--accent)] will-change-transform"
+                              style={{
+                                transform: `scaleX(${Math.max(0.04, Math.min(1, updateDownloadPercent / 100))})`,
+                                transformOrigin: 'left',
+                                transition: 'transform 160ms linear',
+                              }}
                             />
                           </div>
-                          <div className="text-[11px] text-[var(--k-ink-muted)] text-right k-tabular">
+                          <div className="text-[12px] text-[var(--ink-3)] text-right k-tabular">
                             {t('settings.downloadingPct', { pct: updateDownloadPercent })}
                           </div>
                         </div>
@@ -1457,7 +1446,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                               data-testid="settings-install-update-btn"
                               disabled={updateInstalling}
                               onClick={() => void onInstallUpdate()}
-                              className="k-tap flex-1 h-9 rounded-xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12.5px] font-semibold disabled:opacity-50"
+                              className="k-pill-raised flex-1 h-11 rounded-[14px] text-[13.5px] font-semibold text-[var(--ink)] disabled:opacity-50"
                             >
                               {updateInstalling
                                 ? t('settings.downloadingShort')
@@ -1471,7 +1460,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                               disabled={updateChecking || updateInstalling}
                               onClick={() => void onCheckUpdates()}
                               aria-label={t('settings.checkUpdatesAria')}
-                              className="k-tap inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)] disabled:opacity-50 shrink-0"
+                              className="k-m-circle disabled:opacity-50 shrink-0"
                             >
                               <ArrowsClockwise
                                 className={`w-4 h-4 ${updateChecking ? 'animate-spin' : ''}`}
@@ -1484,10 +1473,10 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                             data-testid="settings-check-updates-btn"
                             disabled={updateChecking || updateInstalling}
                             onClick={() => void onCheckUpdates()}
-                            className="k-tap w-full h-9 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-strong)] text-[12.5px] font-medium text-[var(--k-ink-primary)] inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+                            className="k-pill-raised w-full h-11 rounded-[14px] text-[13.5px] font-semibold text-[var(--ink)] inline-flex items-center justify-center gap-2 disabled:opacity-50"
                           >
                             <ArrowsClockwise
-                              className={`w-3.5 h-3.5 text-[var(--k-accent)] ${updateChecking ? 'animate-spin' : ''}`}
+                              className={`w-4 h-4 text-[var(--accent)] ${updateChecking ? 'animate-spin' : ''}`}
                             />
                             {updateChecking ? t('settings.checkingUpdates') : t('settings.checkUpdatesBtn')}
                           </button>
@@ -1498,111 +1487,139 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                 </div>
 
                 {/* Safe Redacted Diagnostics */}
-                <div className="rounded-2xl p-3.5 bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] space-y-2">
+                <div className="k-settings-section rounded-[18px] p-4 space-y-2.5">
                   <button
                     type="button"
                     data-testid="settings-copy-diagnostics-btn"
                     onClick={() => void onCopyDiagnostics()}
-                    className="k-tap w-full h-9 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] text-[12.5px] font-medium text-[var(--k-ink-primary)] inline-flex items-center justify-center gap-2"
+                    className="k-tap w-full h-11 rounded-[14px] bg-[color-mix(in_srgb,var(--k-bg-surface-1)_76%,transparent)] text-[13.5px] font-semibold text-[var(--ink)] inline-flex items-center justify-center gap-2"
                   >
-                    <ClipboardText className="w-4 h-4 text-[var(--k-accent)]" />
+                    <ClipboardText className="w-4.5 h-4.5 text-[var(--accent)]" />
                     {t('settings.copyDiagnosticsBtn')}
                   </button>
-                  <p className="text-[11px] leading-relaxed text-[var(--k-ink-muted)]">
+                  <p className="text-[12px] leading-relaxed text-[var(--ink-3)]">
                     {t('settings.diagnosticsHint')}
                   </p>
                 </div>
               </>
             ) : null}
-          </div>
+          </motion.div>
         ) : null}
 
         {/* ==================== APPEARANCE, VAULT & AI TAB ==================== */}
         {section === 'appearance' ? (
-          <div className="space-y-4">
-            {/* Language / Язык */}
+          <motion.div
+            key="settings-appearance"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={QUICK_SONA}
+            className="space-y-4"
+          >
+            {/* Language / Язык (flat directly on obsidian sheet — zero box matryoshka) */}
             <div
               data-testid="settings-language-selector"
-              className="rounded-2xl p-4 bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] flex items-center justify-between gap-2.5"
+              className="pt-1 flex items-center justify-between gap-2.5"
             >
-              <div className="flex items-center gap-2 min-w-0">
-                <Globe weight="duotone" className="w-4 h-4 text-[var(--k-accent)] shrink-0" />
-                <span className="text-[13.5px] font-semibold text-[var(--k-ink-primary)] truncate">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Globe weight="duotone" className="w-4.5 h-4.5 text-[var(--accent)] shrink-0" />
+                <span className="text-[14px] font-semibold text-[var(--ink)] truncate">
                   {t('common.language')}
                 </span>
               </div>
-              <div className="inline-flex items-center gap-1 p-0.5 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] shrink-0">
-                {localeOptions.map((opt) => {
-                  const active = locale === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      data-testid={`settings-lang-${opt.id}`}
-                      aria-pressed={active}
-                      onClick={() => {
-                        mobileBridge.haptic('light');
-                        setLocale(opt.id);
-                      }}
-                      className={`k-tap px-2.5 h-8 rounded-lg text-[12px] font-semibold transition-colors ${
-                        active
-                          ? 'bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] shadow-xs'
-                          : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
+              <LayoutGroup id="k-settings-lang">
+                <div className="k-well inline-flex items-center gap-0.5 p-1 rounded-[14px] shrink-0">
+                  {localeOptions.map((opt) => {
+                    const active = locale === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        data-testid={`settings-lang-${opt.id}`}
+                        aria-pressed={active}
+                        onClick={() => {
+                          mobileBridge.haptic('light');
+                          setLocale(opt.id);
+                        }}
+                        className={`relative px-3.5 min-h-[44px] rounded-[10px] text-[13px] font-semibold transition-colors ${
+                          active ? 'text-[var(--ink)]' : 'text-[var(--ink-2)]'
+                        }`}
+                      >
+                        {active ? (
+                          <motion.span
+                            layoutId="k-settings-lang-pill"
+                            style={{ borderRadius: 10 }}
+                            transition={SPRING_SONA}
+                            className="pointer-events-none absolute inset-0 k-raised-tab"
+                          />
+                        ) : null}
+                        <span className="relative z-10">{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </LayoutGroup>
             </div>
 
             {/* Theme */}
-            <div className="rounded-2xl p-4 bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] space-y-3">
-              <div className="text-[13.5px] font-semibold text-[var(--k-ink-primary)]">
+            <div className="pt-3.5 border-t border-[var(--line)] space-y-2.5">
+              <div className="text-[14px] font-semibold text-[var(--ink)]">
                 {t('settings.themeHeading')}
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  data-testid="theme-dark-btn"
-                  onClick={() => {
-                    mobileBridge.haptic('light');
-                    onChangeTheme('dark');
-                  }}
-                  className={`k-tap flex items-center justify-center gap-1.5 h-11 px-2.5 rounded-xl border text-[12.5px] font-medium transition-colors ${
-                    theme === 'dark'
-                      ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-accent)]'
-                      : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
-                  }`}
-                >
-                  <Moon weight="duotone" className="w-4 h-4 shrink-0" />
-                  <span>{t('welcome.themeDark')}</span>
-                </button>
-                <button
-                  type="button"
-                  data-testid="theme-light-btn"
-                  onClick={() => {
-                    mobileBridge.haptic('light');
-                    onChangeTheme('light');
-                  }}
-                  className={`k-tap flex items-center justify-center gap-1.5 h-11 px-2.5 rounded-xl border text-[12.5px] font-medium transition-colors ${
-                    theme === 'light'
-                      ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-accent)]'
-                      : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
-                  }`}
-                >
-                  <Sun weight="duotone" className="w-4 h-4 shrink-0" />
-                  <span>{t('welcome.themeLight')}</span>
-                </button>
-              </div>
+              <LayoutGroup id="k-settings-theme">
+                <div className="k-well grid grid-cols-2 gap-1 p-1 rounded-[15px]">
+                  <button
+                    type="button"
+                    data-testid="theme-dark-btn"
+                    onClick={() => {
+                      mobileBridge.haptic('light');
+                      onChangeTheme('dark');
+                    }}
+                    className={`relative flex items-center justify-center gap-2 h-11 rounded-[11px] text-[13.5px] font-semibold transition-colors ${
+                      theme === 'dark' ? 'text-[var(--ink)]' : 'text-[var(--ink-2)]'
+                    }`}
+                  >
+                    {theme === 'dark' ? (
+                      <motion.span
+                        layoutId="k-settings-theme-pill"
+                        style={{ borderRadius: 11 }}
+                        transition={SPRING_SONA}
+                        className="pointer-events-none absolute inset-0 k-raised-tab"
+                      />
+                    ) : null}
+                    <Moon weight="duotone" className="relative z-10 w-4 h-4 shrink-0" />
+                    <span className="relative z-10">{t('welcome.themeDark')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="theme-light-btn"
+                    onClick={() => {
+                      mobileBridge.haptic('light');
+                      onChangeTheme('light');
+                    }}
+                    className={`relative flex items-center justify-center gap-2 h-11 rounded-[11px] text-[13.5px] font-semibold transition-colors ${
+                      theme === 'light' ? 'text-[var(--ink)]' : 'text-[var(--ink-2)]'
+                    }`}
+                  >
+                    {theme === 'light' ? (
+                      <motion.span
+                        layoutId="k-settings-theme-pill"
+                        style={{ borderRadius: 11 }}
+                        transition={SPRING_SONA}
+                        className="pointer-events-none absolute inset-0 k-raised-tab"
+                      />
+                    ) : null}
+                    <Sun weight="duotone" className="relative z-10 w-4 h-4 shrink-0" />
+                    <span className="relative z-10">{t('welcome.themeLight')}</span>
+                  </button>
+                </div>
+              </LayoutGroup>
             </div>
 
-            {/* Accent Color: 6 Presets + Custom Hue Slider + HEX Input */}
-            <div className="rounded-2xl p-4 bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] space-y-3">
+            {/* Accent Color: Flat Clean Presets + Custom Hue Slider + HEX Input */}
+            <div className="pt-3.5 border-t border-[var(--line)] space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-[13.5px] font-semibold text-[var(--k-ink-primary)]">
-                  <Palette weight="duotone" className="w-4 h-4 text-[var(--k-accent)]" />
+                <div className="flex items-center gap-2 text-[14px] font-semibold text-[var(--ink)]">
+                  <Palette weight="duotone" className="w-4.5 h-4.5 text-[var(--accent)]" />
                   {t('settings.accentHeading')}
                 </div>
                 {appearance.accentMode === 'custom' ? (
@@ -1615,7 +1632,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                         accentHex: DEFAULT_APPEARANCE_CONFIG.accentHex,
                       })
                     }
-                    className="text-[11.5px] text-[var(--k-accent)] font-medium"
+                    className="k-tap min-h-[44px] px-2 text-[12.5px] text-[var(--accent)] font-semibold"
                   >
                     {t('common.reset')}
                   </button>
@@ -1632,6 +1649,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                       key={preset.id}
                       type="button"
                       data-testid={`accent-preset-${preset.id}`}
+                      aria-pressed={active}
                       onClick={() => {
                         mobileBridge.haptic('light');
                         setHexDraft(swatch.toUpperCase());
@@ -1641,19 +1659,19 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                           accentHex: swatch,
                         });
                       }}
-                      className={`k-tap flex items-center gap-2.5 px-3 h-10 rounded-xl border text-left transition-colors ${
+                      className={`k-tap flex items-center gap-2.5 px-3 h-11 rounded-[13px] text-left transition-colors ${
                         active
-                          ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-ink-primary)]'
-                          : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
+                          ? 'bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_38%,transparent)] text-[var(--ink)]'
+                          : 'bg-[color-mix(in_srgb,var(--k-bg-surface-1)_76%,transparent)] shadow-[inset_0_0_0_1px_var(--k-border-subtle)] text-[var(--ink-2)]'
                       }`}
                     >
                       <span
-                        className="w-4 h-4 rounded-full shrink-0 flex items-center justify-center shadow-xs"
+                        className="w-4.5 h-4.5 rounded-full shrink-0 flex items-center justify-center"
                         style={{ background: swatch }}
                       >
                         {active ? <Check weight="bold" className="w-2.5 h-2.5 text-white" /> : null}
                       </span>
-                      <span className="text-[12.5px] font-medium whitespace-nowrap truncate">
+                      <span className="text-[13px] font-medium whitespace-nowrap truncate">
                         {getAccentLabel(preset.id, preset.label)}
                       </span>
                     </button>
@@ -1661,11 +1679,10 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                 })}
               </div>
 
-              {/* Custom Accent Hue + HEX */}
-              <div className="pt-2 border-t border-[var(--k-border-hairline)] space-y-2">
-                <div className="flex items-center justify-between text-[11.5px] text-[var(--k-ink-secondary)]">
+              <div className="pt-2 space-y-2.5">
+                <div className="flex items-center justify-between text-[12px] text-[var(--ink-2)]">
                   <span>{t('settings.customHue')}</span>
-                  <span className="k-mono text-[var(--k-ink-muted)]">{currentAccentHue}°</span>
+                  <span className="k-mono k-tabular text-[var(--ink-3)]">{currentAccentHue}°</span>
                 </div>
                 <input
                   type="range"
@@ -1681,10 +1698,10 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                   }}
                   className="k-hue-slider w-full block"
                 />
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2.5">
                   <span
-                    className="w-7 h-7 rounded-lg border border-[var(--k-border-strong)] shrink-0"
-                    style={{ background: 'var(--k-accent)' }}
+                    className="w-11 h-11 rounded-[12px] shrink-0"
+                    style={{ background: 'var(--accent)' }}
                   />
                   <input
                     type="text"
@@ -1700,24 +1717,24 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                       }
                     }}
                     placeholder="#E86A33"
-                    className="flex-1 h-8 px-2.5 rounded-lg bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] outline-none k-mono text-[12.5px] text-[var(--k-ink-primary)]"
+                    className="k-well flex-1 h-11 px-3.5 rounded-[12px] outline-none k-mono text-[16px] text-[var(--ink)]"
                   />
                 </div>
               </div>
             </div>
 
-            {/* Background Surface Presets & Custom Hue/Tint/Lightness */}
-            <div className="rounded-2xl p-4 bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] space-y-3">
-              <div className="flex items-center justify-between gap-1.5 min-w-0">
-                <div className="text-[13px] font-semibold text-[var(--k-ink-primary)] whitespace-nowrap shrink-0">
+            {/* Background Surface Presets (flat clean chips) & Custom Sliders */}
+            <div className="k-settings-section rounded-[18px] p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <div className="text-[14px] font-semibold text-[var(--ink)] whitespace-nowrap shrink-0">
                   {t('settings.bgHeading')}
                 </div>
-                <div className="flex items-center gap-0.5 shrink-0 -mr-1.5">
+                <div className="flex items-center gap-1 shrink-0 -mr-1.5">
                   <button
                     type="button"
                     data-testid="bg-fine-tune-toggle"
                     onClick={() => setShowBgSliders((v) => !v)}
-                    className="k-tap min-h-[34px] px-1.5 rounded-lg inline-flex items-center whitespace-nowrap text-[11.5px] text-[var(--k-accent)] font-medium"
+                    className="k-tap min-h-[44px] px-2.5 rounded-[10px] inline-flex items-center whitespace-nowrap text-[12.5px] text-[var(--accent)] font-semibold"
                   >
                     {showBgSliders ? t('settings.bgCollapse') : t('settings.bgExpand')}
                   </button>
@@ -1734,7 +1751,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                           bgLightness: def.bgLightness,
                         });
                       }}
-                      className="k-tap min-h-[34px] px-1.5 rounded-lg inline-flex items-center whitespace-nowrap text-[11.5px] text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)]"
+                      className="k-tap min-h-[44px] px-2 rounded-[10px] inline-flex items-center whitespace-nowrap text-[12.5px] text-[var(--ink-3)] hover:text-[var(--ink)]"
                     >
                       {t('common.reset')}
                     </button>
@@ -1750,6 +1767,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                       key={preset.id}
                       type="button"
                       data-testid={`bg-preset-${preset.id}`}
+                      aria-pressed={active}
                       onClick={() => {
                         mobileBridge.haptic('light');
                         onChangeAppearance({
@@ -1759,22 +1777,22 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                           bgLightness: preset.bgLightness,
                         });
                       }}
-                      className={`k-tap flex items-center justify-between gap-2 px-2.5 h-11 min-w-0 rounded-xl border text-left transition-colors ${
+                      className={`k-tap flex items-center justify-between gap-2 px-3 h-11 min-w-0 rounded-[13px] text-left transition-colors ${
                         active
-                          ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-ink-primary)]'
-                          : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
+                          ? 'bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] text-[var(--ink)]'
+                          : 'bg-[color-mix(in_srgb,var(--k-bg-surface-1)_68%,transparent)] text-[var(--ink-2)]'
                       }`}
                     >
                       <span className="flex items-center gap-2.5 min-w-0">
                         <span
                           aria-hidden="true"
-                          className="relative w-[32px] h-[22px] rounded-[7px] shrink-0 overflow-hidden flex"
+                          className="relative w-[30px] h-[20px] rounded-[6px] shrink-0 overflow-hidden flex"
                           style={{
                             backgroundColor: preset.previewCanvas,
                             boxShadow:
                               theme === 'dark'
-                                ? 'inset 0 0 0 1px rgba(255, 255, 255, 0.22)'
-                                : 'inset 0 0 0 1px rgba(15, 23, 42, 0.18)',
+                                ? 'inset 0 0 0 1px rgba(255, 255, 255, 0.2)'
+                                : 'inset 0 0 0 1px rgba(15, 23, 42, 0.16)',
                           }}
                         >
                           <span
@@ -1782,22 +1800,16 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                             style={{ backgroundColor: preset.previewCanvas }}
                           />
                           <span
-                            className="flex-1 h-full border-l"
-                            style={{
-                              backgroundColor: preset.previewSurface,
-                              borderColor:
-                                theme === 'dark'
-                                  ? 'rgba(255, 255, 255, 0.14)'
-                                  : 'rgba(15, 23, 42, 0.10)',
-                            }}
+                            className="flex-1 h-full"
+                            style={{ backgroundColor: preset.previewSurface }}
                           />
                         </span>
-                        <span className="text-[12px] font-medium truncate">
+                        <span className="text-[12.5px] font-medium truncate">
                           {getBgLabel(theme, preset.id, preset.label)}
                         </span>
                       </span>
                       {active ? (
-                        <Check weight="bold" className="w-3.5 h-3.5 text-[var(--k-accent)] shrink-0" />
+                        <Check weight="bold" className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
                       ) : null}
                     </button>
                   );
@@ -1805,11 +1817,11 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
               </div>
 
               {showBgSliders ? (
-                <div className="pt-2 border-t border-[var(--k-border-hairline)] space-y-2.5">
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-[11px] text-[var(--k-ink-secondary)]">
+                <div className="pt-2 space-y-3">
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between text-[12px] text-[var(--ink-2)]">
                       <span>{t('settings.bgHue')}</span>
-                      <span className="k-mono text-[var(--k-ink-muted)]">{Math.round(activeBgHue)}°</span>
+                      <span className="k-mono k-tabular text-[var(--ink-3)]">{Math.round(activeBgHue)}°</span>
                     </div>
                     <input
                       type="range"
@@ -1823,10 +1835,10 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                     />
                   </div>
 
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-[11px] text-[var(--k-ink-secondary)]">
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between text-[12px] text-[var(--ink-2)]">
                       <span>{t('settings.bgSaturation')}</span>
-                      <span className="k-mono text-[var(--k-ink-muted)]">{Math.round(activeBgTint)}%</span>
+                      <span className="k-mono k-tabular text-[var(--ink-3)]">{Math.round(activeBgTint)}%</span>
                     </div>
                     <input
                       type="range"
@@ -1840,10 +1852,10 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                     />
                   </div>
 
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-[11px] text-[var(--k-ink-secondary)]">
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between text-[12px] text-[var(--ink-2)]">
                       <span>{t('settings.bgLightness')}</span>
-                      <span className="k-mono text-[var(--k-ink-muted)]">
+                      <span className="k-mono k-tabular text-[var(--ink-3)]">
                         {Math.round(activeBgLightness)}%
                       </span>
                     </div>
@@ -1866,53 +1878,64 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
             </div>
 
             {/* UI Density */}
-            <div className="rounded-2xl p-4 bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] space-y-3">
-              <div className="flex items-center gap-2 text-[13.5px] font-semibold text-[var(--k-ink-primary)]">
-                <Rows weight="duotone" className="w-4 h-4 text-[var(--k-accent)]" />
+            <div className="k-settings-section rounded-[18px] p-4 space-y-3">
+              <div className="flex items-center gap-2 text-[14px] font-semibold text-[var(--ink)]">
+                <Rows weight="duotone" className="w-4.5 h-4.5 text-[var(--accent)]" />
                 {t('settings.densityHeading')}
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                {(
-                  [
-                    { id: 'comfortable', label: t('settings.densityComfortable') },
-                    { id: 'compact', label: t('settings.densityCompact') },
-                  ] as const
-                ).map((d) => (
-                  <button
-                    key={d.id}
-                    type="button"
-                    data-testid={`density-${d.id}-btn`}
-                    onClick={() => {
-                      mobileBridge.haptic('light');
-                      onChangeAppearance({ density: d.id });
-                    }}
-                    className={`k-tap h-10 rounded-xl border text-[13px] font-medium transition-colors ${
-                      appearance.density === d.id
-                        ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-accent)]'
-                        : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
-                    }`}
-                  >
-                    {d.label}
-                  </button>
-                ))}
-              </div>
+              <LayoutGroup id="k-settings-density">
+                <div className="k-well grid grid-cols-2 gap-1 p-1 rounded-[15px]">
+                  {(
+                    [
+                      { id: 'comfortable', label: t('settings.densityComfortable') },
+                      { id: 'compact', label: t('settings.densityCompact') },
+                    ] as const
+                  ).map((d) => {
+                    const active = appearance.density === d.id;
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        data-testid={`density-${d.id}-btn`}
+                        onClick={() => {
+                          mobileBridge.haptic('light');
+                          onChangeAppearance({ density: d.id });
+                        }}
+                        className={`relative h-11 rounded-[11px] text-[13.5px] font-semibold transition-colors ${
+                          active ? 'text-[var(--ink)]' : 'text-[var(--ink-2)]'
+                        }`}
+                      >
+                        {active ? (
+                          <motion.span
+                            layoutId="k-settings-density-pill"
+                            style={{ borderRadius: 11 }}
+                            transition={SPRING_SONA}
+                            className="pointer-events-none absolute inset-0 k-raised-tab"
+                          />
+                        ) : null}
+                        <span className="relative z-10">{d.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </LayoutGroup>
             </div>
 
             {/* Vault Security: Biometric + Master PIN + Idle Auto-Lock + Clipboard Wipe */}
-            <div className="rounded-2xl p-4 bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] space-y-3.5">
-              <div className="flex items-center gap-2 text-[13.5px] font-semibold text-[var(--k-ink-primary)]">
+            <div className="k-settings-section rounded-[18px] p-4 space-y-4">
+              <div className="flex items-center gap-2 text-[14px] font-semibold text-[var(--ink)]">
                 <ShieldCheck weight="duotone" className="w-5 h-5 text-[var(--k-emerald)]" />
                 {t('settings.vaultSecurityHeading')}
               </div>
 
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <Fingerprint className="w-5 h-5 text-[var(--k-accent)] shrink-0" />
+                  <Fingerprint className="w-5 h-5 text-[var(--accent)] shrink-0" />
                   <div className="min-w-0">
-                    <div className="text-[13.5px] font-medium text-[var(--k-ink-primary)]">
+                    <div className="text-[14px] font-medium text-[var(--ink)]">
                       {t('settings.biometricTitle')}
                     </div>
-                    <div className="text-[11.5px] text-[var(--k-ink-muted)]">
+                    <div className="text-[12px] text-[var(--ink-3)]">
                       {!biometricEnabled && hasMasterPin && vaultLocked
                         ? t('settings.biometricLockedHint')
                         : t('settings.biometricAutoLockHint')}
@@ -1936,15 +1959,15 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
               </div>
 
               {/* Master PIN Setup */}
-              <div className="pt-2.5 border-t border-[var(--k-border-hairline)] space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
+              <div className="pt-2 space-y-3">
+                <div className="flex items-center justify-between gap-2.5">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <LockKey className="w-5 h-5 text-[var(--k-accent)] shrink-0" />
+                    <LockKey className="w-5 h-5 text-[var(--accent)] shrink-0" />
                     <div className="min-w-0">
-                      <div className="text-[13.5px] font-medium text-[var(--k-ink-primary)]">
+                      <div className="text-[14px] font-medium text-[var(--ink)]">
                         {t('settings.masterPinTitle')}
                       </div>
-                      <div className="text-[11.5px] text-[var(--k-ink-muted)]">
+                      <div className="text-[12px] text-[var(--ink-3)]">
                         {hasMasterPin
                           ? t('settings.masterPinActiveHint')
                           : t('settings.masterPinEmptyHint')}
@@ -1955,7 +1978,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                     type="button"
                     data-testid="settings-master-pin-toggle"
                     onClick={() => setPinEditorOpen((v) => !v)}
-                    className="k-tap px-3 h-8 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] text-[12px] font-medium text-[var(--k-ink-primary)] shrink-0"
+                    className="k-tap px-3.5 min-h-[44px] rounded-[13px] bg-[color-mix(in_srgb,var(--k-bg-surface-1)_76%,transparent)] text-[13px] font-semibold text-[var(--ink)] shrink-0"
                   >
                     {hasMasterPin ? t('settings.changeBtn') : t('settings.setBtn')}
                   </button>
@@ -1964,7 +1987,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                 {pinEditorOpen ? (
                   <form
                     onSubmit={(e) => void handleSaveMasterPin(e)}
-                    className="p-3 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-focus)] space-y-2"
+                    className="p-3.5 rounded-[16px] bg-[color-mix(in_srgb,var(--k-bg-surface-1)_62%,transparent)] space-y-2.5"
                   >
                     {hasMasterPin ? (
                       <input
@@ -1974,7 +1997,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                         value={currentPin}
                         onChange={(e) => setCurrentPin(e.target.value)}
                         placeholder={t('settings.currentPinPlaceholder')}
-                        className="w-full h-9 px-3 rounded-xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] outline-none k-mono text-[13.5px] text-[var(--k-ink-primary)] placeholder:tracking-normal"
+                        className="k-well w-full h-12 px-4 rounded-[14px] outline-none k-mono text-[16px] text-[var(--ink)] placeholder:tracking-normal placeholder:text-[var(--ink-3)]"
                       />
                     ) : null}
                     <input
@@ -1983,7 +2006,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                       value={newPin}
                       onChange={(e) => setNewPin(e.target.value)}
                       placeholder={t('settings.newPinPlaceholder')}
-                      className="w-full h-9 px-3 rounded-xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] outline-none k-mono text-[13.5px] text-[var(--k-ink-primary)] placeholder:tracking-normal"
+                      className="k-well w-full h-12 px-4 rounded-[14px] outline-none k-mono text-[16px] text-[var(--ink)] placeholder:tracking-normal placeholder:text-[var(--ink-3)]"
                     />
                     <input
                       type="password"
@@ -1991,13 +2014,13 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                       value={confirmPin}
                       onChange={(e) => setConfirmPin(e.target.value)}
                       placeholder={t('settings.repeatPinPlaceholder')}
-                      className="w-full h-9 px-3 rounded-xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] outline-none k-mono text-[13.5px] text-[var(--k-ink-primary)] placeholder:tracking-normal"
+                      className="k-well w-full h-12 px-4 rounded-[14px] outline-none k-mono text-[16px] text-[var(--ink)] placeholder:tracking-normal placeholder:text-[var(--ink-3)]"
                     />
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 pt-0.5">
                       <button
                         type="submit"
                         disabled={pinSaving}
-                        className="k-tap flex-1 h-9 rounded-xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12.5px] font-semibold disabled:opacity-50"
+                        className="k-pill-raised flex-1 h-11 rounded-[13px] text-[13.5px] font-semibold text-[var(--ink)] disabled:opacity-50"
                       >
                         {t('settings.savePinBtn')}
                       </button>
@@ -2007,7 +2030,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                           data-testid="settings-remove-pin-btn"
                           disabled={pinSaving}
                           onClick={() => void handleRemoveMasterPinClick()}
-                          className="k-tap px-3 h-9 rounded-xl bg-[var(--k-danger-soft)] text-[var(--k-danger)] text-[12px] font-medium disabled:opacity-50"
+                          className="k-tap px-4 h-11 rounded-[13px] bg-[var(--k-danger-soft)] text-[var(--k-danger)] text-[13px] font-semibold disabled:opacity-50"
                         >
                           {t('settings.removePinBtn')}
                         </button>
@@ -2018,15 +2041,16 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
               </div>
 
               {/* Idle Auto-Lock Timeout */}
-              <div className="space-y-1.5 pt-2.5 border-t border-[var(--k-border-hairline)]">
-                <div className="flex items-center gap-1.5 text-[12.5px] text-[var(--k-ink-secondary)]">
-                  <Timer className="w-3.5 h-3.5 text-[var(--k-accent)]" />
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center gap-1.5 text-[13px] text-[var(--ink-2)]">
+                  <Timer className="w-4 h-4 text-[var(--accent)]" />
                   {t('settings.autoLockLabel')}
                 </div>
                 <div className="grid grid-cols-5 gap-1.5">
                   {AUTO_LOCK_VALUES.map((val) => {
                     const lockedOffBlocked =
                       val === 0 && (hasMasterPin || biometricEnabled) && vaultLocked;
+                    const active = autoLockMinutes === val;
                     const optLabel =
                       val === 0 ? t('settings.autoLockOff') : t('settings.autoLockMin', { min: val });
                     return (
@@ -2034,16 +2058,17 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                         key={val}
                         type="button"
                         data-testid={`settings-autolock-${val}`}
+                        aria-pressed={active}
                         onClick={() => {
                           if (!lockedOffBlocked) {
                             mobileBridge.haptic('light');
                           }
                           onChangeAutoLockMinutes(val);
                         }}
-                        className={`k-tap h-9 rounded-xl border text-[12px] font-medium ${
-                          autoLockMinutes === val
-                            ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-accent)]'
-                            : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
+                        className={`k-tap min-h-[44px] rounded-[12px] text-[12px] font-semibold transition-colors k-tabular ${
+                          active
+                            ? 'k-well text-[var(--ink)]'
+                            : 'bg-[color-mix(in_srgb,var(--k-bg-surface-1)_68%,transparent)] text-[var(--ink-2)]'
                         }${lockedOffBlocked ? ' opacity-60' : ''}`}
                       >
                         {optLabel}
@@ -2054,44 +2079,48 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
               </div>
 
               {/* Clipboard Auto-Wipe */}
-              <div className="space-y-1.5 pt-2.5 border-t border-[var(--k-border-hairline)]">
-                <div className="text-[12.5px] text-[var(--k-ink-secondary)]">
+              <div className="space-y-2 pt-1">
+                <div className="text-[13px] text-[var(--ink-2)]">
                   {t('settings.clipboardWipeLabel')}
                 </div>
                 <div className="grid grid-cols-3 gap-2">
-                  {[15, 30, 60].map((sec) => (
-                    <button
-                      key={sec}
-                      type="button"
-                      onClick={() => {
-                        mobileBridge.haptic('light');
-                        onChangeWipeSeconds(sec);
-                      }}
-                      className={`k-tap h-9 rounded-xl border text-[13px] font-medium ${
-                        wipeSeconds === sec
-                          ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-accent)]'
-                          : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
-                      }`}
-                    >
-                      {t('common.secondsShort', { count: sec })}
-                    </button>
-                  ))}
+                  {[15, 30, 60].map((sec) => {
+                    const active = wipeSeconds === sec;
+                    return (
+                      <button
+                        key={sec}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => {
+                          mobileBridge.haptic('light');
+                          onChangeWipeSeconds(sec);
+                        }}
+                        className={`k-tap min-h-[44px] rounded-[13px] text-[13.5px] font-semibold transition-colors k-tabular ${
+                          active
+                            ? 'k-well text-[var(--ink)]'
+                            : 'bg-[color-mix(in_srgb,var(--k-bg-surface-1)_68%,transparent)] text-[var(--ink-2)]'
+                        }`}
+                      >
+                        {t('common.secondsShort', { count: sec })}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
 
-            {/* AI Provider & Key for Mobile Voice Transcription */}
+            {/* AI Provider & Key (matching Desktop Sona Settings: Cpu icon + honest MinusCircle status) */}
             <form
               onSubmit={(e) => void handleSaveAi(e)}
-              className="rounded-2xl p-4 bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] space-y-3"
+              className="k-settings-section rounded-[18px] p-4 space-y-3.5"
             >
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-[13.5px] font-semibold text-[var(--k-ink-primary)]">
-                  <Sparkle weight="duotone" className="w-4 h-4 text-[var(--k-accent)]" />
+                <div className="flex items-center gap-2 text-[14px] font-semibold text-[var(--ink)]">
+                  <Cpu weight="duotone" className="w-5 h-5 text-[var(--accent)]" />
                   {t('settings.aiHeading')}
                 </div>
                 {currentProviderHasKey && aiProviderDraft !== 'local' ? (
-                  <span className="px-2 py-0.5 rounded-md bg-[var(--k-emerald-soft)] text-[10.5px] font-medium text-[var(--k-emerald)] shrink-0">
+                  <span className="px-2.5 py-0.5 rounded-[8px] bg-[var(--k-emerald-soft)] text-[11.5px] font-semibold text-[var(--k-emerald)] shrink-0">
                     {t('settings.aiKeySavedBadge')}
                   </span>
                 ) : null}
@@ -2100,19 +2129,19 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
               {/* Built-in Kapsula Cloud AI Status & Quota Bar */}
               <div
                 data-testid="settings-cloud-ai-status"
-                className="rounded-xl p-3 bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] space-y-2"
+                className="rounded-[15px] p-3.5 bg-[color-mix(in_srgb,var(--k-bg-surface-1)_68%,transparent)] space-y-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[12.5px] font-semibold text-[var(--k-ink-primary)]">
+                  <span className="text-[13.5px] font-semibold text-[var(--ink)]">
                     {anyAiKeySaved ? t('settings.aiCustomActiveTitle') : t('settings.aiBuiltinTitle')}
                   </span>
                   {anyAiKeySaved ? (
-                    <span className="px-2 py-0.5 rounded-md bg-[var(--k-accent-soft)] text-[10.5px] font-medium text-[var(--k-accent)] shrink-0">
+                    <span className="px-2 py-0.5 rounded-[8px] bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] text-[11.5px] font-semibold text-[var(--accent)] shrink-0">
                       {t('settings.aiPersonalBadge')}
                     </span>
                   ) : isCloudAccountSignedIn ? (
                     <span
-                      className={`px-2 py-0.5 rounded-md text-[10.5px] font-medium shrink-0 ${
+                      className={`px-2 py-0.5 rounded-[8px] text-[11.5px] font-semibold shrink-0 ${
                         cloudAiQuota &&
                         (cloudAiQuota.blocked ||
                           cloudAiQuota.globalExhausted ||
@@ -2129,84 +2158,119 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                         : t('settings.aiActiveBadge')}
                     </span>
                   ) : (
-                    <span className="px-2 py-0.5 rounded-md bg-[var(--k-bg-surface-2)] text-[10.5px] font-medium text-[var(--k-ink-muted)] shrink-0">
+                    <span className="px-2 py-0.5 rounded-[8px] bg-[var(--well)] text-[11.5px] font-medium text-[var(--ink-3)] shrink-0">
                       {t('settings.aiSignInNeededBadge')}
                     </span>
                   )}
                 </div>
 
                 {anyAiKeySaved ? (
-                  <p className="text-[11.5px] leading-relaxed text-[var(--k-ink-muted)]">
+                  <p className="text-[12px] leading-relaxed text-[var(--ink-3)]">
                     {t('settings.aiPersonalActiveHint')}
                   </p>
                 ) : isCloudAccountSignedIn ? (
-                  <>
-                    {(() => {
-                      const spent = cloudAiQuota?.spentUsd ?? 0;
-                      const limit = cloudAiQuota?.limitUsd ?? 1;
-                      const pct = Math.max(0, Math.min(100, limit > 0 ? (spent / limit) * 100 : 0));
-                      const barColor =
-                        pct >= 100 || cloudAiQuota?.blocked || cloudAiQuota?.globalExhausted
-                          ? 'var(--k-danger)'
-                          : pct >= 80
-                            ? 'var(--k-amber)'
-                            : 'var(--k-accent)';
-                      return (
-                        <div className="space-y-1.5">
-                          <div className="h-1.5 w-full rounded-full bg-[var(--k-bg-surface-2)] overflow-hidden">
-                            <div
-                              className="h-full rounded-full transition-[width] duration-200"
-                              style={{ width: `${pct}%`, background: barColor }}
-                            />
-                          </div>
-                          <div className="text-[11.5px] text-[var(--k-ink-secondary)]">
-                            {cloudAiQuotaLoading && !cloudAiQuota
-                              ? t('settings.aiQuotaLoading')
-                              : t('settings.aiQuotaUsage', {
-                                  spent: formatUsd(spent),
-                                  limit: formatUsd(limit),
-                                })}
-                          </div>
+                  (() => {
+                    const spent = cloudAiQuota?.spentUsd ?? 0;
+                    const limit = cloudAiQuota?.limitUsd ?? 1;
+                    const ratio = Math.max(0, Math.min(1, limit > 0 ? spent / limit : 0));
+                    const barColor =
+                      ratio >= 1 || cloudAiQuota?.blocked || cloudAiQuota?.globalExhausted
+                        ? 'var(--k-danger)'
+                        : ratio >= 0.8
+                          ? 'var(--k-amber)'
+                          : 'var(--accent)';
+                    return (
+                      <div className="space-y-1.5">
+                        <div className="k-well h-2 w-full rounded-full overflow-hidden">
+                          <div
+                            className="w-full h-full rounded-full will-change-transform"
+                            style={{
+                              transform: `scaleX(${ratio})`,
+                              transformOrigin: 'left',
+                              background: barColor,
+                              transition: 'transform 220ms cubic-bezier(0.23, 1, 0.32, 1)',
+                            }}
+                          />
                         </div>
-                      );
-                    })()}
-                  </>
+                        <div className="text-[12px] text-[var(--ink-2)] k-tabular">
+                          {cloudAiQuotaLoading && !cloudAiQuota
+                            ? t('settings.aiQuotaLoading')
+                            : t('settings.aiQuotaUsage', {
+                                spent: formatUsd(spent),
+                                limit: formatUsd(limit),
+                              })}
+                        </div>
+                      </div>
+                    );
+                  })()
                 ) : (
-                  <p className="text-[11.5px] leading-relaxed text-[var(--k-ink-muted)]">
+                  <p className="text-[12px] leading-relaxed text-[var(--ink-3)]">
                     {t('settings.aiSignInPrompt')}
                   </p>
                 )}
               </div>
 
-              <p className="text-[12px] leading-relaxed text-[var(--k-ink-muted)]">
-                {t('settings.aiKeyOptionalHint')}
-              </p>
-              <p className="text-[11.5px] leading-relaxed text-[var(--k-ink-muted)]">
-                {t('settings.aiCloudPrivacyHint')}
-              </p>
-
-              <div className="grid grid-cols-3 gap-1.5">
-                {(
-                  [
-                    { id: 'local', label: t('settings.aiProviderBuiltin') },
-                    { id: 'google_ai_studio', label: 'Gemini' },
-                    { id: 'openrouter', label: 'OpenRouter' },
-                  ] as const
-                ).map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => setAiProviderDraft(p.id)}
-                    className={`k-tap h-9 rounded-xl border text-[12px] font-medium ${
-                      aiProviderDraft === p.id
-                        ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-accent)]'
-                        : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
-                    }`}
-                  >
-                    {p.label}
-                  </button>
-                ))}
+              {/* Honest key status indicators (MinusCircle when unset, matching Desktop Settings) */}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12.5px] text-[var(--ink-2)]">
+                <span className="inline-flex items-center gap-1.5">
+                  {aiConfig.hasGoogleKey ? (
+                    <CheckCircle weight="fill" className="w-4 h-4 text-[var(--k-emerald)] shrink-0" />
+                  ) : (
+                    <MinusCircle className="w-4 h-4 text-[var(--ink-3)]/70 shrink-0" />
+                  )}
+                  <span>Gemini</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  {aiConfig.hasOpenRouterKey ? (
+                    <CheckCircle weight="fill" className="w-4 h-4 text-[var(--k-emerald)] shrink-0" />
+                  ) : (
+                    <MinusCircle className="w-4 h-4 text-[var(--ink-3)]/70 shrink-0" />
+                  )}
+                  <span>OpenRouter</span>
+                </span>
               </div>
+
+              <div className="space-y-1 text-[12.5px] leading-relaxed text-[var(--ink-3)]">
+                <p>{t('settings.aiKeyOptionalHint')}</p>
+                <p className="text-[12px]">{t('settings.aiCloudPrivacyHint')}</p>
+              </div>
+
+              <LayoutGroup id="k-settings-ai-provider">
+                <div className="k-well grid grid-cols-3 gap-1 p-1 rounded-[14px]">
+                  {(
+                    [
+                      { id: 'local', label: t('settings.aiProviderBuiltin') },
+                      { id: 'google_ai_studio', label: 'Gemini' },
+                      { id: 'openrouter', label: 'OpenRouter' },
+                    ] as const
+                  ).map((p) => {
+                    const active = aiProviderDraft === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          mobileBridge.haptic('light');
+                          setAiProviderDraft(p.id);
+                        }}
+                        className={`relative min-h-[44px] px-1 rounded-[10px] text-[12.5px] font-semibold transition-colors ${
+                          active ? 'text-[var(--ink)]' : 'text-[var(--ink-2)]'
+                        }`}
+                      >
+                        {active ? (
+                          <motion.span
+                            layoutId="k-settings-ai-pill"
+                            style={{ borderRadius: 10 }}
+                            transition={SPRING_SONA}
+                            className="pointer-events-none absolute inset-0 k-raised-tab"
+                          />
+                        ) : null}
+                        <span className="relative z-10 truncate block">{p.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </LayoutGroup>
 
               {aiProviderDraft !== 'local' ? (
                 <input
@@ -2221,15 +2285,15 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                         ? t('settings.aiGoogleKeyPlaceholder')
                         : t('settings.aiOpenRouterKeyPlaceholder')
                   }
-                  className="w-full h-10 px-3 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] outline-none k-mono text-[12.5px] text-[var(--k-ink-primary)]"
+                  className="k-well w-full h-12 px-4 rounded-[14px] outline-none k-mono text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
                 />
               ) : null}
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 pt-0.5">
                 <button
                   type="submit"
                   disabled={aiSaving}
-                  className="k-tap flex-1 h-9 rounded-xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12.5px] font-semibold disabled:opacity-50"
+                  className="k-cta-primary flex-1 h-12 text-[14.5px] font-bold"
                 >
                   {aiSaving ? t('settings.aiSaving') : t('settings.aiSaveBtn')}
                 </button>
@@ -2246,23 +2310,29 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                       setAiKeyDraft('');
                       toast(t('settings.aiKeyRemoved'));
                     }}
-                    className="k-tap px-3 h-9 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] text-[12px] text-[var(--k-danger)]"
+                    className="k-tap px-4 h-12 rounded-full bg-[var(--k-danger-soft)] text-[13.5px] font-semibold text-[var(--k-danger)]"
                   >
                     {t('common.reset')}
                   </button>
                 ) : null}
               </div>
             </form>
-          </div>
+          </motion.div>
         ) : null}
 
         {/* ==================== ORBITS, BOARDS & TRASH TAB ==================== */}
         {section === 'structure' ? (
-          <div className="space-y-4">
+          <motion.div
+            key="settings-structure"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={QUICK_SONA}
+            className="space-y-3.5"
+          >
             {/* Sections */}
-            <div className="rounded-2xl p-4 bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] space-y-3">
-              <div className="flex items-center gap-2 text-[13.5px] font-semibold text-[var(--k-ink-primary)]">
-                <FolderSimple className="w-4 h-4 text-[var(--k-accent)]" />
+            <div className="k-settings-section rounded-[18px] p-4 space-y-3">
+              <div className="flex items-center gap-2 text-[14px] font-semibold text-[var(--ink)] k-tabular">
+                <FolderSimple className="w-4.5 h-4.5 text-[var(--accent)]" />
                 {t('settings.orbitsHeading', { count: orbits.length })}
               </div>
 
@@ -2283,34 +2353,44 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                   value={newOrbitName}
                   onChange={(e) => setNewOrbitName(e.target.value)}
                   placeholder={t('settings.newOrbitPlaceholder')}
-                  className="flex-1 h-10 px-3 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] outline-none text-[13.5px] text-[var(--k-ink-primary)]"
+                  className="k-well flex-1 min-w-0 h-12 px-4 rounded-[14px] outline-none text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
                 />
                 <button
                   type="submit"
                   disabled={!newOrbitName.trim()}
                   aria-label={t('settings.createOrbitAria')}
-                  className="k-tap inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] disabled:opacity-40"
+                  className="k-pill-raised inline-flex items-center justify-center w-12 h-12 rounded-[14px] text-[var(--ink)] disabled:opacity-40 shrink-0"
                 >
-                  <Plus weight="bold" className="w-4 h-4" />
+                  <Plus weight="bold" className="w-5 h-5" />
                 </button>
               </form>
 
-              <div className="grid grid-cols-8 gap-2 justify-items-center">
+              <div className="grid grid-cols-8 gap-0.5 justify-items-center">
                 {paletteSwatches.map((c) => (
                   <button
                     key={c}
                     type="button"
-                    onClick={() => setNewOrbitColor(c)}
-                    style={{ background: c }}
-                    className={`w-6 h-6 rounded-full flex items-center justify-center transition-transform ${
-                      newOrbitColor === c
-                        ? 'ring-2 ring-[var(--k-ink-primary)] ring-offset-2 ring-offset-[var(--k-bg-surface-2)] scale-110'
-                        : 'opacity-80'
-                    }`}
+                    aria-label={c}
+                    onClick={() => {
+                      mobileBridge.haptic('light');
+                      setNewOrbitColor(c);
+                    }}
+                    className="k-tap inline-flex items-center justify-center w-10 h-10 rounded-full"
                   >
-                    {newOrbitColor === c ? (
-                      <Check weight="bold" className="w-3 h-3 text-white" />
-                    ) : null}
+                    <span
+                      style={{
+                        background: c,
+                        boxShadow:
+                          newOrbitColor === c
+                            ? '0 0 0 2px var(--k-bg-surface-1), 0 0 0 3.5px var(--ink)'
+                            : 'none',
+                      }}
+                      className="w-6 h-6 rounded-full flex items-center justify-center"
+                    >
+                      {newOrbitColor === c ? (
+                        <Check weight="bold" className="w-3 h-3 text-white" />
+                      ) : null}
+                    </span>
                   </button>
                 ))}
               </div>
@@ -2332,48 +2412,55 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                           setEditingOrbitId(null);
                           toast.success(t('common.orbitUpdated'));
                         }}
-                        className="p-2.5 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-focus)] space-y-2"
+                        className="p-3 rounded-[16px] bg-[color-mix(in_srgb,var(--k-bg-surface-1)_76%,transparent)] space-y-2.5"
                       >
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-2">
                           <input
                             type="text"
                             autoFocus
                             value={editOrbitName}
                             onChange={(e) => setEditOrbitName(e.target.value)}
-                            className="flex-1 h-9 px-2.5 rounded-lg bg-[var(--k-bg-surface-2)] outline-none text-[13.5px] text-[var(--k-ink-primary)]"
+                            className="k-well flex-1 min-w-0 h-11 px-3.5 rounded-[12px] outline-none text-[16px] text-[var(--ink)]"
                           />
                           <button
                             type="submit"
-                            className="k-tap inline-flex items-center justify-center w-9 h-9 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)]"
+                            className="k-pill-raised inline-flex items-center justify-center w-11 h-11 rounded-[12px] text-[var(--accent)] shrink-0"
                             aria-label={t('common.save')}
                           >
-                            <Check weight="bold" className="w-4 h-4" />
+                            <Check weight="bold" className="w-4.5 h-4.5" />
                           </button>
                           <button
                             type="button"
                             onClick={() => setEditingOrbitId(null)}
-                            className="k-tap inline-flex items-center justify-center w-9 h-9 rounded-lg bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)]"
+                            className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-[12px] bg-[var(--well)] text-[var(--ink-2)] shrink-0"
                             aria-label={t('common.cancel')}
                           >
-                            <X className="w-4 h-4" />
+                            <X className="w-4.5 h-4.5" />
                           </button>
                         </div>
-                        <div className="grid grid-cols-8 gap-1.5 justify-items-center">
+                        <div className="grid grid-cols-8 gap-0.5 justify-items-center">
                           {paletteSwatches.map((c) => (
                             <button
                               key={c}
                               type="button"
+                              aria-label={c}
                               onClick={() => setEditOrbitColor(c)}
-                              style={{ background: c }}
-                              className={`w-5 h-5 rounded-full flex items-center justify-center ${
-                                editOrbitColor === c
-                                  ? 'ring-2 ring-[var(--k-ink-primary)] ring-offset-2 ring-offset-[var(--k-bg-surface-2)] scale-110'
-                                  : 'opacity-80'
-                              }`}
+                              className="k-tap inline-flex items-center justify-center w-9 h-9 rounded-full"
                             >
-                              {editOrbitColor === c ? (
-                                <Check weight="bold" className="w-2.5 h-2.5 text-white" />
-                              ) : null}
+                              <span
+                                style={{
+                                  background: c,
+                                  boxShadow:
+                                    editOrbitColor === c
+                                      ? '0 0 0 2px var(--k-bg-surface-1), 0 0 0 3.5px var(--ink)'
+                                      : 'none',
+                                }}
+                                className="w-5 h-5 rounded-full flex items-center justify-center"
+                              >
+                                {editOrbitColor === c ? (
+                                  <Check weight="bold" className="w-2.5 h-2.5 text-white" />
+                                ) : null}
+                              </span>
                             </button>
                           ))}
                         </div>
@@ -2384,21 +2471,21 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                   return (
                     <div
                       key={o.id}
-                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)]"
+                      className="flex items-center justify-between gap-2 pl-3.5 pr-1 py-1 min-h-[52px] rounded-[14px] bg-[color-mix(in_srgb,var(--k-bg-surface-1)_68%,transparent)]"
                     >
-                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
                         <span
                           className="w-2.5 h-2.5 rounded-full shrink-0"
                           style={{ background: o.color }}
                         />
-                        <span className="text-[13.5px] text-[var(--k-ink-primary)] truncate">
+                        <span className="text-[14.5px] font-medium text-[var(--ink)] truncate">
                           {o.name}
                         </span>
-                        <span className="text-[11.5px] text-[var(--k-ink-muted)] k-tabular shrink-0">
+                        <span className="text-[12px] text-[var(--ink-3)] k-tabular shrink-0">
                           {o.itemCount ?? 0}
                         </span>
                       </div>
-                      <div className="flex items-center gap-1 shrink-0">
+                      <div className="flex items-center shrink-0">
                         <button
                           type="button"
                           onClick={() => {
@@ -2407,9 +2494,9 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                             setEditOrbitColor(o.color);
                           }}
                           aria-label={t('settings.editOrbitAria')}
-                          className="k-tap p-1.5 rounded-lg text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)]"
+                          className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-[12px] text-[var(--ink-3)] hover:text-[var(--ink)]"
                         >
-                          <PencilSimple className="w-4 h-4" />
+                          <PencilSimple className="w-4.5 h-4.5" />
                         </button>
                         <button
                           type="button"
@@ -2418,9 +2505,9 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                             toast(t('settings.orbitDeleted'));
                           }}
                           aria-label={t('settings.deleteOrbitAria')}
-                          className="k-tap p-1.5 rounded-lg text-[var(--k-ink-muted)] hover:text-[var(--k-danger)]"
+                          className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-[12px] text-[var(--ink-3)] hover:text-[var(--k-danger)]"
                         >
-                          <Trash className="w-4 h-4" />
+                          <Trash className="w-4.5 h-4.5" />
                         </button>
                       </div>
                     </div>
@@ -2430,9 +2517,9 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
             </div>
 
             {/* Canvases */}
-            <div className="rounded-2xl p-4 bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] space-y-3">
-              <div className="flex items-center gap-2 text-[13.5px] font-semibold text-[var(--k-ink-primary)]">
-                <Swatches className="w-4 h-4 text-[var(--k-emerald)]" />
+            <div className="k-settings-section rounded-[18px] p-4 space-y-3">
+              <div className="flex items-center gap-2 text-[14px] font-semibold text-[var(--ink)] k-tabular">
+                <Swatches className="w-4.5 h-4.5 text-[var(--k-emerald)]" />
                 {t('settings.boardsHeading', { count: boards.length })}
               </div>
 
@@ -2452,34 +2539,44 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                   value={newBoardName}
                   onChange={(e) => setNewBoardName(e.target.value)}
                   placeholder={t('settings.newBoardPlaceholder')}
-                  className="flex-1 h-10 px-3 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] outline-none text-[13.5px] text-[var(--k-ink-primary)]"
+                  className="k-well flex-1 min-w-0 h-12 px-4 rounded-[14px] outline-none text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
                 />
                 <button
                   type="submit"
                   disabled={!newBoardName.trim()}
                   aria-label={t('settings.createBoardAria')}
-                  className="k-tap inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] disabled:opacity-40"
+                  className="k-pill-raised inline-flex items-center justify-center w-12 h-12 rounded-[14px] text-[var(--ink)] disabled:opacity-40 shrink-0"
                 >
-                  <Plus weight="bold" className="w-4 h-4" />
+                  <Plus weight="bold" className="w-5 h-5" />
                 </button>
               </form>
 
-              <div className="grid grid-cols-8 gap-2 justify-items-center">
+              <div className="grid grid-cols-8 gap-0.5 justify-items-center">
                 {paletteSwatches.map((c) => (
                   <button
                     key={c}
                     type="button"
-                    onClick={() => setNewBoardColor(c)}
-                    style={{ background: c }}
-                    className={`w-6 h-6 rounded-full flex items-center justify-center transition-transform ${
-                      newBoardColor === c
-                        ? 'ring-2 ring-[var(--k-ink-primary)] ring-offset-2 ring-offset-[var(--k-bg-surface-2)] scale-110'
-                        : 'opacity-80'
-                    }`}
+                    aria-label={c}
+                    onClick={() => {
+                      mobileBridge.haptic('light');
+                      setNewBoardColor(c);
+                    }}
+                    className="k-tap inline-flex items-center justify-center w-10 h-10 rounded-full"
                   >
-                    {newBoardColor === c ? (
-                      <Check weight="bold" className="w-3 h-3 text-white" />
-                    ) : null}
+                    <span
+                      style={{
+                        background: c,
+                        boxShadow:
+                          newBoardColor === c
+                            ? '0 0 0 2px var(--k-bg-surface-1), 0 0 0 3.5px var(--ink)'
+                            : 'none',
+                      }}
+                      className="w-6 h-6 rounded-full flex items-center justify-center"
+                    >
+                      {newBoardColor === c ? (
+                        <Check weight="bold" className="w-3 h-3 text-white" />
+                      ) : null}
+                    </span>
                   </button>
                 ))}
               </div>
@@ -2501,48 +2598,55 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                           setEditingBoardId(null);
                           toast.success(t('common.boardUpdated'));
                         }}
-                        className="p-2.5 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-focus)] space-y-2"
+                        className="p-3 rounded-[16px] bg-[color-mix(in_srgb,var(--k-bg-surface-1)_76%,transparent)] space-y-2.5"
                       >
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-2">
                           <input
                             type="text"
                             autoFocus
                             value={editBoardName}
                             onChange={(e) => setEditBoardName(e.target.value)}
-                            className="flex-1 h-9 px-2.5 rounded-lg bg-[var(--k-bg-surface-2)] outline-none text-[13.5px] text-[var(--k-ink-primary)]"
+                            className="k-well flex-1 min-w-0 h-11 px-3.5 rounded-[12px] outline-none text-[16px] text-[var(--ink)]"
                           />
                           <button
                             type="submit"
-                            className="k-tap inline-flex items-center justify-center w-9 h-9 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)]"
+                            className="k-pill-raised inline-flex items-center justify-center w-11 h-11 rounded-[12px] text-[var(--accent)] shrink-0"
                             aria-label={t('common.save')}
                           >
-                            <Check weight="bold" className="w-4 h-4" />
+                            <Check weight="bold" className="w-4.5 h-4.5" />
                           </button>
                           <button
                             type="button"
                             onClick={() => setEditingBoardId(null)}
-                            className="k-tap inline-flex items-center justify-center w-9 h-9 rounded-lg bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)]"
+                            className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-[12px] bg-[var(--well)] text-[var(--ink-2)] shrink-0"
                             aria-label={t('common.cancel')}
                           >
-                            <X className="w-4 h-4" />
+                            <X className="w-4.5 h-4.5" />
                           </button>
                         </div>
-                        <div className="grid grid-cols-8 gap-1.5 justify-items-center">
+                        <div className="grid grid-cols-8 gap-0.5 justify-items-center">
                           {paletteSwatches.map((c) => (
                             <button
                               key={c}
                               type="button"
+                              aria-label={c}
                               onClick={() => setEditBoardColor(c)}
-                              style={{ background: c }}
-                              className={`w-5 h-5 rounded-full flex items-center justify-center ${
-                                editBoardColor === c
-                                  ? 'ring-2 ring-[var(--k-ink-primary)] ring-offset-2 ring-offset-[var(--k-bg-surface-2)] scale-110'
-                                  : 'opacity-80'
-                              }`}
+                              className="k-tap inline-flex items-center justify-center w-9 h-9 rounded-full"
                             >
-                              {editBoardColor === c ? (
-                                <Check weight="bold" className="w-2.5 h-2.5 text-white" />
-                              ) : null}
+                              <span
+                                style={{
+                                  background: c,
+                                  boxShadow:
+                                    editBoardColor === c
+                                      ? '0 0 0 2px var(--k-bg-surface-1), 0 0 0 3.5px var(--ink)'
+                                      : 'none',
+                                }}
+                                className="w-5 h-5 rounded-full flex items-center justify-center"
+                              >
+                                {editBoardColor === c ? (
+                                  <Check weight="bold" className="w-2.5 h-2.5 text-white" />
+                                ) : null}
+                              </span>
                             </button>
                           ))}
                         </div>
@@ -2553,22 +2657,22 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                   return (
                     <div
                       key={b.id}
-                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)]"
+                      className="flex items-center justify-between gap-2 pl-3.5 pr-1 py-1 min-h-[52px] rounded-[14px] bg-[color-mix(in_srgb,var(--k-bg-surface-1)_68%,transparent)]"
                     >
-                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
                         <Swatches
                           weight="duotone"
-                          className="w-4 h-4 shrink-0"
+                          className="w-4.5 h-4.5 shrink-0"
                           style={{ color: b.color }}
                         />
-                        <span className="text-[13.5px] text-[var(--k-ink-primary)] truncate">
+                        <span className="text-[14.5px] font-medium text-[var(--ink)] truncate">
                           {b.name}
                         </span>
-                        <span className="text-[11.5px] text-[var(--k-ink-muted)] k-tabular shrink-0">
+                        <span className="text-[12px] text-[var(--ink-3)] k-tabular shrink-0">
                           {b.itemCount ?? 0}
                         </span>
                       </div>
-                      <div className="flex items-center gap-1 shrink-0">
+                      <div className="flex items-center shrink-0">
                         <button
                           type="button"
                           onClick={() => {
@@ -2577,9 +2681,9 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                             setEditBoardColor(b.color);
                           }}
                           aria-label={t('settings.editBoardAria')}
-                          className="k-tap p-2 rounded-lg text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)]"
+                          className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-[12px] text-[var(--ink-3)] hover:text-[var(--ink)]"
                         >
-                          <PencilSimple className="w-4 h-4" />
+                          <PencilSimple className="w-4.5 h-4.5" />
                         </button>
                         <button
                           type="button"
@@ -2588,9 +2692,9 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                             toast(t('settings.boardDeleted'));
                           }}
                           aria-label={t('settings.deleteBoardAria')}
-                          className="k-tap p-2 rounded-lg text-[var(--k-ink-muted)] hover:text-[var(--k-danger)]"
+                          className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-[12px] text-[var(--ink-3)] hover:text-[var(--k-danger)]"
                         >
-                          <Trash className="w-4 h-4" />
+                          <Trash className="w-4.5 h-4.5" />
                         </button>
                       </div>
                     </div>
@@ -2599,18 +2703,18 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
               </div>
             </div>
 
-            {/* Archive — View & Unarchive items archived on Desktop/Mac */}
+            {/* Archive */}
             <div
               data-testid="settings-archive-section"
-              className="rounded-2xl p-4 bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] space-y-3"
+              className="k-settings-section rounded-[18px] p-4 space-y-3"
             >
-              <div className="flex items-center gap-2 text-[13.5px] font-semibold text-[var(--k-ink-primary)]">
-                <Archive className="w-4 h-4 text-[var(--k-accent)]" />
+              <div className="flex items-center gap-2 text-[14px] font-semibold text-[var(--ink)] k-tabular">
+                <Archive className="w-4.5 h-4.5 text-[var(--accent)]" />
                 {t('settings.archiveHeading', { count: archivedItems.length })}
               </div>
 
               {archivedItems.length === 0 ? (
-                <p className="text-[12.5px] text-[var(--k-ink-muted)]">
+                <p className="text-[13px] text-[var(--ink-3)]">
                   {t('settings.archiveEmptyHint')}
                 </p>
               ) : (
@@ -2621,13 +2725,13 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                       <div
                         key={it.id}
                         data-testid={`archive-item-${it.id}`}
-                        className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)]"
+                        className="flex items-center justify-between gap-2.5 pl-3.5 pr-1.5 py-1.5 min-h-[56px] rounded-[14px] bg-[color-mix(in_srgb,var(--k-bg-surface-1)_68%,transparent)]"
                       >
                         <div className="min-w-0 flex-1">
-                          <div className="text-[13px] font-medium text-[var(--k-ink-primary)] truncate">
+                          <div className="text-[14px] font-medium text-[var(--ink)] truncate">
                             {it.title || t('common.noTitle')}
                           </div>
-                          <div className="text-[11px] text-[var(--k-ink-muted)] truncate">
+                          <div className="text-[12px] text-[var(--ink-3)] truncate">
                             {getDnaLabel(it.dna, it.subKind)}
                             {it.updatedAt ? ` · ${formatRelativeDate(it.updatedAt)}` : ''}
                           </div>
@@ -2646,9 +2750,9 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                             }
                           }}
                           aria-label={t('settings.unarchiveAria')}
-                          className="k-tap inline-flex items-center gap-1 px-2.5 h-8 rounded-lg bg-[var(--k-accent-soft)] text-[var(--k-accent)] text-[11.5px] font-medium shrink-0"
+                          className="k-tap inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded-[12px] bg-[var(--k-accent-soft)] text-[var(--accent)] text-[12.5px] font-semibold shrink-0"
                         >
-                          <ArrowCounterClockwise className="w-3.5 h-3.5" />
+                          <ArrowCounterClockwise className="w-4 h-4" />
                           {t('common.restore')}
                         </button>
                       </div>
@@ -2658,14 +2762,14 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
               )}
             </div>
 
-            {/* Trash — Restore / Purge Permanently / Empty Trash */}
+            {/* Trash */}
             <div
               data-testid="settings-trash-section"
-              className="rounded-2xl p-4 bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] space-y-3"
+              className="k-settings-section rounded-[18px] p-4 space-y-3"
             >
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-[13.5px] font-semibold text-[var(--k-ink-primary)]">
-                  <Trash className="w-4 h-4 text-[var(--k-danger)]" />
+                <div className="flex items-center gap-2 text-[14px] font-semibold text-[var(--ink)] k-tabular">
+                  <Trash className="w-4.5 h-4.5 text-[var(--k-danger)]" />
                   {t('settings.trashHeading', { count: trashedItems.length })}
                 </div>
                 {trashedItems.length > 0 ? (
@@ -2684,14 +2788,14 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                             })
                           );
                         }}
-                        className="k-tap px-2.5 h-7 rounded-lg bg-[var(--k-danger)] text-white text-[11.5px] font-semibold"
+                        className="k-tap px-3 min-h-[44px] rounded-[12px] bg-[var(--k-danger)] text-white text-[12.5px] font-semibold"
                       >
                         {t('settings.emptyTrashConfirmBtn')}
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmEmptyTrash(false)}
-                        className="k-tap px-2 h-7 rounded-lg bg-[var(--k-bg-surface-1)] text-[11.5px] text-[var(--k-ink-secondary)]"
+                        className="k-tap px-3 min-h-[44px] rounded-[12px] bg-[var(--k-bg-surface-1)] text-[12.5px] font-medium text-[var(--ink-2)]"
                       >
                         {t('common.cancel')}
                       </button>
@@ -2701,7 +2805,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                       type="button"
                       data-testid="trash-empty-btn"
                       onClick={() => setConfirmEmptyTrash(true)}
-                      className="k-tap px-2.5 h-7 rounded-lg bg-[var(--k-danger-soft)] text-[var(--k-danger)] text-[11.5px] font-medium"
+                      className="k-tap px-3.5 min-h-[44px] rounded-[12px] bg-[var(--k-danger-soft)] text-[var(--k-danger)] text-[12.5px] font-semibold"
                     >
                       {t('settings.emptyTrashBtn')}
                     </button>
@@ -2710,7 +2814,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
               </div>
 
               {trashedItems.length === 0 ? (
-                <p className="text-[12.5px] text-[var(--k-ink-muted)]">
+                <p className="text-[13px] text-[var(--ink-3)]">
                   {t('settings.trashEmptyHint')}
                 </p>
               ) : (
@@ -2721,13 +2825,13 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                       <div
                         key={it.id}
                         data-testid={`trash-item-${it.id}`}
-                        className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)]"
+                        className="flex items-center justify-between gap-2 pl-3.5 pr-1.5 py-1.5 min-h-[56px] rounded-[14px] bg-[color-mix(in_srgb,var(--k-bg-surface-1)_68%,transparent)]"
                       >
                         <div className="min-w-0 flex-1">
-                          <div className="text-[13px] font-medium text-[var(--k-ink-primary)] truncate">
+                          <div className="text-[14px] font-medium text-[var(--ink)] truncate">
                             {it.title || t('common.noTitle')}
                           </div>
-                          <div className="text-[11px] text-[var(--k-ink-muted)] truncate">
+                          <div className="text-[12px] text-[var(--ink-3)] truncate">
                             {getDnaLabel(it.dna, it.subKind)}
                             {it.deletedAt
                               ? ` · ${t('settings.deletedRelative', { time: formatRelativeDate(it.deletedAt) })}`
@@ -2749,9 +2853,9 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                               }
                             }}
                             aria-label={t('common.restoreAria')}
-                            className="k-tap inline-flex items-center gap-1 px-2.5 h-8 rounded-lg bg-[var(--k-accent-soft)] text-[var(--k-accent)] text-[11.5px] font-medium"
+                            className="k-tap inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded-[12px] bg-[var(--k-accent-soft)] text-[var(--accent)] text-[12.5px] font-semibold"
                           >
-                            <ArrowCounterClockwise className="w-3.5 h-3.5" />
+                            <ArrowCounterClockwise className="w-4 h-4" />
                             {t('common.restore')}
                           </button>
                           <button
@@ -2768,9 +2872,9 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                               }
                             }}
                             aria-label={t('common.purgeAria')}
-                            className="k-tap inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[var(--k-danger-soft)] text-[var(--k-danger)]"
+                            className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-[12px] bg-[var(--k-danger-soft)] text-[var(--k-danger)]"
                           >
-                            <Trash className="w-3.5 h-3.5" />
+                            <Trash className="w-4 h-4" />
                           </button>
                         </div>
                       </div>
@@ -2779,7 +2883,7 @@ export const SettingsCloudSheet: React.FC<SettingsCloudSheetProps> = ({
                 </div>
               )}
             </div>
-          </div>
+          </motion.div>
         ) : null}
       </div>
     </BottomSheet>

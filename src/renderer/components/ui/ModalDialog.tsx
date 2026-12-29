@@ -1,3 +1,4 @@
+import { SPRING_SOFT, QUICK_SONA } from '../motion-primitives/sona';
 import React from 'react';
 import { Dialog } from '@animate-ui/react/primitives/base-ui/dialog';
 import { useReducedMotion } from 'motion/react';
@@ -42,24 +43,16 @@ export const ModalDialog: React.FC<ModalDialogProps> = ({
         >
           <Dialog.Popup
             from="top"
-            transition={
-              prefersReduced
-                ? { duration: 0 }
-                : { type: 'spring', stiffness: 420, damping: 32, mass: 0.78 }
-            }
-            exitTransition={
-              prefersReduced
-                ? { duration: 0 }
-                : { duration: 0.12, ease: [0.23, 1, 0.32, 1] }
-            }
+            transition={prefersReduced ? QUICK_SONA : SPRING_SOFT}
+            exitTransition={QUICK_SONA}
             style={scopedAccentStyle}
-            className={`pointer-events-auto w-[calc(100vw-36px)] ${maxWidthClass} max-h-[calc(100vh-44px)] flex flex-col rounded-2xl border border-[var(--k-border-strong)] bg-[var(--k-bg-surface-1)] text-[var(--k-ink-primary)] shadow-[var(--k-shadow-sheet)] outline-none overflow-hidden ${className}`}
+            className={`pointer-events-auto w-[calc(100vw-36px)] ${maxWidthClass} max-h-[calc(100vh-44px)] flex flex-col k-modal-surface text-[var(--k-ink-primary)] shadow-[var(--k-shadow-sheet)] outline-none overflow-hidden ${className}`}
           >
             {!hideHeader ? (
-              <div className="flex items-start justify-between gap-4 px-5 pt-4 pb-3 border-b border-[var(--k-border-hairline)] shrink-0">
+              <div className="flex items-start justify-between gap-4 px-5 pt-5 pb-2 shrink-0">
                 <div className="min-w-0">
                   {title ? (
-                    <Dialog.Title className="m-0 text-[16px] font-semibold tracking-[-0.01em] text-[var(--k-ink-primary)]">
+                    <Dialog.Title className="m-0 text-[22px] font-bold tracking-[-0.035em] text-[var(--k-ink-primary)]">
                       {title}
                     </Dialog.Title>
                   ) : null}

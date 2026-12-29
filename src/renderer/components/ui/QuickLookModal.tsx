@@ -125,7 +125,7 @@ export const QuickLookModal: React.FC<QuickLookModalProps> = ({
               type="button"
               onClick={() => onSelectItem(navigable[currentIndex - 1]!)}
               aria-label={t('ui.quickLook.prevAria')}
-              className="k-interactive fixed left-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full border border-[var(--k-border-strong)] bg-[var(--k-bg-elevated)] text-[var(--k-ink-primary)] shadow-[var(--k-shadow-popover)] inline-flex items-center justify-center cursor-pointer"
+              className="k-dock k-interactive fixed left-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full text-[var(--k-ink-primary)] inline-flex items-center justify-center cursor-pointer"
             >
               <CaretLeft weight="bold" className="w-5 h-5" />
             </button>
@@ -136,7 +136,7 @@ export const QuickLookModal: React.FC<QuickLookModalProps> = ({
               type="button"
               onClick={() => onSelectItem(navigable[currentIndex + 1]!)}
               aria-label={t('ui.quickLook.nextAria')}
-              className="k-interactive fixed right-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full border border-[var(--k-border-strong)] bg-[var(--k-bg-elevated)] text-[var(--k-ink-primary)] shadow-[var(--k-shadow-popover)] inline-flex items-center justify-center cursor-pointer"
+              className="k-dock k-interactive fixed right-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full text-[var(--k-ink-primary)] inline-flex items-center justify-center cursor-pointer"
             >
               <CaretRight weight="bold" className="w-5 h-5" />
             </button>
@@ -177,27 +177,26 @@ export const QuickLookModal: React.FC<QuickLookModalProps> = ({
                   }
             }
             style={{ transformOrigin: '50% 24%' }}
-            className="relative z-10 w-full max-w-[780px] max-h-[84vh] rounded-2xl border border-[var(--k-border-strong)] bg-[var(--k-bg-surface-1)] shadow-[var(--k-shadow-sheet)] flex flex-col overflow-hidden text-[var(--k-ink-primary)]"
+            className="k-sheet-surface relative z-10 w-full max-w-[780px] max-h-[84vh] rounded-[24px] flex flex-col overflow-hidden text-[var(--k-ink-primary)]"
           >
             {/* Clean Top Bar */}
-            <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-[var(--k-border-hairline)] shrink-0">
+            <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-[var(--k-border-hairline)]/55 shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)] shrink-0">
+                <span className="k-well text-[11px] font-medium px-2.5 py-1 rounded-[9px] text-[var(--k-ink-secondary)] shrink-0">
                   {getDnaHumanLabel(item, locale)}
                 </span>
                 {orbit ? (
                   <span
                     style={{
                       backgroundColor: `color-mix(in srgb, ${orbit.color} 12%, transparent)`,
-                      borderColor: `color-mix(in srgb, ${orbit.color} 26%, transparent)`,
                     }}
-                    className="inline-flex items-center gap-1.5 h-[22px] px-2 rounded-[7px] border text-[11.5px] font-medium text-[var(--k-ink-primary)] shrink-0"
+                    className="inline-flex items-center gap-1.5 h-[24px] px-2.5 rounded-[9px] text-[11.5px] font-medium text-[var(--k-ink-primary)] shrink-0"
                   >
                     <SectionIcon name={orbit.icon} color={orbit.color} className="w-3 h-3 shrink-0" />
                     {orbit.name}
                   </span>
                 ) : null}
-                <span className="text-[11.5px] text-[var(--k-ink-muted)] truncate">
+                <span className="k-tabular text-[11.5px] text-[var(--k-ink-muted)] truncate">
                   {formatRelativeDate(item.contentUpdatedAt || item.createdAt, locale)}
                 </span>
               </div>
@@ -208,10 +207,9 @@ export const QuickLookModal: React.FC<QuickLookModalProps> = ({
                     type="button"
                     onClick={() => onTogglePin(item)}
                     aria-label={item.isPinned ? t('ui.quickLook.unpin') : t('ui.quickLook.pin')}
-                    className={`k-interactive w-8 h-8 rounded-lg inline-flex items-center justify-center cursor-pointer ${
-                      item.isPinned
-                        ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
-                        : 'text-[var(--k-ink-secondary)] hover:bg-[var(--k-bg-surface-2)] hover:text-[var(--k-ink-primary)]'
+                    aria-pressed={item.isPinned}
+                    className={`k-pill-raised w-8 h-8 rounded-[10px] inline-flex items-center justify-center cursor-pointer ${
+                      item.isPinned ? 'text-[var(--k-accent)]' : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
                     }`}
                   >
                     <PushPin weight={item.isPinned ? 'fill' : 'regular'} className="w-4 h-4" />
@@ -229,7 +227,7 @@ export const QuickLookModal: React.FC<QuickLookModalProps> = ({
                       toast.success(t('common.copied'));
                     }
                   }}
-                  className="k-interactive h-8 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[12px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+                  className="k-pill-raised h-8 px-3 rounded-[10px] text-[12px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Copy className="w-3.5 h-3.5" />
                   <span>{t('common.copy')}</span>
@@ -242,7 +240,7 @@ export const QuickLookModal: React.FC<QuickLookModalProps> = ({
                     onClose();
                     onEditInStudio(item);
                   }}
-                  className="k-interactive h-8 px-3 rounded-lg bg-[var(--k-accent)] hover:bg-[var(--k-accent-hover)] text-[var(--k-ink-on-accent)] text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                  className="k-cta-primary h-8 px-3.5 text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <PencilSimple className="w-3.5 h-3.5" />
                   <span>{t('ui.quickLook.openEditor')}</span>
@@ -252,7 +250,7 @@ export const QuickLookModal: React.FC<QuickLookModalProps> = ({
                   type="button"
                   onClick={onClose}
                   aria-label={t('ui.quickLook.closeAria')}
-                  className="k-interactive w-8 h-8 rounded-lg inline-flex items-center justify-center text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer"
+                  className="k-interactive w-8 h-8 rounded-[10px] inline-flex items-center justify-center text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-3)]/70 cursor-pointer"
                 >
                   <X weight="bold" className="w-4 h-4" />
                 </button>
@@ -260,7 +258,7 @@ export const QuickLookModal: React.FC<QuickLookModalProps> = ({
             </div>
 
             {/* Content */}
-            <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4">
+            <div className="k-scroll-fade flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4">
               {isVideo && item.mediaPath ? (
                 <InlineReferenceVideo
                   mediaPath={item.mediaPath}
@@ -276,17 +274,17 @@ export const QuickLookModal: React.FC<QuickLookModalProps> = ({
                   heightClass="max-h-[420px]"
                 />
               ) : imgUrl ? (
-                <div className="rounded-xl overflow-hidden border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] flex items-center justify-center">
+                <div className="k-well rounded-[16px] overflow-hidden flex items-center justify-center p-1">
                   <img
                     src={imgUrl}
                     alt={cleanTitle}
-                    className="max-h-[420px] w-auto object-contain block"
+                    className="max-h-[420px] w-auto rounded-[12px] object-contain block"
                   />
                 </div>
               ) : null}
 
               {item.colorPalette && item.colorPalette.length > 0 ? (
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[11px] text-[var(--k-ink-muted)]">{t('ui.quickLook.palette')}</span>
                   {item.colorPalette.slice(0, 6).map((hex) => (
                     <button
@@ -297,10 +295,10 @@ export const QuickLookModal: React.FC<QuickLookModalProps> = ({
                         void window.kapsula.copyText(hex);
                         toast.success(t('ui.quickLook.colorCopied', { hex }));
                       }}
-                      className="k-interactive inline-flex items-center gap-1.5 h-6 pl-1 pr-2 rounded-full border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[10.5px] k-mono text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
+                      className="k-pill-raised inline-flex items-center gap-1.5 h-6.5 pl-1.5 pr-2.5 rounded-full text-[10.5px] k-mono text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
                     >
                       <span
-                        className="w-3.5 h-3.5 rounded-full border border-[var(--k-border-strong)]"
+                        className="w-3.5 h-3.5 rounded-full shadow-[inset_0_0_0_1px_rgba(255,255,255,0.2)]"
                         style={{ backgroundColor: hex }}
                       />
                       {hex}
@@ -395,7 +393,7 @@ export const QuickLookModal: React.FC<QuickLookModalProps> = ({
                       key={act.value}
                       type="button"
                       onClick={() => void window.kapsula.openExternal(act.value)}
-                      className="k-interactive inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[12px] text-[var(--k-accent)] hover:border-[var(--k-accent)]/60 cursor-pointer"
+                      className="k-pill-raised inline-flex items-center gap-1.5 h-7.5 px-3 rounded-[10px] text-[12px] text-[var(--k-accent)] cursor-pointer"
                     >
                       <span className="truncate max-w-[240px]">{act.label}</span>
                       <ArrowSquareOut className="w-3 h-3 shrink-0" />
@@ -406,10 +404,10 @@ export const QuickLookModal: React.FC<QuickLookModalProps> = ({
             </div>
 
             {/* Footer hint */}
-            <div className="px-5 py-2 border-t border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/40 flex items-center justify-between text-[11px] text-[var(--k-ink-muted)] shrink-0">
+            <div className="px-5 py-2.5 bg-[var(--well)]/55 flex items-center justify-between text-[11px] text-[var(--k-ink-muted)] shrink-0">
               <span>{t('ui.quickLook.footerHint')}</span>
               {navigable.length > 1 && currentIndex >= 0 ? (
-                <span className="k-mono">
+                <span className="k-mono k-tabular">
                   {currentIndex + 1} / {navigable.length} · ← →
                 </span>
               ) : null}

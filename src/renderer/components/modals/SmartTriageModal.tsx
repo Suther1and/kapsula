@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
+  ArrowsClockwise,
   FolderPlus,
   Gear,
   GitMerge,
-  Sparkle,
   WarningCircle,
 } from '@phosphor-icons/react';
 import { toast } from 'sonner';
@@ -130,17 +130,17 @@ export const SmartTriageModal: React.FC<SmartTriageModalProps> = ({
       subtitle={t('triage.subtitle')}
       maxWidthClass="max-w-[700px]"
     >
-      <div className="p-5 flex flex-col gap-4 max-h-[76vh] overflow-y-auto k-scroll-stable">
+      <div className="k-scroll-fade p-5 flex flex-col gap-4 max-h-[76vh] overflow-y-auto k-scroll-stable">
         {loading ? (
           <div className="py-2 flex flex-col gap-2.5">
             <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--k-ink-secondary)] px-1">
-              <Sparkle weight="fill" className="w-4 h-4 text-[var(--k-accent)] shrink-0" />
+              <ArrowsClockwise className="w-4 h-4 text-[var(--k-accent)] animate-spin shrink-0" />
               <span>{t('triage.analyzing')}</span>
             </div>
             {[0, 1, 2].map((idx) => (
               <div
                 key={idx}
-                className="h-14 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] animate-pulse px-4 flex items-center justify-between gap-4"
+                className="h-14 rounded-[14px] bg-[color-mix(in_srgb,var(--well)_50%,transparent)] animate-pulse px-4 flex items-center justify-between gap-4"
               >
                 <div className="flex-1 space-y-2">
                   <div className="h-3 w-48 rounded bg-[var(--k-bg-surface-3)]" />
@@ -151,7 +151,7 @@ export const SmartTriageModal: React.FC<SmartTriageModalProps> = ({
             ))}
           </div>
         ) : preview && !preview.configured ? (
-          <div className="rounded-2xl border border-[var(--k-amber)]/35 bg-[var(--k-amber-soft)] p-5 flex flex-col items-start gap-3">
+          <div className="rounded-[16px] bg-[color-mix(in_srgb,var(--k-amber)_10%,transparent)] p-5 flex flex-col items-start gap-3">
             <div className="flex items-center gap-2 text-[14px] font-semibold text-[var(--k-ink-primary)]">
               <WarningCircle weight="fill" className="w-5 h-5 text-[var(--k-amber)] shrink-0" />
               <span>{t('triage.needAiTitle')}</span>
@@ -167,7 +167,7 @@ export const SmartTriageModal: React.FC<SmartTriageModalProps> = ({
                 onOpenChange(false);
                 onOpenAiSettings();
               }}
-              className="k-interactive inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[13px] font-medium cursor-pointer"
+              className="k-cta-primary inline-flex items-center gap-1.5 h-9 px-4 text-[13px] font-semibold cursor-pointer"
             >
               <Gear className="w-4 h-4" />
               <span>{t('triage.openAiSettings')}</span>
@@ -179,10 +179,10 @@ export const SmartTriageModal: React.FC<SmartTriageModalProps> = ({
             preview.suggestions.length === 0 &&
             preview.newOrbits.length === 0 &&
             preview.mergeGroups.length === 0 ? (
-              <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-5 flex flex-col items-center gap-3 text-center">
+              <div className="k-well rounded-[16px] p-5 flex flex-col items-center gap-3 text-center">
                 <div className="text-[13px] text-[var(--k-ink-secondary)]">{preview.message}</div>
                 {preview.remainingCount && preview.remainingCount > 0 ? (
-                  <div className="text-[12px] text-[var(--k-ink-muted)]">
+                  <div className="k-tabular text-[12px] text-[var(--k-ink-muted)]">
                     {t('triage.remainingNotice', {
                       count: preview.remainingCount,
                       word: pluralNoun(preview.remainingCount, 'item').replace(/^\d+\s+/, ''),
@@ -192,7 +192,7 @@ export const SmartTriageModal: React.FC<SmartTriageModalProps> = ({
                 <button
                   type="button"
                   onClick={() => void runPreview()}
-                  className="k-interactive h-8 px-3.5 rounded-lg border border-[var(--k-border-strong)] bg-[var(--k-bg-surface-1)] text-[12.5px] font-medium text-[var(--k-ink-primary)] hover:border-[var(--k-accent)] cursor-pointer"
+                  className="k-pill-raised h-8.5 px-4 rounded-full text-[12.5px] font-medium text-[var(--k-ink-primary)] cursor-pointer"
                 >
                   {t('triage.retryBtn')}
                 </button>
@@ -203,7 +203,7 @@ export const SmartTriageModal: React.FC<SmartTriageModalProps> = ({
             (preview.suggestions.length > 0 ||
               preview.newOrbits.length > 0 ||
               preview.mergeGroups.length > 0) ? (
-              <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-3.5 py-2 text-[12px] text-[var(--k-ink-secondary)]">
+              <div className="k-well rounded-[12px] px-3.5 py-2.5 text-[12px] text-[var(--k-ink-secondary)]">
                 {preview.message}
               </div>
             ) : preview.remainingCount &&
@@ -211,7 +211,7 @@ export const SmartTriageModal: React.FC<SmartTriageModalProps> = ({
               (preview.suggestions.length > 0 ||
                 preview.newOrbits.length > 0 ||
                 preview.mergeGroups.length > 0) ? (
-              <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-3.5 py-2 text-[12px] text-[var(--k-ink-secondary)]">
+              <div className="k-well k-tabular rounded-[12px] px-3.5 py-2.5 text-[12px] text-[var(--k-ink-secondary)]">
                 {t('triage.batchNotice', { count: preview.remainingCount })}
               </div>
             ) : null}
@@ -219,7 +219,7 @@ export const SmartTriageModal: React.FC<SmartTriageModalProps> = ({
             {/* Move Suggestions */}
             {preview.suggestions.length > 0 ? (
               <div className="flex flex-col gap-2">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
+                <div className="k-tabular text-[12px] font-semibold text-[var(--k-ink-secondary)] px-0.5">
                   {t('triage.suggestionsHeader', { count: preview.suggestions.length })}
                 </div>
                 {preview.suggestions.map((s) => {
@@ -230,7 +230,7 @@ export const SmartTriageModal: React.FC<SmartTriageModalProps> = ({
                   return (
                     <div
                       key={s.itemId}
-                      className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-3.5 py-2.5"
+                      className="k-settings-section flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5"
                     >
                       <div className="flex items-start gap-2.5 min-w-0 flex-1">
                         <AnimatedCheckbox
@@ -295,7 +295,7 @@ export const SmartTriageModal: React.FC<SmartTriageModalProps> = ({
             {/* New Section Proposals */}
             {preview.newOrbits.length > 0 ? (
               <div className="flex flex-col gap-2">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
+                <div className="text-[12px] font-semibold text-[var(--k-ink-secondary)] px-0.5">
                   {t('triage.newSectionsHeader')}
                 </div>
                 {preview.newOrbits.map((no) => {
@@ -303,7 +303,7 @@ export const SmartTriageModal: React.FC<SmartTriageModalProps> = ({
                   return (
                     <div
                       key={no.name}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-3.5 py-2.5"
+                      className="k-settings-section flex items-center justify-between gap-3 px-3.5 py-2.5"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <AnimatedCheckbox
@@ -321,7 +321,7 @@ export const SmartTriageModal: React.FC<SmartTriageModalProps> = ({
                         <FolderPlus className="w-4 h-4 shrink-0" style={{ color: no.color }} />
                         <div className="min-w-0">
                           <div className="text-[13px] font-medium truncate">{no.name}</div>
-                          <div className="text-[11.5px] text-[var(--k-ink-muted)] truncate">
+                          <div className="k-tabular text-[11.5px] text-[var(--k-ink-muted)] truncate">
                             {t('triage.newSectionCount', { desc: no.description, count: no.itemIds.length })}
                           </div>
                         </div>
@@ -335,17 +335,17 @@ export const SmartTriageModal: React.FC<SmartTriageModalProps> = ({
             {/* Merge Groups */}
             {preview.mergeGroups.length > 0 ? (
               <div className="flex flex-col gap-2">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
+                <div className="text-[12px] font-semibold text-[var(--k-ink-secondary)] px-0.5">
                   {t('triage.mergeHeader')}
                 </div>
                 {preview.mergeGroups.map((mg) => (
                   <div
                     key={mg.title}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-[var(--k-accent)]/25 bg-[var(--k-accent-soft)]/50 px-3.5 py-2.5"
+                    className="flex items-center justify-between gap-3 rounded-[14px] bg-[color-mix(in_srgb,var(--k-accent)_10%,transparent)] px-3.5 py-2.5"
                   >
                     <div className="min-w-0">
                       <div className="text-[13px] font-medium truncate">{mg.title}</div>
-                      <div className="text-[11.5px] text-[var(--k-ink-secondary)] truncate">
+                      <div className="k-tabular text-[11.5px] text-[var(--k-ink-secondary)] truncate">
                         {t('triage.mergeReason', {
                           count: mg.itemIds.length,
                           word: pluralNoun(mg.itemIds.length, 'item').replace(/^\d+\s+/, ''),
@@ -360,7 +360,7 @@ export const SmartTriageModal: React.FC<SmartTriageModalProps> = ({
                           onOpenChange(false);
                           onRequestMergeGroup(mg);
                         }}
-                        className="k-interactive inline-flex items-center gap-1 h-8 px-3 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12px] font-medium shrink-0 cursor-pointer"
+                        className="k-pill-raised inline-flex items-center gap-1 h-8 px-3 rounded-[10px] text-[var(--k-accent)] text-[12px] font-medium shrink-0 cursor-pointer"
                       >
                         <GitMerge className="w-3.5 h-3.5" />
                         <span>{t('triage.mergeBtn')}</span>
@@ -371,11 +371,11 @@ export const SmartTriageModal: React.FC<SmartTriageModalProps> = ({
               </div>
             ) : null}
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--k-border-hairline)]">
+            <div className="flex items-center justify-end gap-2.5 pt-2">
               <button
                 type="button"
                 onClick={() => onOpenChange(false)}
-                className="k-interactive h-9 px-3.5 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[13px] cursor-pointer"
+                className="k-pill-raised h-9 px-4 rounded-full text-[13px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
               >
                 {t('common.close')}
               </button>
@@ -383,9 +383,8 @@ export const SmartTriageModal: React.FC<SmartTriageModalProps> = ({
                 type="button"
                 disabled={applying || totalActions === 0}
                 onClick={() => void handleApply()}
-                className="k-interactive inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-[var(--k-accent)] hover:bg-[var(--k-accent-hover)] text-[var(--k-ink-on-accent)] text-[13px] font-medium cursor-pointer disabled:bg-[var(--k-bg-surface-3)] disabled:text-[var(--k-ink-muted)] disabled:hover:bg-[var(--k-bg-surface-3)] disabled:opacity-100 disabled:cursor-default"
+                className="k-cta-primary k-tabular inline-flex items-center gap-1.5 h-9 px-4.5 text-[13px] font-semibold cursor-pointer disabled:opacity-45 disabled:shadow-none disabled:cursor-default"
               >
-                <Sparkle weight="fill" className="w-3.5 h-3.5" />
                 <span>{applying ? t('common.applying') : t('triage.applyBtn', { count: totalActions })}</span>
               </button>
             </div>

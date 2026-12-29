@@ -605,10 +605,10 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                   }
             }
             onClick={(e) => e.stopPropagation()}
-            className="relative z-10 w-full max-w-[490px] h-full bg-[var(--k-bg-surface-1)] border-l border-[var(--k-border-strong)] shadow-[var(--k-shadow-sheet)] flex flex-col overflow-hidden text-[var(--k-ink-primary)]"
+            className="k-sheet-surface relative z-10 w-full max-w-[490px] h-full rounded-r-none flex flex-col overflow-hidden text-[var(--k-ink-primary)]"
           >
             {/* Clean Top Bar */}
-            <div className="flex items-center justify-between gap-2 px-5 py-3.5 border-b border-[var(--k-border-hairline)] shrink-0">
+            <div className="flex items-center justify-between gap-2 px-6 pt-4 pb-3 shrink-0">
               <div className="flex items-center gap-2 min-w-0">
                 <span
                   className="w-2.5 h-2.5 rounded-full shrink-0"
@@ -666,7 +666,8 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
               </div>
             </div>
 
-            <AnimatePresence mode="wait" initial={false}>
+            <div className="relative flex-1 min-h-0 overflow-hidden">
+            <AnimatePresence initial={false}>
               {event && mode === 'view' ? (
                 /* ===================== CLEAN VIEW MODE ===================== */
                 <motion.div
@@ -675,32 +676,32 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
-                  transition={{ duration: 0.12, ease: [0.23, 1, 0.32, 1] }}
-                  className="flex-1 min-h-0 flex flex-col"
+                  transition={{ duration: 0.1, ease: [0.23, 1, 0.32, 1] }}
+                  className="absolute inset-0 flex flex-col"
                 >
-                  <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-5">
+                  <div className="flex-1 min-h-0 overflow-y-auto k-scroll-fade px-6 py-4 space-y-5">
                     {/* Hero Title + Status */}
-                    <div className="space-y-2.5">
+                    <div className="space-y-3">
                       <h2
-                        className={`m-0 text-[21px] font-semibold leading-snug tracking-[-0.02em] k-selectable ${
+                        className={`m-0 text-[22px] font-semibold leading-snug tracking-[-0.02em] k-selectable ${
                           event.isDone ? 'line-through text-[var(--k-ink-muted)]' : 'text-[var(--k-ink-primary)]'
                         }`}
                       >
                         {event.title}
                       </h2>
 
-                      {/* Clean Date & Time Block */}
+                      {/* Clean Date & Time Wells */}
                       <div className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--k-ink-secondary)]">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] font-medium text-[var(--k-ink-primary)]">
+                        <span className="k-well inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[11px] font-medium text-[var(--k-ink-primary)] k-tabular">
                           <CalendarBlank className="w-3.5 h-3.5" style={{ color }} />
                           <span>{readableWhen?.dateLabel}</span>
                         </span>
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] k-mono text-[12.5px] text-[var(--k-ink-primary)]">
+                        <span className="k-well inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[11px] k-mono text-[12.5px] text-[var(--k-ink-primary)]">
                           <Clock className="w-3.5 h-3.5 text-[var(--k-ink-muted)]" />
                           <span>{readableWhen?.timeLabel}</span>
                         </span>
                         {event.recurrence && event.recurrence !== 'none' ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--k-accent-soft)] text-[var(--k-accent)] text-[11.5px] font-medium">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[11px] bg-[var(--k-accent-soft)] text-[var(--k-accent)] text-[11.5px] font-medium">
                             <ArrowsClockwise className="w-3 h-3" />
                             <span>{recurrenceLabel}</span>
                           </span>
@@ -710,22 +711,23 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                       {/* 1-Click Quick Reschedule Strip + Quick Color Switcher */}
                       <div
                         data-testid="sheet-quick-reschedule-bar"
-                        className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/55 p-3 space-y-2.5"
+                        className="k-well rounded-[16px] p-3.5 space-y-2.5"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
+                          <span className="text-[11.5px] font-medium text-[var(--k-ink-muted)]">
                             {tCal(locale, 'cal.sheet.quickReschedule')}
                           </span>
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-2 pr-0.5">
                             {EVENT_COLORS.map((hex) => (
                               <button
                                 key={hex}
                                 type="button"
                                 aria-label={t('nav.pickColor', { hex })}
+                                aria-pressed={color === hex}
                                 onClick={() => void handleQuickColorInView(hex)}
-                                className={`w-4 h-4 rounded-full transition-transform cursor-pointer ${
+                                className={`w-4 h-4 rounded-full transition-opacity cursor-pointer shrink-0 ${
                                   color === hex
-                                    ? 'scale-115 ring-2 ring-[var(--k-ink-primary)]/45'
+                                    ? 'ring-2 ring-[var(--k-ink-primary)]/55 ring-offset-2 ring-offset-[var(--k-bg-elevated)]'
                                     : 'opacity-65 hover:opacity-100'
                                 }`}
                                 style={{ backgroundColor: hex }}
@@ -740,7 +742,7 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                               type="button"
                               data-testid={`sheet-reschedule-${opt.id}`}
                               onClick={() => void handleQuickRescheduleInView(opt.targetDay)}
-                              className="k-interactive h-7 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] hover:border-[var(--k-accent)]/50 hover:bg-[var(--k-accent-soft)] hover:text-[var(--k-accent)] text-[11.5px] font-medium text-[var(--k-ink-primary)] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                              className="k-pill-raised h-7.5 px-2.5 rounded-[10px] text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
                             >
                               <span>{tCal(locale, SHIFT_LABEL_KEYS[opt.id])}</span>
                               <span className="k-mono text-[10px] text-[var(--k-ink-muted)]">
@@ -758,9 +760,9 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                     {/* Prominent Call / Location Action */}
                     {location.trim() ? (
                       isLocationUrl ? (
-                        <div className="rounded-xl border border-[var(--k-accent)]/30 bg-[var(--k-accent-soft)]/55 p-3 flex items-center justify-between gap-3">
+                        <div className="k-well rounded-[16px] p-3.5 flex items-center justify-between gap-3">
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <span className="w-8 h-8 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] flex items-center justify-center shrink-0">
+                            <span className="w-8.5 h-8.5 rounded-[11px] bg-[var(--k-accent-soft)] text-[var(--k-accent)] flex items-center justify-center shrink-0">
                               <VideoCamera weight="fill" className="w-4 h-4" />
                             </span>
                             <div className="min-w-0">
@@ -780,14 +782,14 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                                 void window.kapsula.copyText(location.trim());
                                 toast.success(t('cal.sheet.linkCopied'));
                               }}
-                              className="k-interactive w-8 h-8 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] inline-flex items-center justify-center cursor-pointer"
+                              className="k-pill-raised w-8 h-8 rounded-[10px] inline-flex items-center justify-center cursor-pointer"
                             >
                               <Copy className="w-3.5 h-3.5" />
                             </button>
                             <button
                               type="button"
                               onClick={() => void window.kapsula.openExternal(location.trim())}
-                              className="k-interactive h-8 px-3 rounded-lg bg-[var(--k-accent)] hover:bg-[var(--k-accent-hover)] text-[var(--k-ink-on-accent)] text-[12px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                              className="k-cta-primary h-8 px-3.5 text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                             >
                               <span>{t('common.open')}</span>
                               <ArrowSquareOut className="w-3.5 h-3.5" />
@@ -795,7 +797,7 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                           </div>
                         </div>
                       ) : (
-                        <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/65 px-3.5 py-2.5 flex items-center gap-2.5 text-[13px] text-[var(--k-ink-primary)]">
+                        <div className="k-well rounded-[14px] px-3.5 py-2.5 flex items-center gap-2.5 text-[13px] text-[var(--k-ink-primary)]">
                           <MapPin className="w-4 h-4 text-[var(--k-accent)] shrink-0" />
                           <span className="k-selectable">{location.trim()}</span>
                         </div>
@@ -805,7 +807,7 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                     {/* Interactive Checklist right inside View Mode */}
                     {checklist.length > 0 ? (
                       <div className="space-y-2">
-                        <div className="flex items-center justify-between text-[11.5px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
+                        <div className="flex items-center justify-between text-[11.5px] font-medium text-[var(--k-ink-muted)] px-1">
                           <span className="inline-flex items-center gap-1.5">
                             <ListChecks className="w-3.5 h-3.5" />
                             {t('cal.sheet.prep')}
@@ -819,7 +821,7 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                             <div
                               key={entry.id}
                               onClick={() => void handleToggleChecklistInView(entry.id, !entry.done)}
-                              className="flex items-center gap-2.5 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/55 hover:border-[var(--k-border-strong)] px-3 py-2 cursor-pointer transition-colors"
+                              className="k-well flex items-center gap-2.5 rounded-[13px] px-3 py-2 cursor-pointer transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_4%,var(--well))]"
                             >
                               <AnimatedCheckbox
                                 size="sm"
@@ -844,10 +846,10 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                     {/* Readable Notes */}
                     {notes.trim() ? (
                       <div className="space-y-1.5">
-                        <div className="text-[11.5px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
+                        <div className="text-[11.5px] font-medium text-[var(--k-ink-muted)] px-1">
                           {t('common.details')}
                         </div>
-                        <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/45 p-3.5 text-[13.5px] leading-relaxed text-[var(--k-ink-primary)] whitespace-pre-wrap k-selectable">
+                        <div className="k-well rounded-[14px] p-3.5 text-[13.5px] leading-relaxed text-[var(--k-ink-primary)] whitespace-pre-wrap k-selectable">
                           {notes.trim()}
                         </div>
                       </div>
@@ -856,11 +858,11 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                     {/* Linked Materials */}
                     {attachments.length > 0 ? (
                       <div className="space-y-2">
-                        <div className="text-[11.5px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)] inline-flex items-center gap-1.5">
+                        <div className="text-[11.5px] font-medium text-[var(--k-ink-muted)] px-1 inline-flex items-center gap-1.5">
                           <Paperclip className="w-3.5 h-3.5" />
                           {t('cal.sheet.linkedItems')}
                         </div>
-                        <div className="space-y-1.5">
+                        <div className="space-y-1">
                           {attachments.map((attId) => {
                             const found = itemMap.get(attId);
                             if (!found) return null;
@@ -869,7 +871,7 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                                 key={attId}
                                 type="button"
                                 onClick={() => onOpenVaultItem?.(found.id)}
-                                className="k-interactive w-full text-left rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/70 hover:border-[var(--k-accent)]/50 px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer"
+                                className="k-interactive w-full text-left rounded-[12px] hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] px-3 py-2 flex items-center justify-between gap-2 cursor-pointer"
                               >
                                 <div className="min-w-0">
                                   <div className="text-[13px] font-medium text-[var(--k-ink-primary)] truncate">
@@ -888,7 +890,7 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                     ) : null}
 
                     {!location.trim() && checklist.length === 0 && !notes.trim() && attachments.length === 0 ? (
-                      <div className="rounded-xl border border-dashed border-[var(--k-border-hairline)] p-5 text-center space-y-2">
+                      <div className="k-well rounded-[16px] p-5 text-center space-y-2">
                         <div className="text-[12.5px] text-[var(--k-ink-muted)]">
                           {t('cal.sheet.noExtraDetails')}
                         </div>
@@ -904,15 +906,13 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                   </div>
 
                   {/* Clean View Footer */}
-                  <div className="px-5 py-3.5 border-t border-[var(--k-border-hairline)] flex items-center justify-between gap-2 shrink-0 bg-[var(--k-bg-surface-1)]">
+                  <div className="px-6 py-4 flex items-center justify-between gap-2 shrink-0">
                     {onToggleDone ? (
                       <button
                         type="button"
                         onClick={() => void onToggleDone(event)}
-                        className={`k-interactive h-9 px-3.5 rounded-xl border text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer ${
-                          event.isDone
-                            ? 'bg-[var(--k-emerald-soft)] border-[var(--k-emerald)]/40 text-[var(--k-emerald)]'
-                            : 'border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[var(--k-ink-primary)] hover:border-[var(--k-border-strong)]'
+                        className={`k-pill-raised h-9.5 px-4 rounded-[13px] text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer ${
+                          event.isDone ? '!text-[var(--k-emerald)]' : ''
                         }`}
                       >
                         <Check weight="bold" className="w-4 h-4" />
@@ -926,7 +926,7 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                       type="button"
                       data-testid="calendar-event-edit-btn"
                       onClick={() => setMode('edit')}
-                      className="k-interactive h-9 px-4 rounded-xl bg-[var(--k-accent)] hover:bg-[var(--k-accent-hover)] text-[var(--k-ink-on-accent)] text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                      className="k-cta-primary h-9.5 px-5 text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <PencilSimple className="w-3.5 h-3.5" />
                       <span>{t('common.edit')}</span>
@@ -941,17 +941,17 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
-                  transition={{ duration: 0.12, ease: [0.23, 1, 0.32, 1] }}
-                  className="flex-1 min-h-0 flex flex-col"
+                  transition={{ duration: 0.1, ease: [0.23, 1, 0.32, 1] }}
+                  className="absolute inset-0 flex flex-col"
                 >
                   <form
                     id="calendar-event-sheet-form"
                     onSubmit={handleSubmit}
-                    className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4"
+                    className="flex-1 min-h-0 overflow-y-auto k-scroll-fade px-6 py-3 space-y-4"
                   >
                     {/* Smart paste helper for new events */}
                     {!event ? (
-                      <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/70 p-2.5 space-y-2">
+                      <div className="k-well rounded-[14px] p-3 space-y-2">
                         <div className="flex items-center gap-2">
                           <Sparkle weight="fill" className="w-3.5 h-3.5 text-[var(--k-accent)] shrink-0" />
                           <input
@@ -971,7 +971,7 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                             <button
                               type="button"
                               onClick={() => applySmartParse(smartText)}
-                              className="k-interactive h-6 px-2.5 rounded-md bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[11px] font-medium cursor-pointer shrink-0"
+                              className="k-cta-primary h-6.5 px-2.5 text-[11px] font-semibold cursor-pointer shrink-0"
                             >
                               {t('cal.sheet.fillBtn')}
                             </button>
@@ -987,7 +987,7 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                     ) : null}
 
                     {/* Title + Type + Color */}
-                    <div className="space-y-2.5">
+                    <div className="space-y-3">
                       <input
                         type="text"
                         required
@@ -996,11 +996,11 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                         value={title}
                         onChange={(e) => setTitle(e.target.value)}
                         placeholder={t('cal.sheet.titlePlaceholder')}
-                        className="w-full h-10 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-3.5 text-[15px] font-semibold outline-none focus:border-[var(--k-border-focus)]"
+                        className="k-well w-full h-11 rounded-[14px] px-3.5 text-[15.5px] font-semibold outline-none text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)]"
                       />
 
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="inline-flex items-center gap-1 rounded-lg bg-[var(--k-bg-surface-2)] p-0.5 border border-[var(--k-border-hairline)]">
+                        <div className="k-segments k-well inline-flex items-center gap-0.5 p-1">
                           {(
                             [
                               ['event', t('cal.kind.event')],
@@ -1012,9 +1012,9 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                               key={k}
                               type="button"
                               onClick={() => setKind(k)}
-                              className={`h-6 px-2.5 rounded-md text-[11.5px] font-medium transition-colors duration-120 cursor-pointer ${
+                              className={`h-7 px-3 rounded-[10px] text-[12px] font-medium transition-[color,background-color,box-shadow] cursor-pointer ${
                                 kind === k
-                                  ? 'bg-[var(--k-bg-surface-1)] text-[var(--k-ink-primary)] shadow-xs'
+                                  ? 'k-raised-tab text-[var(--k-ink-primary)]'
                                   : 'text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)]'
                               }`}
                             >
@@ -1023,15 +1023,18 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                           ))}
                         </div>
 
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-2 pr-0.5">
                           {EVENT_COLORS.map((hex) => (
                             <button
                               key={hex}
                               type="button"
                               onClick={() => setColor(hex)}
                               aria-label={t('nav.pickColor', { hex })}
-                              className={`w-5 h-5 rounded-full transition-transform duration-120 cursor-pointer ${
-                                color === hex ? 'scale-115 ring-2 ring-[var(--k-ink-primary)]/40' : 'opacity-75 hover:opacity-100'
+                              aria-pressed={color === hex}
+                              className={`w-4 h-4 rounded-full transition-opacity cursor-pointer shrink-0 ${
+                                color === hex
+                                  ? 'ring-2 ring-[var(--k-ink-primary)]/55 ring-offset-2 ring-offset-[var(--k-bg-elevated)]'
+                                  : 'opacity-65 hover:opacity-100'
                               }`}
                               style={{ backgroundColor: hex }}
                             />
@@ -1041,7 +1044,7 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                     </div>
 
                     {/* Date, Start time, Duration & Recurrence */}
-                    <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/60 p-3.5 space-y-3">
+                    <div className="k-well rounded-[18px] p-3.5 space-y-3">
                       {/* 1-Click Date Reschedule Chips right in Edit Mode */}
                       <div className="flex flex-wrap items-center gap-1.5">
                         {quickShiftOptions.map((opt) => {
@@ -1053,10 +1056,10 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                               type="button"
                               data-testid={`sheet-edit-shift-${opt.id}`}
                               onClick={() => setDateStr(targetIso)}
-                              className={`k-interactive h-6.5 px-2 rounded-lg border text-[11px] font-medium cursor-pointer transition-colors ${
+                              className={`k-interactive h-7 px-2.5 rounded-[10px] text-[11px] font-medium cursor-pointer transition-colors ${
                                 isCurrent
-                                  ? 'bg-[var(--k-accent-soft)] border-[var(--k-accent)]/45 text-[var(--k-accent)]'
-                                  : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:border-[var(--k-border-strong)]'
+                                  ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
+                                  : 'bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
                               }`}
                             >
                               {tCal(locale, SHIFT_LABEL_KEYS[opt.id])}
@@ -1075,7 +1078,7 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                             type="date"
                             value={dateStr}
                             onChange={(e) => setDateStr(e.target.value)}
-                            className="w-full h-9 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] px-2.5 text-[13px] outline-none focus:border-[var(--k-border-focus)]"
+                            className="w-full h-9 rounded-[11px] bg-[var(--k-bg-surface-1)] px-2.5 text-[13px] k-tabular outline-none focus:ring-1 focus:ring-[var(--k-border-strong)]"
                           />
                         </label>
 
@@ -1089,7 +1092,7 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                               type="time"
                               value={startTime}
                               onChange={(e) => setStartTime(e.target.value)}
-                              className="w-full h-9 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] px-2.5 text-[13px] outline-none focus:border-[var(--k-border-focus)]"
+                              className="w-full h-9 rounded-[11px] bg-[var(--k-bg-surface-1)] px-2.5 text-[13px] k-tabular outline-none focus:ring-1 focus:ring-[var(--k-border-strong)]"
                             />
                           </label>
                         ) : null}
@@ -1098,10 +1101,8 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                           <button
                             type="button"
                             onClick={() => setAllDay((v) => !v)}
-                            className={`k-interactive h-9 px-3 rounded-lg border text-[12px] font-medium cursor-pointer ${
-                              allDay
-                                ? 'bg-[var(--k-accent-soft)] border-[var(--k-accent)]/40 text-[var(--k-accent)]'
-                                : 'border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
+                            className={`k-pill-raised h-9 px-3 rounded-[11px] text-[12px] font-medium cursor-pointer ${
+                              allDay ? '!text-[var(--k-accent)]' : ''
                             }`}
                           >
                             {t('common.allDay')}
@@ -1119,10 +1120,10 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                               key={preset}
                               type="button"
                               onClick={() => setStartTime(preset)}
-                              className={`k-interactive k-mono h-6.5 px-2 rounded-lg border text-[11px] font-medium cursor-pointer ${
+                              className={`k-interactive k-mono h-6.5 px-2 rounded-[9px] text-[11px] font-medium cursor-pointer ${
                                 startTime === preset
-                                  ? 'bg-[var(--k-accent-soft)] border-[var(--k-accent)]/45 text-[var(--k-accent)]'
-                                  : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
+                                  ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
+                                  : 'bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
                               }`}
                             >
                               {preset}
@@ -1154,10 +1155,10 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                                       setCustomEndTime(toTimeInputValue(d.getTime() + mins * 60_000));
                                     }
                                   }}
-                                  className={`k-interactive h-7 px-2.5 rounded-lg border text-[11.5px] font-medium cursor-pointer ${
+                                  className={`k-interactive h-7 px-2.5 rounded-[10px] text-[11.5px] font-medium cursor-pointer ${
                                     active
-                                      ? 'bg-[var(--k-accent)] border-[var(--k-accent)] text-[var(--k-ink-on-accent)]'
-                                      : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)] hover:border-[var(--k-border-strong)] hover:text-[var(--k-ink-primary)]'
+                                      ? 'k-cta-primary !font-semibold'
+                                      : 'bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
                                   }`}
                                 >
                                   {t(opt.labelKey)}
@@ -1173,7 +1174,7 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                                 type="time"
                                 value={customEndTime}
                                 onChange={(e) => setCustomEndTime(e.target.value)}
-                                className="h-8 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] px-2.5 text-[12.5px] outline-none focus:border-[var(--k-border-focus)]"
+                                className="h-8 rounded-[10px] bg-[var(--k-bg-surface-1)] px-2.5 text-[12.5px] k-tabular outline-none focus:ring-1 focus:ring-[var(--k-border-strong)]"
                               />
                             </div>
                           ) : null}
@@ -1181,7 +1182,7 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                       ) : null}
 
                       {/* Recurrence */}
-                      <div className="space-y-1.5 pt-1 border-t border-[var(--k-border-hairline)]">
+                      <div className="space-y-1.5 pt-2">
                         <span className="text-[11px] font-medium text-[var(--k-ink-muted)] inline-flex items-center gap-1">
                           <ArrowsClockwise className="w-3 h-3" />
                           {t('cal.sheet.repeatLabel')}
@@ -1194,10 +1195,10 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                                 key={opt.value}
                                 type="button"
                                 onClick={() => setRecurrence(opt.value)}
-                                className={`k-interactive h-7 px-2.5 rounded-lg border text-[11.5px] font-medium cursor-pointer ${
+                                className={`k-interactive h-7 px-2.5 rounded-[10px] text-[11.5px] font-medium cursor-pointer ${
                                   active
-                                    ? 'bg-[var(--k-accent-soft)] border-[var(--k-accent)]/50 text-[var(--k-accent)]'
-                                    : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
+                                    ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
+                                    : 'bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
                                 }`}
                               >
                                 {t(opt.labelKey)}
@@ -1220,13 +1221,13 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                           value={location}
                           onChange={(e) => setLocation(e.target.value)}
                           placeholder={t('cal.sheet.placePlaceholder')}
-                          className="flex-1 h-9 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-3 text-[13px] outline-none focus:border-[var(--k-border-focus)]"
+                          className="k-well flex-1 h-9.5 rounded-[12px] px-3 text-[13px] outline-none"
                         />
                         {isLocationUrl ? (
                           <button
                             type="button"
                             onClick={() => void window.kapsula.openExternal(location.trim())}
-                            className="k-interactive h-9 px-3 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[12px] font-medium text-[var(--k-accent)] hover:border-[var(--k-accent)]/40 inline-flex items-center gap-1 cursor-pointer shrink-0"
+                            className="k-pill-raised h-9.5 px-3 rounded-[12px] text-[12px] font-medium text-[var(--k-accent)] inline-flex items-center gap-1 cursor-pointer shrink-0"
                           >
                             <ArrowSquareOut className="w-3.5 h-3.5" />
                             {t('common.open')}
@@ -1254,7 +1255,7 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                           {checklist.map((entry) => (
                             <div
                               key={entry.id}
-                              className="group flex items-center gap-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/70 px-2.5 py-1.5"
+                              className="group k-well flex items-center gap-2.5 rounded-[11px] px-2.5 py-1.5"
                             >
                               <AnimatedCheckbox
                                 size="sm"
@@ -1302,14 +1303,14 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                             }
                           }}
                           placeholder={t('cal.sheet.addChecklistPlaceholder')}
-                          className="flex-1 h-8 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-2.5 text-[12.5px] outline-none focus:border-[var(--k-border-focus)]"
+                          className="k-well flex-1 h-8.5 rounded-[11px] px-3 text-[12.5px] outline-none"
                         />
                         <button
                           type="button"
                           data-testid="calendar-checklist-add-btn"
                           onClick={handleAddChecklistItem}
                           disabled={!newChecklistText.trim()}
-                          className="k-interactive h-8 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[12px] font-medium hover:border-[var(--k-border-strong)] disabled:opacity-40 cursor-pointer shrink-0"
+                          className="k-pill-raised h-8.5 px-3 rounded-[11px] text-[12px] font-medium disabled:opacity-40 cursor-pointer shrink-0"
                         >
                           <Plus className="w-3.5 h-3.5" />
                         </button>
@@ -1327,7 +1328,7 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
                         placeholder={t('cal.sheet.notesPlaceholder')}
-                        className="k-selectable w-full rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-3 text-[13px] leading-relaxed resize-y outline-none focus:border-[var(--k-border-focus)]"
+                        className="k-selectable k-well w-full rounded-[14px] p-3 text-[13px] leading-relaxed resize-y outline-none"
                       />
                     </div>
 
@@ -1348,7 +1349,7 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                             <button
                               type="button"
                               data-testid="calendar-attach-item-btn"
-                              className="k-interactive inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[11.5px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:border-[var(--k-border-strong)] cursor-pointer"
+                              className="k-pill-raised inline-flex items-center gap-1 h-7.5 px-3 rounded-[10px] text-[11.5px] font-medium cursor-pointer"
                             >
                               <LinkSimple className="w-3.5 h-3.5 text-[var(--k-accent)]" />
                               {t('cal.sheet.attachItem')}
@@ -1362,9 +1363,9 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                               value={attachQuery}
                               onChange={(e) => setAttachQuery(e.target.value)}
                               placeholder={t('cal.sheet.searchItemPlaceholder')}
-                              className="w-full h-8 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-2.5 text-[12px] outline-none focus:border-[var(--k-border-focus)]"
+                              className="k-well w-full h-8.5 rounded-[10px] px-3 text-[12px] outline-none"
                             />
-                            <div className="max-h-52 overflow-y-auto space-y-1">
+                            <div className="max-h-52 overflow-y-auto k-scroll-fade space-y-0.5">
                               {attachableItems.length === 0 ? (
                                 <div className="py-4 text-center text-[11.5px] text-[var(--k-ink-muted)]">
                                   {t('cal.sheet.noMatchingItems')}
@@ -1402,7 +1403,7 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                             return (
                               <div
                                 key={attId}
-                                className="flex items-center justify-between gap-2 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/70 px-3 py-2"
+                                className="k-well flex items-center justify-between gap-2 rounded-[11px] px-3 py-2"
                               >
                                 <button
                                   type="button"
@@ -1430,11 +1431,11 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                   </form>
 
                   {/* Edit Footer */}
-                  <div className="px-5 py-3.5 border-t border-[var(--k-border-hairline)] flex items-center justify-end gap-2 shrink-0 bg-[var(--k-bg-surface-1)]">
+                  <div className="px-6 py-4 flex items-center justify-end gap-2.5 shrink-0">
                     <button
                       type="button"
                       onClick={() => (event ? setMode('view') : onClose())}
-                      className="k-interactive h-9 px-3.5 rounded-xl border border-[var(--k-border-hairline)] text-[12.5px] font-medium text-[var(--k-ink-secondary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer"
+                      className="k-pill-raised h-9.5 px-4 rounded-[13px] text-[12.5px] font-medium cursor-pointer"
                     >
                       {t('common.cancel')}
                     </button>
@@ -1443,7 +1444,7 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                       form="calendar-event-sheet-form"
                       data-testid="calendar-event-save-btn"
                       disabled={!title.trim() || saving}
-                      className="k-interactive h-9 px-4 rounded-xl bg-[var(--k-accent)] hover:bg-[var(--k-accent-hover)] text-[var(--k-ink-on-accent)] text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:bg-[var(--k-bg-surface-3)] disabled:text-[var(--k-ink-muted)] disabled:cursor-default"
+                      className="k-cta-primary h-9.5 px-5 text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-default"
                     >
                       <Check weight="bold" className="w-3.5 h-3.5" />
                       <span>{saving ? t('common.saving') : event ? t('common.save') : t('cal.sheet.submitNew')}</span>
@@ -1452,6 +1453,7 @@ export const CalendarEventSheet: React.FC<CalendarEventSheetProps> = ({
                 </motion.div>
               )}
             </AnimatePresence>
+            </div>
           </motion.div>
         </motion.div>
       ) : null}

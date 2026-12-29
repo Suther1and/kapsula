@@ -46,35 +46,35 @@ function getRevisionSourceMeta(
     case 'auto':
       return {
         label: t('rev.source.auto'),
-        badgeClass: 'bg-[var(--k-bg-surface-3)] text-[var(--k-ink-secondary)] border-[var(--k-border-hairline)]',
+        badgeClass: 'bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] text-[var(--k-ink-secondary)]',
       };
     case 'beautify':
       return {
         label: t('rev.source.beforeAi'),
-        badgeClass: 'bg-[var(--k-accent-soft)] text-[var(--k-accent)] border-[var(--k-accent)]/30',
+        badgeClass: 'bg-[var(--k-accent-soft)] text-[var(--k-accent)]',
       };
     case 'dictate':
     case 'voice':
       return {
         label: t('rev.source.beforeVoice'),
-        badgeClass: 'bg-[var(--k-amber-soft)] text-[var(--k-amber)] border-[var(--k-amber)]/30',
+        badgeClass: 'bg-[var(--k-amber-soft)] text-[var(--k-amber)]',
       };
     case 'sync_conflict':
       return {
         label: t('rev.source.conflict'),
-        badgeClass: 'bg-[var(--k-danger-soft)] text-[var(--k-danger)] border-[var(--k-danger)]/35',
+        badgeClass: 'bg-[var(--k-danger-soft)] text-[var(--k-danger)]',
         isConflict: true,
       };
     case 'restore':
       return {
         label: t('rev.source.beforeRestore'),
-        badgeClass: 'bg-[var(--k-bg-surface-3)] text-[var(--k-ink-secondary)] border-[var(--k-border-hairline)]',
+        badgeClass: 'bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] text-[var(--k-ink-secondary)]',
       };
     case 'manual':
     default:
       return {
         label: t('rev.source.manual'),
-        badgeClass: 'bg-[var(--k-emerald-soft)] text-[var(--k-emerald)] border-[var(--k-emerald)]/30',
+        badgeClass: 'bg-[var(--k-emerald-soft)] text-[var(--k-emerald)]',
       };
   }
 }
@@ -343,13 +343,13 @@ export const RevisionHistoryModal: React.FC<RevisionHistoryModalProps> = ({
           </div>
         ) : (
           <>
-            <div className="flex-1 min-h-0 flex overflow-hidden">
+            <div className="flex-1 min-h-0 flex gap-3 p-3 overflow-hidden">
               {/* Left Column: Revision Timeline */}
-              <div className="w-[272px] shrink-0 border-r border-[var(--k-border-hairline)] bg-[var(--k-bg-rail)] flex flex-col overflow-hidden">
-                <div className="px-3.5 py-2.5 border-b border-[var(--k-border-hairline)] text-[11px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
+              <div className="w-[268px] shrink-0 flex flex-col overflow-hidden">
+                <div className="px-2.5 py-2 text-[11.5px] font-medium text-[var(--k-ink-muted)] k-tabular">
                   {t('rev.snapshots', { count: revisions.length })}
                 </div>
-                <div className="flex-1 min-h-0 overflow-y-auto p-2 flex flex-col gap-1.5">
+                <div className="flex-1 min-h-0 overflow-y-auto k-scroll-fade pr-1 flex flex-col gap-1">
                   {revisions.map((rev) => {
                     const active = rev.id === selectedRev?.id;
                     const meta = getRevisionSourceMeta(rev.source, t);
@@ -365,15 +365,15 @@ export const RevisionHistoryModal: React.FC<RevisionHistoryModalProps> = ({
                         type="button"
                         data-testid={`revision-row-${rev.id}`}
                         onClick={() => setSelectedId(rev.id)}
-                        className={`k-interactive w-full text-left rounded-xl border p-2.5 flex flex-col gap-1.5 cursor-pointer ${
+                        className={`k-interactive w-full text-left rounded-[14px] p-3 flex flex-col gap-1.5 cursor-pointer ${
                           active
-                            ? 'border-[var(--k-accent)]/55 bg-[var(--k-accent-soft)]'
-                            : 'border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] hover:border-[var(--k-border-strong)]'
+                            ? 'k-well text-[var(--k-ink-primary)]'
+                            : 'hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1.5">
                           <span
-                            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10.5px] font-medium leading-none ${meta.badgeClass}`}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-medium leading-none ${meta.badgeClass}`}
                           >
                             {meta.isConflict ? (
                               <WarningCircle weight="fill" className="w-3 h-3 shrink-0" />
@@ -414,25 +414,25 @@ export const RevisionHistoryModal: React.FC<RevisionHistoryModalProps> = ({
               </div>
 
               {/* Right Column: Diff / Full Preview */}
-              <div className="flex-1 min-w-0 flex flex-col bg-[var(--k-bg-surface-1)] overflow-hidden">
+              <div className="k-well flex-1 min-w-0 flex flex-col rounded-[18px] overflow-hidden">
                 {selectedRev ? (
                   <>
-                    <div className="px-4 py-2.5 border-b border-[var(--k-border-hairline)] flex flex-wrap items-center justify-between gap-2 shrink-0 bg-[var(--k-bg-surface-1)]">
+                    <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-[12.5px] font-semibold text-[var(--k-ink-primary)] truncate">
+                        <span className="text-[12.5px] font-semibold text-[var(--k-ink-primary)] truncate k-tabular">
                           {formatExactStamp(selectedRev.createdAt, dateLocale)}
                         </span>
                         {selectedRev.deviceName ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--k-bg-surface-2)] text-[11px] text-[var(--k-ink-secondary)]">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] text-[11px] text-[var(--k-ink-secondary)]">
                             <Desktop className="w-3 h-3" />
                             {selectedRev.deviceName}
                           </span>
                         ) : null}
                         <div className="inline-flex items-center gap-1.5 text-[11px] k-mono tabular-nums shrink-0">
-                          <span className="inline-flex items-center px-2 py-0.5 rounded bg-[var(--k-emerald-soft)] text-[var(--k-emerald)] tabular-nums whitespace-nowrap shrink-0">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[var(--k-emerald-soft)] text-[var(--k-emerald)] tabular-nums whitespace-nowrap shrink-0">
                             +{diff.added}
                           </span>
-                          <span className="inline-flex items-center px-2 py-0.5 rounded bg-[var(--k-danger-soft)] text-[var(--k-danger)] tabular-nums whitespace-nowrap shrink-0">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[var(--k-danger-soft)] text-[var(--k-danger)] tabular-nums whitespace-nowrap shrink-0">
                             −{diff.removed}
                           </span>
                         </div>
@@ -450,21 +450,21 @@ export const RevisionHistoryModal: React.FC<RevisionHistoryModalProps> = ({
                     </div>
 
                     {titleChanged ? (
-                      <div className="px-4 py-2 border-b border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/70 flex flex-wrap items-center gap-2 text-[12px] shrink-0">
+                      <div className="px-4 py-2 bg-[color-mix(in_srgb,var(--ink)_4%,transparent)] flex flex-wrap items-center gap-2 text-[12px] shrink-0">
                         <span className="text-[var(--k-ink-muted)] font-medium">{t('rev.headingPrefix')}</span>
-                        <span className="px-1.5 py-0.5 rounded bg-[var(--k-danger-soft)] text-[var(--k-danger)] line-through truncate max-w-[240px]">
+                        <span className="px-1.5 py-0.5 rounded-md bg-[var(--k-danger-soft)] text-[var(--k-danger)] line-through truncate max-w-[240px]">
                           {currentTitle || t('common.noTitle')}
                         </span>
                         <span className="text-[var(--k-ink-muted)]">→</span>
-                        <span className="px-1.5 py-0.5 rounded bg-[var(--k-emerald-soft)] text-[var(--k-emerald)] font-medium truncate max-w-[240px]">
+                        <span className="px-1.5 py-0.5 rounded-md bg-[var(--k-emerald-soft)] text-[var(--k-emerald)] font-medium truncate max-w-[240px]">
                           {selectedRev.title}
                         </span>
                       </div>
                     ) : null}
 
                     {viewMode === 'diff' ? (
-                      <div key="rev-diff" className="flex-1 min-h-0 overflow-y-auto flex flex-col">
-                        <div className="px-4 py-1.5 border-b border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/40 flex items-center gap-4 text-[11px] text-[var(--k-ink-muted)] shrink-0">
+                      <div key="rev-diff" className="flex-1 min-h-0 overflow-y-auto k-scroll-fade flex flex-col">
+                        <div className="px-4 py-1.5 flex items-center gap-4 text-[11px] text-[var(--k-ink-muted)] shrink-0">
                           <span className="inline-flex items-center gap-1.5">
                             <span className="w-2 h-2 rounded-full bg-[var(--k-emerald)]" />
                             {t('rev.legendAdded')}
@@ -542,7 +542,7 @@ export const RevisionHistoryModal: React.FC<RevisionHistoryModalProps> = ({
             </div>
 
             {/* Modal Footer */}
-            <div className="px-4 py-3 border-t border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] flex flex-wrap items-center justify-between gap-3 shrink-0">
+            <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
               <span className="text-[11.5px] text-[var(--k-ink-muted)]">
                 {t('rev.autoBackupHint')}
               </span>
@@ -551,7 +551,7 @@ export const RevisionHistoryModal: React.FC<RevisionHistoryModalProps> = ({
                   type="button"
                   disabled={!selectedRev}
                   onClick={() => void handleCopy()}
-                  className="k-interactive inline-flex items-center gap-1.5 h-8.5 px-3 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[12.5px] font-medium text-[var(--k-ink-primary)] hover:border-[var(--k-border-strong)] cursor-pointer disabled:opacity-50"
+                  className="k-pill-raised inline-flex items-center gap-1.5 h-8.5 px-3.5 rounded-[12px] text-[12.5px] font-medium cursor-pointer disabled:opacity-50"
                 >
                   {copiedJustNow ? (
                     <Check weight="bold" className="w-3.5 h-3.5 text-[var(--k-emerald)]" />
@@ -567,7 +567,7 @@ export const RevisionHistoryModal: React.FC<RevisionHistoryModalProps> = ({
                   onClick={() => {
                     if (selectedRev) void onRestore(selectedRev.id);
                   }}
-                  className="k-interactive inline-flex items-center gap-1.5 h-8.5 px-3.5 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12.5px] font-medium cursor-pointer disabled:opacity-55"
+                  className="k-cta-primary inline-flex items-center gap-1.5 h-8.5 px-4 text-[12.5px] font-semibold cursor-pointer disabled:opacity-55"
                 >
                   <ArrowCounterClockwise weight="bold" className="w-3.5 h-3.5" />
                   <span>

@@ -166,7 +166,7 @@ export const SmartLinkCard: React.FC<SmartLinkCardProps> = React.memo(({
           heightClass="max-h-[190px]"
         />
       ) : showBanner ? (
-        <div className="rounded-xl overflow-hidden border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] max-h-[168px]">
+        <div className="rounded-xl overflow-hidden bg-[var(--k-bg-surface-2)] max-h-[168px]">
           <img
             src={localBannerSrc!}
             alt={cleanTitle}
@@ -190,7 +190,7 @@ export const SmartLinkCard: React.FC<SmartLinkCardProps> = React.memo(({
             <span
               data-testid={`smart-link-private-badge-${item.id}`}
               title={t('cards.privateLinkHint')}
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[10.5px] text-[var(--k-ink-muted)] shrink-0"
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--k-bg-surface-2)] text-[11px] text-[var(--k-ink-muted)] shrink-0"
             >
               <LockSimple className="w-2.5 h-2.5 shrink-0" />
               <span>{t('cards.privateLinkBadge')}</span>
@@ -212,7 +212,7 @@ export const SmartLinkCard: React.FC<SmartLinkCardProps> = React.memo(({
       </div>
 
       {cleanPreview && cleanPreview !== cleanTitle ? (
-        <p className="m-0 text-[12.5px] text-[var(--k-ink-secondary)] line-clamp-3 leading-relaxed">
+        <p className="m-0 text-[13px] text-[var(--k-ink-secondary)] line-clamp-3 leading-relaxed">
           {cleanPreview}
         </p>
       ) : null}
@@ -227,7 +227,7 @@ export const SmartLinkCard: React.FC<SmartLinkCardProps> = React.memo(({
                 e.stopPropagation();
                 void window.kapsula.openExternal(act.value);
               }}
-              className="k-interactive inline-flex items-center gap-1 max-w-full px-2 py-0.5 rounded-md border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[11px] text-[var(--k-accent)] hover:border-[var(--k-accent)]/60 cursor-pointer"
+              className="k-interactive inline-flex items-center gap-1 max-w-full px-2 py-0.5 rounded-md bg-[var(--k-bg-surface-2)] hover:bg-[var(--k-bg-surface-3)] text-[11px] text-[var(--k-accent)] cursor-pointer"
             >
               <span className="truncate">{act.label}</span>
               <ArrowSquareOut className="w-2.5 h-2.5 shrink-0" />
@@ -242,7 +242,7 @@ export const SmartLinkCard: React.FC<SmartLinkCardProps> = React.memo(({
             label={t('dna.link')}
             copiedLabel={t('common.done')}
             widthPx={88}
-            heightPx={28}
+            heightPx={32}
             onCopy={() => window.kapsula.copyText(item.url!)}
           />
           <button
@@ -251,7 +251,7 @@ export const SmartLinkCard: React.FC<SmartLinkCardProps> = React.memo(({
               e.stopPropagation();
               void window.kapsula.openExternal(item.url!);
             }}
-            className="k-interactive inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[12px] font-medium text-[var(--k-ink-primary)] hover:border-[var(--k-accent)] hover:text-[var(--k-accent)] cursor-pointer"
+            className="k-interactive inline-flex items-center gap-1 h-8 px-3 rounded-[10px] bg-[var(--k-bg-surface-2)] hover:bg-[var(--k-bg-surface-3)] text-[12px] font-medium text-[var(--k-ink-primary)] hover:text-[var(--k-accent)] cursor-pointer"
           >
             <span>{t('common.open')}</span>
             <ArrowSquareOut className="w-3.5 h-3.5" />
@@ -262,7 +262,7 @@ export const SmartLinkCard: React.FC<SmartLinkCardProps> = React.memo(({
               data-testid={`smart-link-refresh-btn-${item.id}`}
               disabled={refreshingPreview}
               onClick={(e) => void handleRefreshPreview(e)}
-              className="k-interactive inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[11.5px] font-medium text-[var(--k-ink-secondary)] hover:border-[var(--k-accent)] hover:text-[var(--k-accent)] cursor-pointer disabled:opacity-55"
+              className="k-interactive inline-flex items-center gap-1 h-8 px-3 rounded-[10px] bg-[var(--k-bg-surface-2)] hover:bg-[var(--k-bg-surface-3)] text-[11.5px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-accent)] cursor-pointer disabled:opacity-55"
             >
               <ArrowsClockwise
                 className={`w-3.5 h-3.5 shrink-0 ${refreshingPreview ? 'animate-spin' : ''}`}

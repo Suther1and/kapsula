@@ -1,3 +1,4 @@
+import { SPRING_SONA } from './sona';
 import { useEffect, useId } from 'react';
 import {
   MotionValue,
@@ -8,17 +9,10 @@ import {
 } from 'motion/react';
 import useMeasure from 'react-use-measure';
 
-const TRANSITION = {
-  type: 'spring' as const,
-  stiffness: 280,
-  damping: 18,
-  mass: 0.3,
-};
-
 function Digit({ value, place }: { value: number; place: number }) {
   const valueRoundedToPlace = Math.floor(value / place) % 10;
   const initial = motionValue(valueRoundedToPlace);
-  const animatedValue = useSpring(initial, TRANSITION);
+  const animatedValue = useSpring(initial, SPRING_SONA);
 
   useEffect(() => {
     animatedValue.set(valueRoundedToPlace);
@@ -65,7 +59,7 @@ function Number({ mv, number }: { mv: MotionValue<number>; number: number }) {
       style={{ y }}
       layoutId={`${uniqueId}-${number}`}
       className='absolute inset-0 flex items-center justify-center'
-      transition={TRANSITION}
+      transition={SPRING_SONA}
       ref={ref}
     >
       {number}

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
+import { SLIDE_SONA } from '../motion-primitives/sona';
 import {
   ArrowSquareOut,
   CalendarBlank,
@@ -122,12 +123,12 @@ export const TaskExpandedCard: React.FC<TaskExpandedCardProps> = ({
       initial={prefersReduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
       animate={prefersReduced ? { opacity: 1 } : { opacity: 1, height: 'auto' }}
       exit={prefersReduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
-      transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+      transition={SLIDE_SONA}
       onClick={(e) => e.stopPropagation()}
       onPaste={handlePaste}
-      className="overflow-hidden border-t border-[var(--k-border-hairline)] bg-[var(--k-bg-rail)]/55"
+      className="overflow-hidden bg-[color-mix(in_srgb,var(--well)_52%,transparent)] rounded-b-[14px]"
     >
-      <div className="px-3.5 py-2.5 space-y-2.5">
+      <div className="px-3.5 py-3 space-y-2.5">
         {/* Editable Description */}
         <textarea
           data-testid={`task-expanded-notes-${task.id}`}
@@ -142,171 +143,172 @@ export const TaskExpandedCard: React.FC<TaskExpandedCardProps> = ({
             }
           }}
           placeholder={t('tasks.sheet.notesPlaceholder')}
-          className="w-full resize-y min-h-[46px] rounded-xl px-2.5 py-1.5 text-[12.5px] leading-relaxed bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] outline-none"
+          className="k-well w-full resize-y min-h-[48px] rounded-[12px] px-3 py-2 text-[12.5px] leading-relaxed text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] outline-none"
         />
 
-        {/* Inline Metadata Strip: Folder, Orbit, Column, Priority, Due Date, Actions */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <SelectMenu
-            size="sm"
-            data-testid={`task-expanded-folder-${task.id}`}
-            value={task.folderId || ''}
-            onChange={(nextFolder) => void onUpdateMeta(task, { folderId: nextFolder || null })}
-            className="min-w-[126px] max-w-[168px]"
-            options={[
-              { value: '', label: t('tasks.folders.noFolder') },
-              ...folders.map((f) => ({
-                value: f.id,
-                label: f.name,
-                dotColor: f.color,
-              })),
-            ]}
-          />
-
-          {orbits.length > 0 ? (
+        {/* Inline Metadata Strip: Row 1 Properties (Folder, Orbit, Column, Priority, Due Date) */}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <SelectMenu
               size="sm"
-              data-testid={`task-expanded-orbit-${task.id}`}
-              value={task.orbit || ''}
-              onChange={(nextOrbit) => void onUpdateMeta(task, { orbit: nextOrbit || '' })}
-              className="min-w-[120px] max-w-[160px]"
+              data-testid={`task-expanded-folder-${task.id}`}
+              value={task.folderId || ''}
+              onChange={(nextFolder) => void onUpdateMeta(task, { folderId: nextFolder || null })}
+              className="min-w-[126px] max-w-[168px]"
               options={[
-                { value: '', label: t('tasks.ctx.noSection') },
-                ...orbits.map((o) => ({
-                  value: o.id,
-                  label: o.name,
-                  dotColor: o.color,
+                { value: '', label: t('tasks.folders.noFolder') },
+                ...folders.map((f) => ({
+                  value: f.id,
+                  label: f.name,
+                  dotColor: f.color,
                 })),
               ]}
             />
-          ) : null}
 
-          <SelectMenu
-            size="sm"
-            data-testid={`task-expanded-column-${task.id}`}
-            value={activeColId}
-            onChange={(nextCol) => {
-              if (nextCol && nextCol !== activeColId) {
-                void onUpdateMeta(task, { columnId: nextCol });
+            {orbits.length > 0 ? (
+              <SelectMenu
+                size="sm"
+                data-testid={`task-expanded-orbit-${task.id}`}
+                value={task.orbit || ''}
+                onChange={(nextOrbit) => void onUpdateMeta(task, { orbit: nextOrbit || '' })}
+                className="min-w-[120px] max-w-[160px]"
+                options={[
+                  { value: '', label: t('tasks.ctx.noSection') },
+                  ...orbits.map((o) => ({
+                    value: o.id,
+                    label: o.name,
+                    dotColor: o.color,
+                  })),
+                ]}
+              />
+            ) : null}
+
+            <SelectMenu
+              size="sm"
+              data-testid={`task-expanded-column-${task.id}`}
+              value={activeColId}
+              onChange={(nextCol) => {
+                if (nextCol && nextCol !== activeColId) {
+                  void onUpdateMeta(task, { columnId: nextCol });
+                }
+              }}
+              className="min-w-[114px] max-w-[150px]"
+              options={columns.map((c) => ({
+                value: c.id,
+                label: localizeTaskBoardColumnTitle(c, locale),
+                dotColor: c.color,
+              }))}
+            />
+
+            <SelectMenu
+              size="sm"
+              data-testid={`task-expanded-priority-${task.id}`}
+              value={task.priority ?? 'none'}
+              onChange={(p) => void onUpdateMeta(task, { priority: p as TaskPriority })}
+              className="min-w-[106px] max-w-[136px]"
+              options={TASK_PRIORITY_ORDER.map((p) => ({
+                value: p,
+                label: t(TASK_PRIORITY_META[p].labelKey),
+                dotColor: TASK_PRIORITY_META[p].dotColor,
+              }))}
+            />
+
+            <PopoverSurface
+              open={duePopoverOpen}
+              onOpenChange={(open) => {
+                if (open) {
+                  setDateInput(formatTaskDateInputValue(effectiveDue));
+                  setTimeInput(formatTaskTimeInputValue(effectiveDue));
+                }
+                setDuePopoverOpen(open);
+              }}
+              align="start"
+              widthClass="w-56 !p-2"
+              trigger={
+                <button
+                  type="button"
+                  className={`k-pill-raised h-8 px-2.5 rounded-[11px] text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer ${
+                    effectiveDue ? '!text-[var(--k-accent)]' : ''
+                  }`}
+                >
+                  <CalendarBlank className="w-3.5 h-3.5" />
+                  <span className="k-tabular">
+                    {effectiveDue ? formatReminderStamp(effectiveDue, locale) : t('tasks.quickAdd.dateLabel')}
+                  </span>
+                </button>
               }
-            }}
-            className="min-w-[114px] max-w-[150px]"
-            options={columns.map((c) => ({
-              value: c.id,
-              label: localizeTaskBoardColumnTitle(c, locale),
-              dotColor: c.color,
-            }))}
-          />
-
-          <SelectMenu
-            size="sm"
-            data-testid={`task-expanded-priority-${task.id}`}
-            value={task.priority ?? 'none'}
-            onChange={(p) => void onUpdateMeta(task, { priority: p as TaskPriority })}
-            className="min-w-[106px] max-w-[136px]"
-            options={TASK_PRIORITY_ORDER.map((p) => ({
-              value: p,
-              label: t(TASK_PRIORITY_META[p].labelKey),
-              dotColor: TASK_PRIORITY_META[p].dotColor,
-            }))}
-          />
-
-          <PopoverSurface
-            open={duePopoverOpen}
-            onOpenChange={(open) => {
-              if (open) {
-                setDateInput(formatTaskDateInputValue(effectiveDue));
-                setTimeInput(formatTaskTimeInputValue(effectiveDue));
-              }
-              setDuePopoverOpen(open);
-            }}
-            align="start"
-            widthClass="w-56 !p-2"
-            trigger={
-              <button
-                type="button"
-                className={`k-interactive h-7.5 px-2.5 rounded-lg border text-[11.5px] inline-flex items-center gap-1.5 cursor-pointer ${
-                  effectiveDue
-                    ? 'border-[var(--k-accent)]/40 bg-[var(--k-accent-soft)] text-[var(--k-accent)] font-medium'
-                    : 'border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
-                }`}
-              >
-                <CalendarBlank className="w-3.5 h-3.5" />
-                <span>
-                  {effectiveDue ? formatReminderStamp(effectiveDue, locale) : t('tasks.quickAdd.dateLabel')}
-                </span>
-              </button>
-            }
-          >
-            <div className="space-y-1.5 text-[12px]">
-              <div className="grid grid-cols-2 gap-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    void onUpdateMeta(task, { dueAt: computeTaskDueAtPreset('today') });
-                    setDuePopoverOpen(false);
-                  }}
-                  className="px-2 py-1.5 rounded-lg bg-[var(--k-bg-surface-2)] hover:bg-[var(--k-bg-surface-3)] text-left cursor-pointer"
-                >
-                  {t('tasks.ctx.tonight')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    void onUpdateMeta(task, { dueAt: computeTaskDueAtPreset('tomorrow') });
-                    setDuePopoverOpen(false);
-                  }}
-                  className="px-2 py-1.5 rounded-lg bg-[var(--k-bg-surface-2)] hover:bg-[var(--k-bg-surface-3)] text-left cursor-pointer"
-                >
-                  {t('tasks.ctx.tomorrow10')}
-                </button>
+            >
+              <div className="space-y-1.5 text-[12px]">
+                <div className="grid grid-cols-2 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void onUpdateMeta(task, { dueAt: computeTaskDueAtPreset('today') });
+                      setDuePopoverOpen(false);
+                    }}
+                    className="k-pill-raised px-2 py-1.5 rounded-[9px] text-left cursor-pointer"
+                  >
+                    {t('tasks.ctx.tonight')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void onUpdateMeta(task, { dueAt: computeTaskDueAtPreset('tomorrow') });
+                      setDuePopoverOpen(false);
+                    }}
+                    className="k-pill-raised px-2 py-1.5 rounded-[9px] text-left cursor-pointer"
+                  >
+                    {t('tasks.ctx.tomorrow10')}
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 pt-1">
+                  <input
+                    type="date"
+                    value={dateInput}
+                    onChange={(e) => setDateInput(e.target.value)}
+                    className="k-well h-7.5 px-2 rounded-[9px] text-[11px] k-tabular outline-none"
+                  />
+                  <input
+                    type="time"
+                    value={timeInput}
+                    onChange={(e) => setTimeInput(e.target.value)}
+                    className="k-well h-7.5 px-2 rounded-[9px] text-[11px] k-tabular outline-none"
+                  />
+                </div>
+                <div className="flex items-center justify-between pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void onUpdateMeta(task, { dueAt: null });
+                      setDuePopoverOpen(false);
+                    }}
+                    className="text-[11px] text-[var(--k-ink-muted)] hover:text-[var(--k-danger)] px-1.5 py-1 cursor-pointer"
+                  >
+                    {t('tasks.ctx.clearDue')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const ts = combineTaskDateAndTime(dateInput, timeInput);
+                      if (ts !== null) void onUpdateMeta(task, { dueAt: ts });
+                      setDuePopoverOpen(false);
+                    }}
+                    className="k-cta-primary h-7 px-3 text-[11px] font-semibold cursor-pointer"
+                  >
+                    {t('tasks.quickAdd.applyDate')}
+                  </button>
+                </div>
               </div>
-              <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-[var(--k-border-hairline)]">
-                <input
-                  type="date"
-                  value={dateInput}
-                  onChange={(e) => setDateInput(e.target.value)}
-                  className="h-7 px-1.5 rounded-lg bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[11px]"
-                />
-                <input
-                  type="time"
-                  value={timeInput}
-                  onChange={(e) => setTimeInput(e.target.value)}
-                  className="h-7 px-1.5 rounded-lg bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[11px]"
-                />
-              </div>
-              <div className="flex items-center justify-between pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    void onUpdateMeta(task, { dueAt: null });
-                    setDuePopoverOpen(false);
-                  }}
-                  className="text-[11px] text-[var(--k-ink-muted)] hover:text-[var(--k-danger)] px-1.5 py-1 cursor-pointer"
-                >
-                  {t('tasks.ctx.clearDue')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const ts = combineTaskDateAndTime(dateInput, timeInput);
-                    if (ts !== null) void onUpdateMeta(task, { dueAt: ts });
-                    setDuePopoverOpen(false);
-                  }}
-                  className="h-6.5 px-2.5 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[11px] font-medium cursor-pointer"
-                >
-                  {t('tasks.quickAdd.applyDate')}
-                </button>
-              </div>
-            </div>
-          </PopoverSurface>
+            </PopoverSurface>
+          </div>
 
-          <div className="ml-auto flex items-center gap-1">
+          {/* Row 2: Action Buttons */}
+          <div className="flex items-center justify-end gap-1.5">
             {!task.isStandaloneTask ? (
               <button
                 type="button"
                 onClick={() => onOpenItem(task.itemId)}
-                className="k-interactive h-7 px-2 rounded-lg text-[11px] font-medium text-[var(--k-accent)] bg-[var(--k-accent-soft)] inline-flex items-center gap-1 cursor-pointer"
+                className="k-pill-raised h-7.5 px-2.5 rounded-[10px] text-[11px] font-medium text-[var(--k-accent)] inline-flex items-center gap-1 cursor-pointer"
               >
                 <span>{t('tasks.sheet.openNoteBtn')}</span>
                 <ArrowSquareOut className="w-3 h-3" />
@@ -316,16 +318,16 @@ export const TaskExpandedCard: React.FC<TaskExpandedCardProps> = ({
               type="button"
               title={t('tasks.expand.openPanel')}
               onClick={() => onOpenSideSheet(task.id)}
-              className="k-interactive h-7 px-2 rounded-lg text-[11px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] inline-flex items-center gap-1 cursor-pointer"
+              className="k-pill-raised h-7.5 px-2.5 rounded-[10px] text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{t('tasks.expand.openPanel')}</span>
+              <span>{t('tasks.expand.openPanel')}</span>
             </button>
             <button
               type="button"
               title={t('tasks.ctx.deleteTask')}
               onClick={() => void onDelete(task)}
-              className="k-interactive w-7 h-7 rounded-lg inline-flex items-center justify-center text-[var(--k-ink-muted)] hover:text-[var(--k-danger)] hover:bg-[var(--k-danger-soft)] cursor-pointer"
+              className="k-interactive w-7.5 h-7.5 rounded-[10px] inline-flex items-center justify-center text-[var(--k-ink-muted)] hover:text-[var(--k-danger)] hover:bg-[var(--k-danger-soft)] cursor-pointer"
             >
               <Trash className="w-3.5 h-3.5" />
             </button>

@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { QUICK_SONA, SLIDE_SONA, SPRING_SONA, TAP_SONA } from '../motion-primitives/sona';
 import {
   ArrowRight,
+  ArrowSquareOut,
   ArrowsClockwise,
   Bell,
   CalendarBlank,
@@ -18,7 +20,6 @@ import {
   MapPin,
   PencilSimple,
   Plus,
-  Sparkle,
   Trash,
   UploadSimple,
   WarningCircle,
@@ -73,6 +74,7 @@ interface CalendarHubViewProps {
 
 type CalendarMode = 'month' | 'week' | 'day' | 'agenda';
 type AgendaFilter = 'all' | 'events' | 'tasks' | 'overdue';
+type InspectorTab = 'day' | 'unscheduled';
 
 interface CalendarDisplayEntry {
   id: string;
@@ -222,6 +224,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
   const [hidePastAgenda, setHidePastAgenda] = useState(false);
   const [agendaFilter, setAgendaFilter] = useState<AgendaFilter>('all');
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('day');
   const [unscheduledQuery, setUnscheduledQuery] = useState('');
   const [taskDoneOverrides, setTaskDoneOverrides] = useState<Record<string, boolean>>({});
   const [taskDueOverrides, setTaskDueOverrides] = useState<Record<string, number | null>>({});
@@ -230,6 +233,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
   const [quickLine, setQuickLine] = useState('');
   const quickAddingRef = useRef(false);
   const schedulingTaskRef = useRef(false);
+  const hasNavigatedRef = useRef(false);
   const timeGridScrollRef = useRef<HTMLDivElement | null>(null);
   const scrolledModeRef = useRef<CalendarMode | null>(null);
   const suppressNextSlotClickRef = useRef(false);
@@ -584,11 +588,6 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
       )
       .slice(0, 8);
   }, [combinedEntries, nowTickMs]);
-
-  const todayCount = useMemo(
-    () => entriesForDay(startOfDay(new Date(nowTickMs))).filter((e) => !e.isDone).length,
-    [entriesForDay, nowTickMs]
-  );
 
   const upcomingEntries = useMemo(() => {
     const nowStart = startOfDay(new Date(nowTickMs)).getTime();
@@ -1450,7 +1449,9 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
       }).format(cursorDate);
       return dayFmt.charAt(0).toUpperCase() + dayFmt.slice(1);
     }
-    const fmt = new Intl.DateTimeFormat(dateLocale, { month: 'long', year: 'numeric' }).format(cursorDate);
+    const fmt = new Intl.DateTimeFormat(dateLocale, { month: 'long', year: 'numeric' })
+      .format(cursorDate)
+      .replace(/\s*г\.?$/i, '');
     return fmt.charAt(0).toUpperCase() + fmt.slice(1);
   }, [cursorDate, dateLocale, mode]);
 
@@ -1470,6 +1471,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
 
   const shiftPeriod = useCallback(
     (dir: -1 | 1) => {
+      hasNavigatedRef.current = true;
       setNavDir(dir);
       if (mode === 'day') {
         const nextDay = new Date(
@@ -1525,6 +1527,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
 
   const switchCalendarMode = useCallback(
     (nextMode: CalendarMode) => {
+      hasNavigatedRef.current = true;
       if (nextMode === 'day') {
         setCursorDate(selectedDay);
       } else if (nextMode === 'week') {
@@ -1803,14 +1806,14 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
           : 'agenda';
 
   return (
-    <div data-testid="calendar-hub-view" className="flex flex-col gap-3.5 pb-6">
-      {/* Compact Integrated NLP Quick Event Row */}
+    <div data-testid="calendar-hub-view" className="@container flex flex-col gap-3 pb-4">
+      {/* Tactile NLP Quick Event Composer (matches TasksHubView .k-composer, zero mount jitter) */}
       <form
         onSubmit={handleQuickAdd}
-        className="rounded-2xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] px-3 py-2 shadow-[var(--k-shadow-card)] flex flex-col gap-1.5 focus-within:border-[var(--k-border-focus)] transition-colors"
+        className="k-composer px-4 py-2 flex flex-col gap-1.5"
       >
-        <div className="flex items-center gap-2">
-          <Sparkle weight="fill" className="w-4 h-4 text-[var(--k-accent)] shrink-0" />
+        <div className="flex items-center gap-2.5 min-h-8">
+          <Plus weight="bold" className="w-4 h-4 text-[var(--k-ink-muted)] shrink-0" />
           <input
             type="text"
             data-testid="calendar-quick-input"
@@ -1819,20 +1822,20 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
             placeholder={t('cal.quickAddPlaceholder', {
               date: selectedDay.toLocaleDateString(dateLocale, { day: 'numeric', month: 'short' }),
             })}
-            className="flex-1 min-w-0 bg-transparent border-none outline-none text-[13px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)]"
+            className="flex-1 min-w-0 bg-transparent border-none outline-none text-[14px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)]"
           />
           {quickLine.trim() ? (
             <>
               <button
                 type="button"
                 onClick={handleOpenQuickDetails}
-                className="k-interactive h-7.5 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[11.5px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer shrink-0"
+                className="k-pill-raised h-8 px-3 rounded-[11px] text-[12px] font-medium cursor-pointer shrink-0"
               >
                 {t('cal.moreDetailsBtn')}
               </button>
               <button
                 type="submit"
-                className="k-interactive h-7.5 px-3 rounded-lg bg-[var(--k-accent)] hover:bg-[var(--k-accent-hover)] text-[var(--k-ink-on-accent)] text-[12px] font-medium cursor-pointer shrink-0"
+                className="k-cta-primary h-8 px-3.5 text-[13px] font-semibold cursor-pointer shrink-0"
               >
                 {t('common.add')}
               </button>
@@ -1846,11 +1849,11 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
               initial={prefersReduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
               animate={prefersReduced ? { opacity: 1 } : { opacity: 1, height: 'auto' }}
               exit={prefersReduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
-              transition={{ duration: 0.14 }}
+              transition={SLIDE_SONA}
               className="overflow-hidden"
             >
-              <div className="flex flex-wrap items-center gap-2 pl-6 pt-0.5 text-[11.5px] text-[var(--k-ink-secondary)]">
-                <span className="inline-flex items-center gap-1 rounded-md bg-[var(--k-accent-soft)] text-[var(--k-accent)] px-2 py-0.5 font-medium">
+              <div className="flex flex-wrap items-center gap-2 pl-6 pt-1 text-[12px] text-[var(--k-ink-secondary)]">
+                <span className="inline-flex items-center gap-1 rounded-md bg-[var(--k-accent-soft)] text-[var(--k-accent)] px-2 py-0.5 font-medium k-tabular">
                   <CalendarBlank weight="fill" className="w-3 h-3" />
                   {parsedQuick.label}
                 </span>
@@ -1869,15 +1872,15 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
         </AnimatePresence>
       </form>
 
-      {/* Clean Navigation Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Clean Sculptural Navigation Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex items-center rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] p-0.5 shadow-2xs">
+          <div className="k-well inline-flex items-center h-9 rounded-[13px] p-[3px] gap-0.5">
             <button
               type="button"
               onClick={() => shiftPeriod(-1)}
               aria-label={t('cal.prevPeriodAria')}
-              className="k-interactive w-7 h-7 rounded-lg hover:bg-[var(--k-bg-surface-2)] inline-flex items-center justify-center cursor-pointer"
+              className="k-interactive w-7.5 h-7.5 rounded-[10px] hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] inline-flex items-center justify-center cursor-pointer"
             >
               <CaretLeft className="w-4 h-4" />
             </button>
@@ -1885,11 +1888,12 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
               type="button"
               data-testid="calendar-today-btn"
               onClick={() => {
+                hasNavigatedRef.current = true;
                 const now = startOfDay(new Date());
                 setCursorDate(now);
                 setSelectedDay(now);
               }}
-              className="k-interactive h-7 px-3 rounded-lg hover:bg-[var(--k-bg-surface-2)] text-[12px] font-medium cursor-pointer"
+              className="k-interactive h-7.5 px-3 rounded-[10px] hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] text-[12px] font-medium text-[var(--k-ink-primary)] cursor-pointer"
             >
               {t('common.today')}
             </button>
@@ -1897,41 +1901,20 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
               type="button"
               onClick={() => shiftPeriod(1)}
               aria-label={t('cal.nextPeriodAria')}
-              className="k-interactive w-7 h-7 rounded-lg hover:bg-[var(--k-bg-surface-2)] inline-flex items-center justify-center cursor-pointer"
+              className="k-interactive w-7.5 h-7.5 rounded-[10px] hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] inline-flex items-center justify-center cursor-pointer"
             >
               <CaretRight className="w-4 h-4" />
             </button>
           </div>
-          <h1 className="m-0 text-[19px] font-semibold tracking-tight">{monthLabel}</h1>
-
-          <div className="hidden sm:inline-flex items-center gap-1.5">
-            <span className="h-6 px-2 rounded-lg bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[11px] font-medium text-[var(--k-ink-secondary)] inline-flex items-center">
-              {todayCount > 0
-                ? tCal(locale, 'cal.summary.todayCount', { count: todayCount })
-                : tCal(locale, 'cal.summary.freeToday')}
-            </span>
-            {overdueEntries.length > 0 ? (
-              <button
-                type="button"
-                data-testid="calendar-overdue-pill"
-                onClick={() => {
-                  setAgendaFilter('overdue');
-                  switchCalendarMode('agenda');
-                }}
-                className="k-interactive h-6 px-2 rounded-lg bg-[var(--k-danger-soft)] border border-[var(--k-danger)]/35 text-[11px] font-semibold text-[var(--k-danger)] inline-flex items-center gap-1 cursor-pointer"
-              >
-                <WarningCircle weight="fill" className="w-3 h-3 shrink-0" />
-                <span>{tCal(locale, 'cal.overdue.count', { count: overdueEntries.length })}</span>
-              </button>
-            ) : null}
-          </div>
+          <h1 className="m-0 text-[20px] font-semibold tracking-[-0.02em] k-tabular">{monthLabel}</h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <SegmentedControl<CalendarMode>
+            size="sm"
             value={mode}
             onChange={switchCalendarMode}
-            className="border-[var(--k-border-strong)]/80"
+            className="h-9"
             options={[
               { value: 'month', label: t('cal.view.month'), icon: <CalendarBlank className="w-3.5 h-3.5" /> },
               { value: 'week', label: t('cal.view.week') },
@@ -1948,21 +1931,19 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
             trigger={
               <button
                 type="button"
-                className="k-interactive inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[12px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:border-[var(--k-border-strong)] cursor-pointer"
+                aria-pressed={syncPopoverOpen}
+                title={t('settings.tab.sync')}
+                className="k-pill-raised inline-flex items-center justify-center gap-1.5 h-9 px-2.5 @[1120px]:px-3 rounded-[12px] text-[12px] font-medium cursor-pointer"
               >
-                <span
-                  className={`w-2 h-2 rounded-full ${
-                    syncStatus?.connected ? 'bg-[var(--k-emerald)]' : 'bg-[var(--k-ink-muted)]/50'
-                  }`}
-                />
-                <span>{t('settings.tab.sync')}</span>
+                <ArrowsClockwise size={16} className={syncStatus?.connected ? 'text-[var(--k-emerald)]' : ''} />
+                <span className="sr-only @[1120px]:not-sr-only">{t('settings.tab.sync')}</span>
               </button>
             }
           >
-            <div className="space-y-2.5 text-[12.5px]">
+            <div className="space-y-2.5 text-[13px]">
               <div className="space-y-1">
                 <div className="font-semibold text-[var(--k-ink-primary)]">{t('cal.gcal.title')}</div>
-                <div className="text-[11.5px] text-[var(--k-ink-muted)]">
+                <div className="text-[12px] text-[var(--k-ink-muted)]">
                   {syncStatus?.connected
                     ? syncStatus.email
                       ? t('cal.gcal.connectedEmail', { email: syncStatus.email })
@@ -1988,7 +1969,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                       setSyncPopoverOpen(false);
                     }
                   }}
-                  className="k-interactive w-full h-8 px-3 rounded-lg bg-[var(--k-emerald-soft)] text-[var(--k-emerald)] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="k-interactive w-full h-8.5 px-3 rounded-[11px] bg-[var(--k-emerald-soft)] text-[var(--k-emerald)] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <ArrowsClockwise className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
                   <span>{t('cal.gcal.syncNow')}</span>
@@ -2000,13 +1981,13 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                     setSyncPopoverOpen(false);
                     onOpenIntegrations();
                   }}
-                  className="k-interactive w-full h-8 px-3 rounded-lg bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] hover:border-[var(--k-border-strong)] font-medium cursor-pointer"
+                  className="k-pill-raised w-full h-8.5 px-3 rounded-[11px] font-medium cursor-pointer"
                 >
                   {t('cal.gcal.setup')}
                 </button>
               )}
 
-              <div className="h-px bg-[var(--k-border-hairline)]" />
+              <div className="mx-1 h-px bg-[var(--k-border-hairline)]/60" />
 
               <div className="grid grid-cols-2 gap-1.5">
                 <button
@@ -2019,7 +2000,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                       await loadCalendar();
                     }
                   }}
-                  className="k-interactive h-8 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[11.5px] inline-flex items-center justify-center gap-1.5 cursor-pointer hover:border-[var(--k-border-strong)]"
+                  className="k-pill-raised h-8 px-2.5 rounded-[10px] text-[12px] inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <UploadSimple className="w-3.5 h-3.5" />
                   <span>{t('cal.icsImport')}</span>
@@ -2032,7 +2013,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                     const r = await window.kapsula.exportCalendarIcs();
                     if (r.path) toast.success(t('cal.toast.exportedCount', { count: r.exported }));
                   }}
-                  className="k-interactive h-8 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[11.5px] inline-flex items-center justify-center gap-1.5 cursor-pointer hover:border-[var(--k-border-strong)]"
+                  className="k-pill-raised h-8 px-2.5 rounded-[10px] text-[12px] inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <DownloadSimple className="w-3.5 h-3.5" />
                   <span>{t('cal.icsExport')}</span>
@@ -2041,43 +2022,56 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
             </div>
           </PopoverSurface>
 
-          <button
+          <motion.button
             type="button"
             data-testid="calendar-add-event-btn"
+            data-no-press-scale="true"
+            whileTap={TAP_SONA}
+            transition={SPRING_SONA}
             onClick={() => openCreateSheetForDay(selectedDay)}
-            className="k-interactive inline-flex items-center gap-1.5 h-8 px-3.5 rounded-xl bg-[var(--k-accent)] hover:bg-[var(--k-accent-hover)] text-[var(--k-ink-on-accent)] text-[12px] font-medium cursor-pointer shadow-2xs"
+            className="k-cta-primary inline-flex items-center gap-1.5 h-9 px-4 text-[13px] font-semibold cursor-pointer"
           >
             <Plus weight="bold" className="w-3.5 h-3.5" />
             <span>{t('cal.kind.event')}</span>
-          </button>
+          </motion.button>
         </div>
       </div>
 
       {/* Main Two-Pane Calendar Grid + Streamlined Right Inspector */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_328px] gap-4 items-start">
-        <div className="rounded-2xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] overflow-hidden shadow-[var(--k-shadow-card)]">
+      <div
+        className={`grid grid-cols-1 @[840px]:grid-cols-[minmax(0,1fr)_292px] gap-4 ${
+          mode === 'agenda' ? 'items-start' : 'items-stretch'
+        }`}
+      >
+        <div
+          className={
+            mode === 'agenda'
+              ? 'min-w-0'
+              : 'k-calendar-surface rounded-[22px] overflow-hidden'
+          }
+        >
           <motion.div
             key={viewKey}
             initial={
-              prefersReduced
-                ? { opacity: 0.7 }
-                : { opacity: 0.68, transform: `translate3d(${navDir * 8}px, 0, 0)` }
+              !hasNavigatedRef.current || prefersReduced
+                ? false
+                : { opacity: 0.72, transform: `translate3d(${navDir * 10}px, 0, 0)` }
             }
             animate={
               prefersReduced
                 ? { opacity: 1 }
                 : { opacity: 1, transform: 'translate3d(0, 0, 0)' }
             }
-            transition={{ duration: 0.11, ease: [0.23, 1, 0.32, 1] }}
+            transition={QUICK_SONA}
           >
               {mode === 'month' ? (
                 <>
-                  <div className="grid grid-cols-7 border-b border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/50">
+                  <div className="grid grid-cols-7 border-b border-[var(--k-border-hairline)]/60 bg-[color-mix(in_srgb,var(--well)_55%,transparent)]">
                     {weekdaysShort.map((wd, wdIdx) => (
                       <div
                         key={wd}
-                        className={`py-2 text-center text-[11px] font-semibold tracking-wider uppercase ${
-                          wdIdx >= 5 ? 'text-[var(--k-accent)]/80' : 'text-[var(--k-ink-muted)]'
+                        className={`py-2.5 text-center text-[12px] font-medium ${
+                          wdIdx >= 5 ? 'text-[var(--k-accent)]/85' : 'text-[var(--k-ink-muted)]'
                         }`}
                       >
                         {wd}
@@ -2085,7 +2079,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                     ))}
                   </div>
 
-                  <div className="grid grid-cols-7">
+                  <div className="grid grid-cols-7 auto-rows-[88px]">
                     {monthCells.map((day, idx) => {
                       const dayKey = toLocalDateInput(day.getTime());
                       const inMonth = day.getMonth() === cursorDate.getMonth();
@@ -2115,19 +2109,17 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                             e.preventDefault();
                             void handleDropOnDay(day, e.dataTransfer);
                           }}
-                          className={`group/cell relative min-h-[108px] p-1.5 border-[var(--k-border-hairline)] cursor-pointer transition-colors duration-120 overflow-hidden ${
+                          className={`group/cell @container/day-cell relative h-full p-1.5 border-[var(--k-border-hairline)]/55 cursor-pointer transition-colors duration-140 overflow-hidden ${
                             (idx + 1) % 7 === 0 ? '' : 'border-r'
                           } ${idx >= 35 ? '' : 'border-b'} ${
-                            isToday ? 'border-t-2 border-t-[var(--k-accent)]' : ''
-                          } ${
                             isDragOver
                               ? 'bg-[var(--k-accent-soft)] ring-2 ring-inset ring-[var(--k-accent)]'
                               : isSelected
-                                ? 'bg-[var(--k-accent-soft)]/35 ring-1 ring-inset ring-[var(--k-accent)]/55'
+                                ? 'bg-[color-mix(in_srgb,var(--well)_72%,transparent)] shadow-[inset_0_2px_8px_rgb(0_0_0_/_18%)]'
                                 : isWeekend
-                                  ? 'bg-[var(--k-bg-surface-2)]/22 hover:bg-[var(--k-bg-surface-2)]/50'
-                                  : 'hover:bg-[var(--k-bg-surface-2)]/40'
-                          } ${!inMonth ? 'opacity-40' : ''}`}
+                                  ? 'bg-[color-mix(in_srgb,var(--well)_24%,transparent)] hover:bg-[color-mix(in_srgb,var(--ink)_4%,transparent)]'
+                                  : 'hover:bg-[color-mix(in_srgb,var(--ink)_4%,transparent)]'
+                          } ${!inMonth ? 'opacity-90' : ''}`}
                         >
                           {isDragOver ? (
                             <div className="pointer-events-none absolute top-1.5 right-1.5 z-20 px-1.5 py-0.5 rounded-md bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[10px] font-semibold shadow-sm">
@@ -2139,12 +2131,12 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
 
                           <div className="flex items-center justify-between px-0.5 mb-1">
                             <span
-                              className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-[12px] font-medium ${
+                              className={`k-tabular inline-flex items-center justify-center w-6.5 h-6.5 rounded-full text-[12px] font-medium ${
                                 isToday
-                                  ? 'bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] font-semibold shadow-xs'
+                                  ? 'bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] font-semibold shadow-[0_2px_8px_var(--k-accent-glow)]'
                                   : isSelected
                                     ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)] font-semibold'
-                                    : isWeekend
+                                    : isWeekend || !inMonth
                                       ? 'text-[var(--k-ink-muted)]'
                                       : 'text-[var(--k-ink-secondary)]'
                               }`}
@@ -2199,7 +2191,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                             />
                           </div>
 
-                          <div className="space-y-1 overflow-hidden">
+                          <div className="flex flex-col gap-0.5 overflow-hidden">
                             {dayEntries.slice(0, 3).map((ev) => {
                               const isDragging = draggingEntryId === ev.id;
                               const isEntrySelected = selectedEntryId === ev.id;
@@ -2231,21 +2223,34 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                                       }
                                     }}
                                     title={`${formatEntryTimeLabel(ev, dateLocale, t('common.allDay'))} ${ev.title}`}
-                                    className={`group/pill w-full text-left flex items-center gap-1 h-[22px] pl-1.5 pr-1 rounded-md text-[11px] bg-[var(--k-bg-surface-2)]/90 hover:bg-[var(--k-bg-surface-3)] transition-all border-l-[2.5px] cursor-pointer overflow-hidden ${
-                                      ev.isDone ? 'opacity-50 line-through' : ''
-                                    } ${isDragging ? 'opacity-40 scale-[0.98]' : ''} ${
-                                      isEntrySelected ? 'ring-1 ring-[var(--k-accent)]' : ''
-                                    }`}
-                                    style={{ borderLeftColor: isOverdue ? 'var(--k-danger)' : ev.color }}
+                                    aria-label={`${formatEntryTimeLabel(ev, dateLocale, t('common.allDay'))} ${ev.title}`}
+                                    style={
+                                      isOverdue
+                                        ? undefined
+                                        : ev.isDone
+                                          ? { backgroundColor: 'color-mix(in srgb, var(--ink) 5%, transparent)' }
+                                          : {
+                                              backgroundColor: `color-mix(in srgb, ${ev.color} 13%, color-mix(in srgb, var(--ink) 5%, transparent))`,
+                                            }
+                                    }
+                                    className={`group/pill relative w-full text-left flex items-center gap-1 py-[3px] px-1.5 rounded-[6px] text-[11px] hover:brightness-110 transition-[filter,opacity] cursor-pointer overflow-hidden ${
+                                      isOverdue ? 'bg-[var(--k-danger-soft)]/70' : ''
+                                    } ${
+                                      isDragging ? 'opacity-40 scale-[0.98]' : ''
+                                    } ${isEntrySelected ? 'ring-1 ring-[var(--k-accent)]/75' : ''}`}
                                   >
-                                    {ev.isReminderOnly ? (
-                                      <Bell weight="fill" className="w-2.5 h-2.5 text-[var(--k-amber)] shrink-0" />
-                                    ) : !ev.allDay ? (
-                                      <span className="k-mono text-[10px] text-[var(--k-ink-muted)] shrink-0">
+                                    {!ev.allDay ? (
+                                      <span className="hidden @[120px]/day-cell:inline text-[10px] leading-none text-[var(--k-ink-secondary)]/85 k-tabular shrink-0">
                                         {formatTimeShort(ev.startAt, dateLocale)}
                                       </span>
                                     ) : null}
-                                    <span className="truncate font-medium text-[var(--k-ink-primary)] flex-1 min-w-0">
+                                    <span
+                                      className={`min-w-0 flex-1 whitespace-nowrap truncate font-medium leading-[1.2] group-hover/pill:pr-4 ${
+                                        ev.isDone
+                                          ? 'line-through text-[var(--k-ink-secondary)]'
+                                          : 'text-[var(--k-ink-primary)]'
+                                      }`}
+                                    >
                                       {ev.title}
                                     </span>
                                     {!ev.isRecurringInstance ? (
@@ -2257,7 +2262,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                                           e.stopPropagation();
                                           void handleDeleteEntryWithUndo(ev);
                                         }}
-                                        className="hidden group-hover/pill:inline-flex focus:inline-flex w-4 h-4 rounded hover:bg-[var(--k-danger-soft)] text-[var(--k-ink-muted)] hover:text-[var(--k-danger)] items-center justify-center shrink-0 cursor-pointer"
+                                        className="absolute right-0.5 top-1 opacity-0 group-hover/pill:opacity-100 focus:opacity-100 inline-flex w-4 h-4 rounded bg-[var(--well)] hover:bg-[var(--k-danger-soft)] text-[var(--k-ink-muted)] hover:text-[var(--k-danger)] items-center justify-center shrink-0 cursor-pointer"
                                       >
                                         <X weight="bold" className="w-2.5 h-2.5" />
                                       </button>
@@ -2285,14 +2290,14 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                                         prev === dayKey ? null : dayKey
                                       );
                                     }}
-                                    className="k-interactive w-full text-left px-1.5 py-0.5 rounded-md text-[10.5px] font-medium text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer transition-colors"
+                                    className="k-interactive w-full text-left px-1.5 py-0.5 rounded-md text-[11px] font-medium text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer transition-colors"
                                   >
                                     {t('cal.overflowMore', { count: overflowCount })}
                                   </button>
                                 }
                               >
                                 <div className="space-y-1.5" onClick={(e) => e.stopPropagation()}>
-                                  <div className="text-[11px] font-semibold text-[var(--k-ink-muted)] px-1 pb-1 border-b border-[var(--k-border-hairline)]">
+                                  <div className="text-[12px] font-medium text-[var(--k-ink-muted)] px-1 pb-1 k-tabular">
                                     {day.toLocaleDateString(dateLocale, {
                                       day: 'numeric',
                                       month: 'long',
@@ -2309,17 +2314,26 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                                           setSelectedDay(startOfDay(day));
                                           handleEntryClick(ev);
                                         }}
-                                        className={`w-full text-left flex items-center gap-2 px-2 py-1.5 rounded-lg border-l-[3px] bg-[var(--k-bg-surface-2)]/70 hover:bg-[var(--k-bg-surface-3)] text-[12px] cursor-pointer transition-colors ${
-                                          ev.isDone ? 'opacity-55 line-through' : ''
+                                        className={`w-full text-left flex items-center gap-2 px-2.5 py-1.5 rounded-[9px] bg-[var(--k-bg-surface-2)]/70 hover:bg-[var(--k-bg-surface-3)] text-[12px] cursor-pointer transition-colors ${
+                                          ev.isDone ? 'opacity-60' : ''
                                         }`}
-                                        style={{ borderLeftColor: ev.color }}
                                       >
-                                        <span className="k-mono text-[10.5px] text-[var(--k-ink-muted)] shrink-0">
+                                        <span
+                                          className="w-1.5 h-1.5 rounded-full shrink-0"
+                                          style={{ backgroundColor: ev.color }}
+                                        />
+                                        <span className="k-mono text-[11px] text-[var(--k-ink-muted)] shrink-0">
                                           {ev.allDay
                                             ? t('common.allDay')
                                             : formatTimeShort(ev.startAt, dateLocale)}
                                         </span>
-                                        <span className="truncate font-medium text-[var(--k-ink-primary)]">
+                                        <span
+                                          className={`truncate font-medium ${
+                                            ev.isDone
+                                              ? 'line-through text-[var(--k-ink-muted)]'
+                                              : 'text-[var(--k-ink-primary)]'
+                                          }`}
+                                        >
                                           {ev.title}
                                         </span>
                                       </button>
@@ -2339,7 +2353,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                 <div className="flex flex-col">
                   {/* Day Headers */}
                   <div
-                    className="grid pr-[6px] border-b border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/50"
+                    className="grid pr-[6px] border-b border-[var(--k-border-hairline)]/60 bg-[color-mix(in_srgb,var(--well)_55%,transparent)]"
                     style={{
                       gridTemplateColumns:
                         mode === 'day'
@@ -2372,7 +2386,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                             isSelected ? 'bg-[var(--k-accent-soft)]/35' : 'hover:bg-[var(--k-bg-surface-2)]/40'
                           }`}
                         >
-                          <span className="text-[10.5px] uppercase tracking-wider text-[var(--k-ink-muted)]">
+                          <span className="text-[11px] font-medium text-[var(--k-ink-muted)]">
                             {weekdaysShort[(day.getDay() + 6) % 7]}
                           </span>
                           <span
@@ -2391,7 +2405,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                   {visibleGridDays.some((d) => partitionAllDayEntries(entriesForDay(d)).allDay.length > 0) ? (
                     <div
                       data-testid="calendar-allday-strip"
-                      className="grid pr-[6px] border-b border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/30"
+                      className="grid pr-[6px] border-b border-[var(--k-border-hairline)]/60 bg-[color-mix(in_srgb,var(--well)_32%,transparent)]"
                       style={{
                         gridTemplateColumns:
                           mode === 'day'
@@ -2432,14 +2446,19 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                                     handleEntryClick(ev);
                                   }}
                                   style={{
-                                    borderLeftColor: ev.color,
-                                    backgroundColor: `color-mix(in srgb, ${ev.color} 16%, transparent)`,
+                                    backgroundColor: `color-mix(in srgb, ${ev.color} 15%, transparent)`,
                                   }}
-                                  className={`w-full text-left px-1.5 py-0.5 rounded-md border border-[var(--k-border-hairline)] border-l-[3px] text-[11px] font-medium truncate cursor-pointer hover:opacity-90 ${
-                                    ev.isDone ? 'opacity-50 line-through' : 'text-[var(--k-ink-primary)]'
+                                  className={`w-full text-left px-2 py-0.5 rounded-[7px] text-[11px] font-medium flex items-center gap-1.5 cursor-pointer hover:opacity-90 ${
+                                    ev.isDone ? 'opacity-60' : 'text-[var(--k-ink-primary)]'
                                   } ${draggingEntryId === ev.id ? 'opacity-40' : ''}`}
                                 >
-                                  {ev.title}
+                                  <span
+                                    className="w-1.5 h-1.5 rounded-full shrink-0"
+                                    style={{ backgroundColor: ev.color }}
+                                  />
+                                  <span className={`truncate ${ev.isDone ? 'line-through text-[var(--k-ink-muted)]' : ''}`}>
+                                    {ev.title}
+                                  </span>
                                 </button>
                               </ContextMenuSurface>
                             ))}
@@ -2453,7 +2472,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                   <div
                     ref={setTimeGridScrollNode}
                     data-testid="calendar-time-grid-scroll"
-                    className="max-h-[540px] overflow-y-scroll relative"
+                    className="max-h-[calc(100vh-260px)] min-h-[460px] overflow-y-scroll relative"
                   >
                     <div
                       className="grid relative"
@@ -2611,7 +2630,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                                     ((draftBand.endMin - draftBand.startMin) / 60) * HOUR_ROW_PX - 2
                                   )}px`,
                                 }}
-                                className="pointer-events-none absolute left-1 right-1 z-30 rounded-lg border border-[var(--k-accent)] bg-[var(--k-accent-soft)]/70 px-1.5 py-0.5 text-[10.5px] k-mono font-semibold text-[var(--k-accent)]"
+                                className="pointer-events-none absolute left-1 right-1 z-30 rounded-lg border border-[var(--k-accent)] bg-[var(--k-accent-soft)]/70 px-1.5 py-0.5 text-[11px] k-mono font-semibold text-[var(--k-accent)]"
                               >
                                 {`${String(Math.floor(draftBand.startMin / 60)).padStart(2, '0')}:${String(
                                   draftBand.startMin % 60
@@ -2629,7 +2648,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                                   top: `${(dragOverSlot.minute / 60) * HOUR_ROW_PX + 1}px`,
                                   height: `${HOUR_ROW_PX - 2}px`,
                                 }}
-                                className="pointer-events-none absolute left-1 right-1 z-30 rounded-lg border-2 border-dashed border-[var(--k-accent)] bg-[var(--k-accent-soft)]/75 px-1.5 py-0.5 text-[10.5px] k-mono font-semibold text-[var(--k-accent)]"
+                                className="pointer-events-none absolute left-1 right-1 z-30 rounded-lg border-2 border-dashed border-[var(--k-accent)] bg-[var(--k-accent-soft)]/75 px-1.5 py-0.5 text-[11px] k-mono font-semibold text-[var(--k-accent)]"
                               >
                                 {tCal(locale, 'cal.drop.moveToSlot', {
                                   time: `${String(Math.floor(dragOverSlot.minute / 60)).padStart(2, '0')}:${String(
@@ -2694,28 +2713,38 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                                       width: isNarrowWeekCol
                                         ? `calc(${100 / totalCols}% - 2px)`
                                         : `calc(${100 / totalCols}% - 4px)`,
-                                      borderLeftColor: ev.color,
-                                      backgroundColor: `color-mix(in srgb, ${ev.color} 15%, transparent)`,
+                                      backgroundColor: `color-mix(in srgb, ${ev.color} 16%, var(--k-bg-surface-1))`,
+                                      boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${ev.color} 28%, transparent)`,
                                     }}
-                                    className={`group/evbtn absolute z-10 rounded-lg border border-[var(--k-border-hairline)] border-l-[3px] ${
-                                      isNarrowWeekCol ? 'px-1 py-0.5' : 'px-1.5 py-1'
+                                    className={`group/evbtn absolute z-10 rounded-[9px] ${
+                                      isNarrowWeekCol ? 'px-1.5 py-1' : 'px-2 py-1'
                                     } text-left overflow-hidden hover:opacity-95 transition-opacity duration-140 cursor-pointer ${
-                                      ev.isDone ? 'opacity-50 line-through' : ''
+                                      ev.isDone ? 'opacity-60' : ''
                                     } ${draggingEntryId === ev.id ? 'opacity-40' : ''} ${
                                       selectedEntryId === ev.id ? 'ring-1 ring-[var(--k-accent)]' : ''
                                     }`}
                                   >
-                                    <div
-                                      className={
-                                        isNarrowWeekCol
-                                          ? 'text-[10px] font-semibold text-[var(--k-ink-primary)] leading-[1.15] break-words line-clamp-3'
-                                          : 'text-[11px] font-semibold text-[var(--k-ink-primary)] truncate leading-tight'
-                                      }
-                                    >
-                                      {ev.title}
+                                    <div className="flex items-center gap-1 min-w-0">
+                                      <span
+                                        className="w-1.5 h-1.5 rounded-full shrink-0"
+                                        style={{ backgroundColor: ev.color }}
+                                      />
+                                      <span
+                                        className={
+                                          isNarrowWeekCol
+                                            ? `text-[10px] font-semibold leading-[1.15] break-words line-clamp-3 ${
+                                                ev.isDone ? 'line-through text-[var(--k-ink-muted)]' : 'text-[var(--k-ink-primary)]'
+                                              }`
+                                            : `text-[11px] font-semibold truncate leading-tight ${
+                                                ev.isDone ? 'line-through text-[var(--k-ink-muted)]' : 'text-[var(--k-ink-primary)]'
+                                              }`
+                                        }
+                                      >
+                                        {ev.title}
+                                      </span>
                                     </div>
                                     {!isNarrowWeekCol && heightPx >= 36 ? (
-                                      <div className="text-[10px] k-mono text-[var(--k-ink-secondary)] truncate">
+                                      <div className="pl-2.5 text-[10px] k-mono text-[var(--k-ink-secondary)] truncate">
                                         {formatEntryTimeLabel(ev, dateLocale, t('common.allDay'))}
                                       </div>
                                     ) : null}
@@ -2757,8 +2786,8 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                   </div>
                 </div>
               ) : (
-                <div className="flex flex-col min-h-[380px]">
-                  <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/40">
+                <div className="flex flex-col gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-1 py-0.5">
                     <div className="flex items-center gap-1">
                       {(
                         [
@@ -2775,12 +2804,12 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                             type="button"
                             data-testid={`calendar-agenda-filter-${fId}`}
                             onClick={() => setAgendaFilter(fId)}
-                            className={`k-interactive h-6.5 px-2.5 rounded-lg text-[11.5px] font-medium cursor-pointer transition-colors inline-flex items-center gap-1 ${
+                            className={`k-interactive h-7.5 px-3 rounded-[10px] text-[12px] font-medium cursor-pointer transition-[color,background-color,box-shadow] inline-flex items-center gap-1.5 ${
                               active
                                 ? fId === 'overdue'
-                                  ? 'bg-[var(--k-danger-soft)] text-[var(--k-danger)] border border-[var(--k-danger)]/35'
-                                  : 'bg-[var(--k-accent-soft)] text-[var(--k-accent)] border border-[var(--k-accent)]/35'
-                                : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] border border-transparent'
+                                  ? 'bg-[var(--k-danger-soft)] text-[var(--k-danger)]'
+                                  : 'bg-[var(--well)] shadow-[var(--carve)] text-[var(--k-accent)]'
+                                : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]'
                             }`}
                           >
                             <span>{fLabel}</span>
@@ -2796,7 +2825,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setHidePastAgenda((v) => !v)}
-                        className="k-interactive text-[11.5px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
+                        className="k-interactive text-[12px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer px-2 py-1 rounded-lg"
                       >
                         {hidePastAgenda ? t('cal.agenda.showPast') : t('cal.agenda.hidePast')}
                       </button>
@@ -2804,10 +2833,10 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                   </div>
                   <div
                     data-testid="calendar-agenda-list"
-                    className="divide-y divide-[var(--k-border-hairline)] flex-1"
+                    className="flex flex-col gap-4"
                   >
                     {agendaGroups.length === 0 ? (
-                      <div className="py-16 text-center space-y-2">
+                      <div className="py-12 text-center space-y-2.5">
                         <div className="text-[14px] font-medium text-[var(--k-ink-secondary)]">
                           {agendaFilter === 'all'
                             ? t('cal.emptyPeriod')
@@ -2816,7 +2845,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                         <button
                           type="button"
                           onClick={() => openCreateSheetForDay(selectedDay)}
-                          className="k-interactive inline-flex items-center gap-1.5 h-8 px-3 rounded-xl bg-[var(--k-accent-soft)] text-[var(--k-accent)] text-[12px] font-medium cursor-pointer"
+                          className="k-interactive inline-flex items-center gap-1.5 h-8 px-3.5 rounded-[10px] bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:bg-[color-mix(in_srgb,var(--ink)_10%,transparent)] text-[var(--k-ink-primary)] text-[12px] font-medium cursor-pointer"
                         >
                           <Plus weight="bold" className="w-3.5 h-3.5" />
                           {t('cal.addFirstEvent')}
@@ -2824,8 +2853,8 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                       </div>
                     ) : (
                       agendaGroups.map((group) => (
-                        <div key={group.dayKey} className="divide-y divide-[var(--k-border-hairline)]/60">
-                          <div className="sticky top-0 z-10 px-4 py-1.5 bg-[var(--k-bg-surface-2)]/95 backdrop-blur-sm text-[11px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
+                        <div key={group.dayKey} className="flex flex-col gap-1">
+                          <div className="px-3 py-1 text-[12px] font-medium text-[var(--k-ink-muted)] k-tabular">
                             {group.label}
                           </div>
                           {group.items.map((ev) => {
@@ -2842,8 +2871,8 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                                     setSelectedEntryId(ev.id);
                                     handleEntryClick(ev);
                                   }}
-                                  className={`group/agrow flex items-center justify-between gap-3 px-4 py-3 hover:bg-[var(--k-bg-surface-2)]/60 transition-colors cursor-pointer ${
-                                    isSelectedRow ? 'bg-[var(--k-accent-soft)]/25' : ''
+                                  className={`group/agrow flex items-center justify-between gap-3 px-3 py-2.5 rounded-[12px] hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)] transition-colors cursor-pointer ${
+                                    isSelectedRow ? 'bg-[color-mix(in_srgb,var(--ink)_7%,transparent)]' : ''
                                   }`}
                                 >
                                   <div className="flex items-center gap-3 min-w-0">
@@ -2865,15 +2894,17 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                                       </div>
                                     ) : (
                                       <span
-                                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                                        className="w-2 h-2 rounded-full shrink-0"
                                         style={{ backgroundColor: ev.color }}
                                       />
                                     )}
-                                    <div className="min-w-0">
+                                    <div className="min-w-0 flex flex-col gap-0.5">
                                       <div className="flex items-center gap-2 min-w-0">
                                         <span
-                                          className={`text-[13.5px] font-medium truncate ${
-                                            ev.isDone ? 'line-through text-[var(--k-ink-muted)]' : ''
+                                          className={`text-[14px] font-medium truncate ${
+                                            ev.isDone
+                                              ? 'line-through text-[var(--k-ink-muted)]'
+                                              : 'text-[var(--k-ink-primary)]'
                                           }`}
                                         >
                                           {ev.title}
@@ -2884,8 +2915,8 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                                           </span>
                                         ) : null}
                                       </div>
-                                      <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-[var(--k-ink-muted)]">
-                                        <span className="k-mono">
+                                      <div className="flex flex-wrap items-center gap-2.5 text-[12px] text-[var(--k-ink-muted)]">
+                                        <span className="k-tabular">
                                           {formatEntryTimeLabel(ev, dateLocale, t('common.allDay'))}
                                         </span>
                                         {ev.location ? (
@@ -2895,7 +2926,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                                           </span>
                                         ) : null}
                                         {ev.checklistTotal > 0 ? (
-                                          <span className="inline-flex items-center gap-1">
+                                          <span className="inline-flex items-center gap-1 k-tabular">
                                             <ListChecks className="w-3 h-3" />
                                             {ev.checklistDone}/{ev.checklistTotal}
                                           </span>
@@ -2908,15 +2939,6 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                                     className="flex items-center gap-1 shrink-0"
                                     onClick={(e) => e.stopPropagation()}
                                   >
-                                    {ev.linkedItemId ? (
-                                      <button
-                                        type="button"
-                                        onClick={() => onOpenItem(ev.linkedItemId!)}
-                                        className="k-interactive text-[11.5px] text-[var(--k-accent)] hover:underline mr-1 shrink-0 cursor-pointer"
-                                      >
-                                        {t('cal.openItem')}
-                                      </button>
-                                    ) : null}
                                     {!ev.isRecurringInstance ? (
                                       <div
                                         className={`flex items-center gap-0.5 transition-opacity ${
@@ -2938,7 +2960,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                                               data-testid={`agenda-reschedule-btn-${ev.id}`}
                                               aria-label={tCal(locale, 'cal.aria.quickReschedule')}
                                               title={tCal(locale, 'cal.aria.quickReschedule')}
-                                              className="k-interactive w-7 h-7 rounded-lg text-[var(--k-ink-muted)] hover:text-[var(--k-accent)] hover:bg-[var(--k-accent-soft)] inline-flex items-center justify-center cursor-pointer"
+                                              className="k-interactive w-7 h-7 rounded-lg text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] inline-flex items-center justify-center cursor-pointer"
                                             >
                                               <CalendarCheck className="w-3.5 h-3.5" />
                                             </button>
@@ -2950,7 +2972,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                                             aria-label={tCal(locale, 'cal.aria.quickEdit')}
                                             title={tCal(locale, 'cal.aria.quickEdit')}
                                             onClick={() => openViewSheet(ev.sourceEvent!, 'edit')}
-                                            className="k-interactive w-7 h-7 rounded-lg text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-3)] inline-flex items-center justify-center cursor-pointer"
+                                            className="k-interactive w-7 h-7 rounded-lg text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] inline-flex items-center justify-center cursor-pointer"
                                           >
                                             <PencilSimple className="w-3.5 h-3.5" />
                                           </button>
@@ -2967,6 +2989,17 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                                         </button>
                                       </div>
                                     ) : null}
+                                    {ev.linkedItemId ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => onOpenItem(ev.linkedItemId!)}
+                                        aria-label={t('cal.openItem')}
+                                        title={t('cal.openItem')}
+                                        className="k-interactive w-7 h-7 rounded-lg text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] inline-flex items-center justify-center cursor-pointer"
+                                      >
+                                        <ArrowSquareOut className="w-3.5 h-3.5" />
+                                      </button>
+                                    ) : null}
                                   </div>
                                 </div>
                               </ContextMenuSurface>
@@ -2981,362 +3014,312 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
             </motion.div>
         </div>
 
-        {/* Streamlined Right Day Panel */}
-        <div className="rounded-2xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] shadow-[var(--k-shadow-card)] divide-y divide-[var(--k-border-hairline)] overflow-hidden">
-          {/* Selected Day */}
-          <div className="p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <div className="text-[10.5px] uppercase tracking-wider text-[var(--k-ink-muted)] font-semibold">
-                  {t('cal.selectedDay')}
-                </div>
-                <div className="text-[15.5px] font-semibold text-[var(--k-ink-primary)]">
-                  {selectedDayTitle}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => openCreateSheetForDay(selectedDay)}
-                aria-label={t('cal.newEventDayAria')}
-                className="k-interactive w-8 h-8 rounded-xl bg-[var(--k-accent-soft)] text-[var(--k-accent)] hover:bg-[var(--k-accent)] hover:text-[var(--k-ink-on-accent)] inline-flex items-center justify-center cursor-pointer transition-colors"
+        {/* Streamlined Right Inspector — flush height with Month Grid, single scroll container */}
+        <div
+          className={`k-calendar-surface rounded-[22px] flex flex-col overflow-y-auto overflow-x-hidden k-scroll-fade pb-3 ${
+            mode === 'agenda' ? 'max-h-[calc(100vh-180px)]' : 'h-full max-h-[calc(100vh-180px)]'
+          }`}
+        >
+          {allUnscheduledTasks.length > 0 ? (
+            <div className="px-3.5 pt-3.5 pb-1">
+              <div
+                role="tablist"
+                className="k-well grid grid-cols-2 gap-0.5 p-1 rounded-[12px]"
               >
-                <Plus weight="bold" className="w-4 h-4" />
-              </button>
-            </div>
-
-            {selectedDayEntries.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[var(--k-border-hairline)] p-4 text-center space-y-1.5">
-                <div className="text-[12.5px] text-[var(--k-ink-muted)]">{t('cal.noPlansDay')}</div>
                 <button
                   type="button"
-                  onClick={() => openCreateSheetForDay(selectedDay)}
-                  className="k-interactive inline-flex items-center gap-1 text-[12px] font-medium text-[var(--k-accent)] hover:underline cursor-pointer"
+                  role="tab"
+                  aria-selected={inspectorTab === 'day'}
+                  data-testid="calendar-inspector-tab-day"
+                  onClick={() => setInspectorTab('day')}
+                  className={`k-interactive h-7 px-2 rounded-[9px] text-[12px] font-medium inline-flex items-center justify-center cursor-pointer ${
+                    inspectorTab === 'day'
+                      ? 'k-raised-tab text-[var(--k-ink-primary)]'
+                      : 'text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)]'
+                  }`}
                 >
-                  <Plus weight="bold" className="w-3 h-3" />
-                  {t('cal.scheduleEvent')}
+                  {t('cal.view.day')}
                 </button>
-              </div>
-            ) : (
-              <div className="space-y-2 max-h-[250px] overflow-y-auto pr-0.5">
-                {selectedDayEntries.map((entry) => {
-                  const linkedNote = entry.linkedItemId ? itemMap.get(entry.linkedItemId) : undefined;
-                  const isOverdue = isCalendarEntryOverdue(entry, nowTickMs);
-                  const isSelectedCard = selectedEntryId === entry.id;
-                  const rescheduleKey = `day-${entry.id}`;
-                  const canDrag = !entry.isRecurringInstance && Boolean(entry.sourceEvent || entry.sourceTask || entry.linkedItemId);
-                  return (
-                    <ContextMenuSurface key={entry.id} entries={buildEntryContextMenu(entry)}>
-                      <div
-                        data-testid={`calendar-day-entry-${entry.id}`}
-                        tabIndex={0}
-                        draggable={canDrag}
-                        onDragStart={(e) => startEntryDrag(entry, e)}
-                        onDragEnd={endEntryDrag}
-                        onFocus={() => setSelectedEntryId(entry.id)}
-                        onClick={() => {
-                          setSelectedEntryId(entry.id);
-                          handleEntryClick(entry);
-                        }}
-                        className={`group/daycard rounded-xl border bg-[var(--k-bg-surface-2)]/70 hover:border-[var(--k-border-strong)] p-3 space-y-2 transition-all cursor-pointer ${
-                          isSelectedCard
-                            ? 'border-[var(--k-accent)]/65 ring-1 ring-[var(--k-accent)]/35'
-                            : 'border-[var(--k-border-hairline)]'
-                        } ${draggingEntryId === entry.id ? 'opacity-45 scale-[0.98]' : ''}`}
-                      >
-                        <div className="flex items-start gap-2.5">
-                          {entry.sourceEvent ? (
-                            <div className="pt-0.5" onClick={(e) => e.stopPropagation()}>
-                              <AnimatedCheckbox
-                                size="sm"
-                                checked={entry.isDone}
-                                onChange={() => void handleToggleEventDone(entry.sourceEvent!)}
-                              />
-                            </div>
-                          ) : entry.sourceTask ? (
-                            <div className="pt-0.5" onClick={(e) => e.stopPropagation()}>
-                              <AnimatedCheckbox
-                                size="sm"
-                                checked={entry.isDone}
-                                onChange={() => void handleToggleVaultTaskEntry(entry.sourceTask!)}
-                              />
-                            </div>
-                          ) : (
-                            <span
-                              className="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0"
-                              style={{ backgroundColor: entry.color }}
-                            />
-                          )}
-
-                          <div className="flex-1 min-w-0 space-y-1">
-                            <div className="flex items-start justify-between gap-1.5">
-                              <div
-                                className={`text-[13.5px] font-semibold leading-snug break-words min-w-0 ${
-                                  entry.isDone ? 'line-through text-[var(--k-ink-muted)]' : 'text-[var(--k-ink-primary)]'
-                                }`}
-                              >
-                                {entry.title}
-                              </div>
-
-                              {!entry.isRecurringInstance ? (
-                                <div
-                                  onClick={(e) => e.stopPropagation()}
-                                  className={`flex items-center gap-0.5 shrink-0 -mr-1 -mt-0.5 transition-opacity ${
-                                    openRescheduleEntryId === rescheduleKey
-                                      ? 'opacity-100'
-                                      : 'opacity-0 group-hover/daycard:opacity-100 focus-within:opacity-100'
-                                  }`}
-                                >
-                                  <CalendarQuickReschedulePopover
-                                    open={openRescheduleEntryId === rescheduleKey}
-                                    onOpenChange={(next) =>
-                                      setOpenRescheduleEntryId(next ? rescheduleKey : null)
-                                    }
-                                    currentStartAt={entry.startAt}
-                                    onReschedule={(targetDay) => handleRescheduleEntryToDay(entry, targetDay)}
-                                    trigger={
-                                      <button
-                                        type="button"
-                                        data-testid={`day-entry-reschedule-${entry.id}`}
-                                        aria-label={tCal(locale, 'cal.aria.quickReschedule')}
-                                        title={tCal(locale, 'cal.aria.quickReschedule')}
-                                        className="k-interactive w-6.5 h-6.5 rounded-lg text-[var(--k-ink-muted)] hover:text-[var(--k-accent)] hover:bg-[var(--k-accent-soft)] inline-flex items-center justify-center cursor-pointer"
-                                      >
-                                        <CalendarCheck className="w-3.5 h-3.5" />
-                                      </button>
-                                    }
-                                  />
-                                  {entry.sourceEvent ? (
-                                    <button
-                                      type="button"
-                                      data-testid={`day-entry-edit-${entry.id}`}
-                                      aria-label={tCal(locale, 'cal.aria.quickEdit')}
-                                      title={tCal(locale, 'cal.aria.quickEdit')}
-                                      onClick={() => openViewSheet(entry.sourceEvent!, 'edit')}
-                                      className="k-interactive w-6.5 h-6.5 rounded-lg text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-3)] inline-flex items-center justify-center cursor-pointer"
-                                    >
-                                      <PencilSimple className="w-3.5 h-3.5" />
-                                    </button>
-                                  ) : null}
-                                  <button
-                                    type="button"
-                                    data-testid={`day-entry-delete-${entry.id}`}
-                                    aria-label={tCal(locale, 'cal.aria.quickDelete')}
-                                    title={tCal(locale, 'cal.aria.quickDelete')}
-                                    onClick={() => void handleDeleteEntryWithUndo(entry)}
-                                    className="k-interactive w-6.5 h-6.5 rounded-lg text-[var(--k-ink-muted)] hover:text-[var(--k-danger)] hover:bg-[var(--k-danger-soft)] inline-flex items-center justify-center cursor-pointer"
-                                  >
-                                    <Trash className="w-3.5 h-3.5" />
-                                  </button>
-                                </div>
-                              ) : null}
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-[var(--k-ink-muted)]">
-                              <span className="k-mono">{formatEntryTimeLabel(entry, dateLocale, t('common.allDay'))}</span>
-                              {isOverdue ? (
-                                <span className="px-1.5 py-0.2 rounded bg-[var(--k-danger-soft)] text-[var(--k-danger)] text-[10px] font-semibold">
-                                  {tCal(locale, 'cal.overdue.badge')}
-                                </span>
-                              ) : null}
-                              {entry.location ? (
-                                <span className="inline-flex items-center gap-1 truncate max-w-[170px]">
-                                  <MapPin className="w-3 h-3 shrink-0" />
-                                  <span className="truncate">{entry.location}</span>
-                                </span>
-                              ) : null}
-                              {entry.checklistTotal > 0 ? (
-                                <span className="inline-flex items-center gap-1 text-[var(--k-ink-secondary)]">
-                                  <ListChecks className="w-3 h-3" />
-                                  {entry.checklistDone}/{entry.checklistTotal}
-                                </span>
-                              ) : null}
-                            </div>
-                          </div>
-                        </div>
-
-                        {linkedNote || entry.attachmentsCount > 0 ? (
-                          <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[var(--k-border-hairline)]/70">
-                            {linkedNote ? (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onOpenItem(linkedNote.id);
-                                }}
-                                className="k-interactive inline-flex items-center gap-1 text-[11px] text-[var(--k-accent)] hover:underline cursor-pointer truncate max-w-[220px]"
-                              >
-                                <LinkSimple className="w-3 h-3 shrink-0" />
-                                <span className="truncate">{linkedNote.title}</span>
-                              </button>
-                            ) : null}
-                            {entry.attachmentsCount > 1 ? (
-                              <span className="text-[10.5px] text-[var(--k-ink-muted)]">
-                                {t('cal.overflowMore', { count: entry.attachmentsCount - 1 })}
-                              </span>
-                            ) : null}
-                          </div>
-                        ) : null}
-                      </div>
-                    </ContextMenuSurface>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Overdue Section — instant 1-click "To today" rescue or delete */}
-          {overdueEntries.length > 0 ? (
-            <div data-testid="calendar-overdue-section" className="p-4 space-y-2.5 bg-[var(--k-danger-soft)]/20">
-              <div className="flex items-center justify-between">
-                <div className="inline-flex items-center gap-1.5 text-[10.5px] uppercase tracking-wider text-[var(--k-danger)] font-semibold">
-                  <WarningCircle weight="fill" className="w-3.5 h-3.5" />
-                  <span>{tCal(locale, 'cal.overdue.heading')}</span>
-                </div>
-                <span className="k-mono text-[11px] font-semibold text-[var(--k-danger)]">
-                  {overdueEntries.length}
-                </span>
-              </div>
-
-              <div className="space-y-1.5 max-h-[165px] overflow-y-auto pr-0.5">
-                {overdueEntries.map((ev) => {
-                  const isAlreadyToday = sameDay(new Date(ev.startAt), today);
-                  const rescueTarget = isAlreadyToday ? addLocalDays(today, 1) : today;
-                  return (
-                    <ContextMenuSurface key={`ov-${ev.id}`} entries={buildEntryContextMenu(ev)}>
-                      <div
-                        data-testid={`calendar-overdue-entry-${ev.id}`}
-                        onClick={() => handleEntryClick(ev)}
-                        className="group/ovrow rounded-xl border border-[var(--k-danger)]/25 bg-[var(--k-bg-surface-1)] hover:border-[var(--k-danger)]/50 px-2.5 py-2 flex items-center justify-between gap-2 transition-colors cursor-pointer"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="text-[12.5px] font-medium truncate text-[var(--k-ink-primary)]">
-                            {ev.title}
-                          </div>
-                          <div className="k-mono text-[10.5px] text-[var(--k-danger)]">
-                            {new Date(ev.startAt).toLocaleDateString(dateLocale, {
-                              day: 'numeric',
-                              month: 'short',
-                            })}
-                            {!ev.allDay ? ` · ${formatTimeShort(ev.startAt, dateLocale)}` : ''}
-                          </div>
-                        </div>
-                        <div
-                          className="flex items-center gap-1 shrink-0"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <button
-                            type="button"
-                            data-testid={`overdue-to-today-${ev.id}`}
-                            onClick={() => void handleRescheduleEntryToDay(ev, rescueTarget)}
-                            className="k-interactive h-6 px-2 rounded-md bg-[var(--k-accent-soft)] hover:bg-[var(--k-accent)] text-[var(--k-accent)] hover:text-[var(--k-ink-on-accent)] text-[10.5px] font-semibold cursor-pointer transition-colors"
-                          >
-                            {isAlreadyToday ? tCal(locale, 'cal.shift.tomorrow') : tCal(locale, 'cal.shift.toToday')}
-                          </button>
-                          <button
-                            type="button"
-                            aria-label={tCal(locale, 'cal.aria.quickDelete')}
-                            onClick={() => void handleDeleteEntryWithUndo(ev)}
-                            className="k-interactive w-6 h-6 rounded-md text-[var(--k-ink-muted)] hover:text-[var(--k-danger)] hover:bg-[var(--k-danger-soft)] inline-flex items-center justify-center cursor-pointer"
-                          >
-                            <Trash className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    </ContextMenuSurface>
-                  );
-                })}
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={inspectorTab === 'unscheduled'}
+                  data-testid="calendar-inspector-tab-unscheduled"
+                  onClick={() => setInspectorTab('unscheduled')}
+                  className={`k-interactive h-7 px-2 rounded-[9px] text-[12px] font-medium inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
+                    inspectorTab === 'unscheduled'
+                      ? 'k-raised-tab text-[var(--k-ink-primary)]'
+                      : 'text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)]'
+                  }`}
+                >
+                  <span>{t('tasks.group.nodate')}</span>
+                  <span className="k-tabular text-[10.5px] text-[var(--k-ink-muted)]">
+                    {allUnscheduledTasks.length}
+                  </span>
+                </button>
               </div>
             </div>
           ) : null}
 
-          {/* Upcoming 14 Days */}
-          <div className="p-4 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <div className="text-[10.5px] uppercase tracking-wider text-[var(--k-ink-muted)] font-semibold">
-                {t('cal.next14Days')}
-              </div>
-              {upcomingEntries.length > 0 ? (
-                <span className="k-mono text-[11px] text-[var(--k-ink-muted)]">
-                  {upcomingEntries.length}
-                </span>
-              ) : null}
-            </div>
+          {allUnscheduledTasks.length === 0 || inspectorTab === 'day' ? (
+            <div className="flex flex-col">
+              {/* Selected Day */}
+              <div className="p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 px-0.5">
+                  <div className="min-w-0">
+                    <div className="text-[11.5px] font-medium text-[var(--k-ink-muted)]">
+                      {t('cal.selectedDay')}
+                    </div>
+                    <div className="text-[15.5px] font-semibold text-[var(--k-ink-primary)] k-tabular truncate">
+                      {selectedDayTitle}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openCreateSheetForDay(selectedDay)}
+                    aria-label={t('cal.newEventDayAria')}
+                    className="k-interactive w-8 h-8 rounded-[10px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] inline-flex items-center justify-center cursor-pointer shrink-0"
+                  >
+                    <Plus weight="bold" className="w-4 h-4" />
+                  </button>
+                </div>
 
-            {upcomingEntries.length === 0 ? (
-              <div className="text-[12px] text-[var(--k-ink-muted)]">
-                {t('cal.noUpcoming14Days')}
-              </div>
-            ) : (
-              <div className="space-y-1.5 max-h-[165px] overflow-y-auto pr-0.5">
-                {upcomingEntries.map((ev) => {
-                  const rescheduleKey = `up-${ev.id}`;
-                  return (
-                    <ContextMenuSurface key={`up-${ev.id}`} entries={buildEntryContextMenu(ev)}>
-                      <div
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => {
-                          const d = startOfDay(new Date(ev.startAt));
-                          setSelectedDay(d);
-                          setCursorDate(new Date(d.getFullYear(), d.getMonth(), 1));
-                          setSelectedEntryId(ev.id);
-                          handleEntryClick(ev);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            const d = startOfDay(new Date(ev.startAt));
-                            setSelectedDay(d);
-                            setCursorDate(new Date(d.getFullYear(), d.getMonth(), 1));
-                            setSelectedEntryId(ev.id);
-                            handleEntryClick(ev);
-                          }
-                        }}
-                        className="group/uprow w-full text-left rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/50 hover:bg-[var(--k-bg-surface-2)] px-2.5 py-2 flex items-center justify-between gap-2 transition-colors cursor-pointer"
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className="w-2 h-2 rounded-full shrink-0"
-                            style={{ backgroundColor: ev.color }}
-                          />
-                          <span className="text-[12.5px] font-medium truncate text-[var(--k-ink-primary)]">
-                            {ev.title}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1 shrink-0">
-                          <span className="k-mono text-[11px] text-[var(--k-ink-muted)] group-hover/uprow:hidden">
-                            {new Date(ev.startAt).toLocaleDateString(dateLocale, {
-                              day: 'numeric',
-                              month: 'short',
-                            })}
-                            {!ev.allDay ? ` · ${formatTimeShort(ev.startAt, dateLocale)}` : ''}
-                          </span>
-                          {!ev.isRecurringInstance ? (
-                            <div
-                              onClick={(e) => e.stopPropagation()}
-                              className={`${
-                                openRescheduleEntryId === rescheduleKey
-                                  ? 'flex'
-                                  : 'hidden group-hover/uprow:flex'
-                              } items-center gap-0.5`}
-                            >
-                              <CalendarQuickReschedulePopover
-                                open={openRescheduleEntryId === rescheduleKey}
-                                onOpenChange={(next) =>
-                                  setOpenRescheduleEntryId(next ? rescheduleKey : null)
-                                }
-                                currentStartAt={ev.startAt}
-                                onReschedule={(targetDay) => handleRescheduleEntryToDay(ev, targetDay)}
-                                trigger={
-                                  <button
-                                    type="button"
-                                    aria-label={tCal(locale, 'cal.aria.quickReschedule')}
-                                    className="k-interactive w-6 h-6 rounded-md text-[var(--k-ink-muted)] hover:text-[var(--k-accent)] hover:bg-[var(--k-accent-soft)] inline-flex items-center justify-center cursor-pointer"
+                {selectedDayEntries.length === 0 ? (
+                  <div className="py-5 px-2 text-center space-y-1.5">
+                    <div className="text-[13px] text-[var(--k-ink-muted)]">{t('cal.noPlansDay')}</div>
+                    <button
+                      type="button"
+                      onClick={() => openCreateSheetForDay(selectedDay)}
+                      className="k-interactive inline-flex items-center gap-1 h-7 px-2.5 rounded-[9px] text-[12px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] cursor-pointer"
+                    >
+                      <Plus weight="bold" className="w-3 h-3" />
+                      {t('cal.scheduleEvent')}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-0.5">
+                    {selectedDayEntries.map((entry) => {
+                      const linkedNote = entry.linkedItemId ? itemMap.get(entry.linkedItemId) : undefined;
+                      const isOverdue = isCalendarEntryOverdue(entry, nowTickMs);
+                      const isSelectedCard = selectedEntryId === entry.id;
+                      const rescheduleKey = `day-${entry.id}`;
+                      const canDrag = !entry.isRecurringInstance && Boolean(entry.sourceEvent || entry.sourceTask || entry.linkedItemId);
+                      return (
+                        <ContextMenuSurface key={entry.id} entries={buildEntryContextMenu(entry)}>
+                          <div
+                            data-testid={`calendar-day-entry-${entry.id}`}
+                            tabIndex={0}
+                            draggable={canDrag}
+                            onDragStart={(e) => startEntryDrag(entry, e)}
+                            onDragEnd={endEntryDrag}
+                            onFocus={() => setSelectedEntryId(entry.id)}
+                            onClick={() => {
+                              setSelectedEntryId(entry.id);
+                              handleEntryClick(entry);
+                            }}
+                            className={`group/daycard rounded-[12px] px-2.5 py-2 transition-[background-color,box-shadow,opacity] cursor-pointer ${
+                              isSelectedCard
+                                ? 'bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] ring-1 ring-[var(--k-accent)]/55'
+                                : 'hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]'
+                            } ${draggingEntryId === entry.id ? 'opacity-45 scale-[0.98]' : ''}`}
+                          >
+                            <div className="flex items-start gap-2.5">
+                              {entry.sourceEvent ? (
+                                <div className="pt-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                                  <AnimatedCheckbox
+                                    size="sm"
+                                    checked={entry.isDone}
+                                    onChange={() => void handleToggleEventDone(entry.sourceEvent!)}
+                                  />
+                                </div>
+                              ) : entry.sourceTask ? (
+                                <div className="pt-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                                  <AnimatedCheckbox
+                                    size="sm"
+                                    checked={entry.isDone}
+                                    onChange={() => void handleToggleVaultTaskEntry(entry.sourceTask!)}
+                                  />
+                                </div>
+                              ) : (
+                                <span
+                                  className="w-2 h-2 rounded-full mt-1.5 shrink-0"
+                                  style={{ backgroundColor: entry.color }}
+                                />
+                              )}
+
+                              <div className="flex-1 min-w-0 space-y-0.5">
+                                <div className="flex items-start justify-between gap-1.5">
+                                  <div
+                                    title={entry.title}
+                                    className={`text-[13px] font-medium leading-[1.35] line-clamp-2 min-w-0 flex-1 ${
+                                      entry.isDone ? 'line-through text-[var(--k-ink-muted)]' : 'text-[var(--k-ink-primary)]'
+                                    }`}
                                   >
-                                    <CalendarCheck className="w-3.5 h-3.5" />
-                                  </button>
-                                }
-                              />
+                                    {entry.title}
+                                  </div>
+
+                                  <div
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="flex items-center gap-0.5 shrink-0 -mr-1 -mt-0.5"
+                                  >
+                                    {!entry.isRecurringInstance ? (
+                                      <div
+                                        className={`flex items-center gap-0.5 transition-opacity ${
+                                          openRescheduleEntryId === rescheduleKey
+                                            ? 'opacity-100'
+                                            : 'hidden group-hover/daycard:flex group-focus-within/daycard:flex'
+                                        }`}
+                                      >
+                                        <CalendarQuickReschedulePopover
+                                          open={openRescheduleEntryId === rescheduleKey}
+                                          onOpenChange={(next) =>
+                                            setOpenRescheduleEntryId(next ? rescheduleKey : null)
+                                          }
+                                          currentStartAt={entry.startAt}
+                                          onReschedule={(targetDay) => handleRescheduleEntryToDay(entry, targetDay)}
+                                          trigger={
+                                            <button
+                                              type="button"
+                                              data-testid={`day-entry-reschedule-${entry.id}`}
+                                              aria-label={tCal(locale, 'cal.aria.quickReschedule')}
+                                              title={tCal(locale, 'cal.aria.quickReschedule')}
+                                              className="k-interactive w-6 h-6 rounded-md text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] inline-flex items-center justify-center cursor-pointer"
+                                            >
+                                              <CalendarCheck className="w-3.5 h-3.5" />
+                                            </button>
+                                          }
+                                        />
+                                        {entry.sourceEvent ? (
+                                          <button
+                                            type="button"
+                                            data-testid={`day-entry-edit-${entry.id}`}
+                                            aria-label={tCal(locale, 'cal.aria.quickEdit')}
+                                            title={tCal(locale, 'cal.aria.quickEdit')}
+                                            onClick={() => openViewSheet(entry.sourceEvent!, 'edit')}
+                                            className="k-interactive w-6 h-6 rounded-md text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] inline-flex items-center justify-center cursor-pointer"
+                                          >
+                                            <PencilSimple className="w-3.5 h-3.5" />
+                                          </button>
+                                        ) : null}
+                                        <button
+                                          type="button"
+                                          data-testid={`day-entry-delete-${entry.id}`}
+                                          aria-label={tCal(locale, 'cal.aria.quickDelete')}
+                                          title={tCal(locale, 'cal.aria.quickDelete')}
+                                          onClick={() => void handleDeleteEntryWithUndo(entry)}
+                                          className="k-interactive w-6 h-6 rounded-md text-[var(--k-ink-muted)] hover:text-[var(--k-danger)] hover:bg-[var(--k-danger-soft)] inline-flex items-center justify-center cursor-pointer"
+                                        >
+                                          <Trash className="w-3.5 h-3.5" />
+                                        </button>
+                                      </div>
+                                    ) : null}
+
+                                    {linkedNote ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => onOpenItem(linkedNote.id)}
+                                        aria-label={linkedNote.title === entry.title ? t('cal.openItem') : linkedNote.title}
+                                        title={linkedNote.title === entry.title ? t('cal.openItem') : linkedNote.title}
+                                        className="k-interactive w-6 h-6 rounded-md text-[var(--k-ink-muted)]/70 hover:text-[var(--k-ink-primary)] hover:bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] inline-flex items-center justify-center cursor-pointer"
+                                      >
+                                        <ArrowSquareOut className="w-3.5 h-3.5" />
+                                      </button>
+                                    ) : null}
+                                  </div>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[var(--k-ink-muted)]">
+                                  <span className="k-tabular whitespace-nowrap">
+                                    {formatEntryTimeLabel(entry, dateLocale, t('common.allDay'))}
+                                  </span>
+                                  {isOverdue ? (
+                                    <span className="px-1.5 py-0.2 rounded bg-[var(--k-danger-soft)] text-[var(--k-danger)] text-[10px] font-semibold">
+                                      {tCal(locale, 'cal.overdue.badge')}
+                                    </span>
+                                  ) : null}
+                                  {entry.location ? (
+                                    <span className="inline-flex items-center gap-1 truncate max-w-[140px]">
+                                      <MapPin className="w-3 h-3 shrink-0" />
+                                      <span className="truncate">{entry.location}</span>
+                                    </span>
+                                  ) : null}
+                                  {entry.checklistTotal > 0 ? (
+                                    <span className="inline-flex items-center gap-0.5 k-tabular">
+                                      <ListChecks className="w-3 h-3" />
+                                      {entry.checklistDone}/{entry.checklistTotal}
+                                    </span>
+                                  ) : null}
+                                  {entry.attachmentsCount > 1 ? (
+                                    <span className="k-tabular">
+                                      {t('cal.overflowMore', { count: entry.attachmentsCount - 1 })}
+                                    </span>
+                                  ) : null}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </ContextMenuSurface>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Overdue Section — only shows overdue items NOT already visible under Selected Day above */}
+              {(() => {
+                const selectedIds = new Set(selectedDayEntries.map((entry) => entry.id));
+                const extraOverdueEntries = overdueEntries.filter((ev) => !selectedIds.has(ev.id));
+                if (extraOverdueEntries.length === 0) return null;
+                return (
+                <div
+                  data-testid="calendar-overdue-section"
+                  className="mx-3.5 mb-2 p-3 rounded-[14px] space-y-2 bg-[var(--k-danger-soft)]/30"
+                >
+                  <div className="flex items-center justify-between px-0.5">
+                    <div className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--k-danger)]">
+                      <WarningCircle weight="fill" className="w-3.5 h-3.5" />
+                      <span>{tCal(locale, 'cal.overdue.heading')}</span>
+                    </div>
+                    <span className="k-mono k-tabular text-[11px] font-semibold text-[var(--k-danger)]">
+                      {extraOverdueEntries.length}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1">
+                    {extraOverdueEntries.map((ev) => {
+                      const isAlreadyToday = sameDay(new Date(ev.startAt), today);
+                      const rescueTarget = isAlreadyToday ? addLocalDays(today, 1) : today;
+                      return (
+                        <ContextMenuSurface key={`ov-${ev.id}`} entries={buildEntryContextMenu(ev)}>
+                          <div
+                            data-testid={`calendar-overdue-entry-${ev.id}`}
+                            onClick={() => handleEntryClick(ev)}
+                            className="group/ovrow rounded-[10px] px-2 py-1.5 hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)] flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="text-[13px] font-medium leading-[1.3] line-clamp-2 text-[var(--k-ink-primary)]" title={ev.title}>
+                                {ev.title}
+                              </div>
+                              <div className="k-mono k-tabular text-[11px] text-[var(--k-danger)]">
+                                {new Date(ev.startAt).toLocaleDateString(dateLocale, {
+                                  day: 'numeric',
+                                  month: 'short',
+                                })}
+                                {!ev.allDay ? ` · ${formatTimeShort(ev.startAt, dateLocale)}` : ''}
+                              </div>
+                            </div>
+                            <div
+                              className="flex items-center gap-1 shrink-0"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <button
+                                type="button"
+                                data-testid={`overdue-to-today-${ev.id}`}
+                                onClick={() => void handleRescheduleEntryToDay(ev, rescueTarget)}
+                                className="k-interactive h-6 px-2 rounded-md bg-[var(--k-accent-soft)] hover:bg-[var(--k-accent)] text-[var(--k-accent)] hover:text-[var(--k-ink-on-accent)] text-[11px] font-semibold cursor-pointer transition-colors"
+                              >
+                                {isAlreadyToday ? tCal(locale, 'cal.shift.tomorrow') : tCal(locale, 'cal.shift.toToday')}
+                              </button>
                               <button
                                 type="button"
                                 aria-label={tCal(locale, 'cal.aria.quickDelete')}
@@ -3346,37 +3329,146 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                                 <Trash className="w-3.5 h-3.5" />
                               </button>
                             </div>
-                          ) : null}
-                        </div>
-                      </div>
-                    </ContextMenuSurface>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+                          </div>
+                        </ContextMenuSurface>
+                      );
+                    })}
+                  </div>
+                </div>
+                );
+              })()}
 
-          {/* Unscheduled Tasks — searchable & draggable onto any day cell or time slot! */}
-          {allUnscheduledTasks.length > 0 ? (
-            <div className="p-4 space-y-2">
-              <div className="flex items-center justify-between">
-                <div className="text-[10.5px] uppercase tracking-wider text-[var(--k-ink-muted)] font-semibold">
+              {/* Upcoming 14 Days — single flow, zero nested scrollbar */}
+              <div className="px-3.5 pt-2 pb-2 space-y-2">
+                <div className="flex items-center justify-between px-0.5">
+                  <div className="text-[12px] font-medium text-[var(--k-ink-muted)]">
+                    {t('cal.next14Days')}
+                  </div>
+                  {upcomingEntries.length > 0 ? (
+                    <span className="k-mono k-tabular text-[11px] text-[var(--k-ink-muted)]">
+                      {upcomingEntries.length}
+                    </span>
+                  ) : null}
+                </div>
+
+                {upcomingEntries.length === 0 ? (
+                  <div className="px-0.5 text-[12px] text-[var(--k-ink-muted)]">
+                    {t('cal.noUpcoming14Days')}
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-0.5">
+                    {upcomingEntries.map((ev) => {
+                      const rescheduleKey = `up-${ev.id}`;
+                      return (
+                        <ContextMenuSurface key={`up-${ev.id}`} entries={buildEntryContextMenu(ev)}>
+                          <div
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => {
+                              const d = startOfDay(new Date(ev.startAt));
+                              setSelectedDay(d);
+                              setCursorDate(new Date(d.getFullYear(), d.getMonth(), 1));
+                              setSelectedEntryId(ev.id);
+                              handleEntryClick(ev);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                const d = startOfDay(new Date(ev.startAt));
+                                setSelectedDay(d);
+                                setCursorDate(new Date(d.getFullYear(), d.getMonth(), 1));
+                                setSelectedEntryId(ev.id);
+                                handleEntryClick(ev);
+                              }
+                            }}
+                            className="group/uprow relative w-full text-left rounded-[10px] hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)] px-2.5 py-1.5 flex items-start justify-between gap-2 transition-colors cursor-pointer"
+                          >
+                            <div className="flex items-start gap-2 min-w-0 flex-1">
+                              {ev.sourceTask ? (
+                                <CalendarCheck className="w-3.5 h-3.5 text-[var(--k-ink-muted)] mt-[2px] shrink-0" />
+                              ) : (
+                                <CalendarBlank className="w-3.5 h-3.5 text-[var(--k-ink-muted)] mt-[2px] shrink-0" />
+                              )}
+                              <div className="min-w-0 flex-1 space-y-0.5">
+                                <div className="text-[13px] font-medium leading-[1.32] line-clamp-2 text-[var(--k-ink-primary)]" title={ev.title}>
+                                  {ev.title}
+                                </div>
+                                <div className="k-tabular text-[11px] text-[var(--k-ink-muted)] whitespace-nowrap">
+                                  {new Date(ev.startAt).toLocaleDateString(dateLocale, {
+                                    day: 'numeric',
+                                    month: 'short',
+                                  })}
+                                  {!ev.allDay ? ` · ${formatTimeShort(ev.startAt, dateLocale)}` : ''}
+                                </div>
+                              </div>
+                            </div>
+                            {!ev.isRecurringInstance ? (
+                              <div
+                                onClick={(e) => e.stopPropagation()}
+                                className={`${
+                                  openRescheduleEntryId === rescheduleKey
+                                    ? 'flex'
+                                    : 'hidden group-hover/uprow:flex'
+                                } shrink-0 items-center gap-0.5 pt-0.5`}
+                              >
+                                <CalendarQuickReschedulePopover
+                                  open={openRescheduleEntryId === rescheduleKey}
+                                  onOpenChange={(next) =>
+                                    setOpenRescheduleEntryId(next ? rescheduleKey : null)
+                                  }
+                                  currentStartAt={ev.startAt}
+                                  onReschedule={(targetDay) => handleRescheduleEntryToDay(ev, targetDay)}
+                                  trigger={
+                                    <button
+                                      type="button"
+                                      aria-label={tCal(locale, 'cal.aria.quickReschedule')}
+                                      className="k-interactive w-6 h-6 rounded-md text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] inline-flex items-center justify-center cursor-pointer"
+                                    >
+                                      <CalendarCheck className="w-3.5 h-3.5" />
+                                    </button>
+                                  }
+                                />
+                                <button
+                                  type="button"
+                                  aria-label={tCal(locale, 'cal.aria.quickDelete')}
+                                  onClick={() => void handleDeleteEntryWithUndo(ev)}
+                                  className="k-interactive w-6 h-6 rounded-md text-[var(--k-ink-muted)] hover:text-[var(--k-danger)] hover:bg-[var(--k-danger-soft)] inline-flex items-center justify-center cursor-pointer"
+                                >
+                                  <Trash className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            ) : null}
+                          </div>
+                        </ContextMenuSurface>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            /* Unscheduled Tasks Tab — single scroll flow, searchable & draggable onto any day cell */
+            <div className="p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2 px-0.5">
+                <div className="text-[12px] font-medium text-[var(--k-ink-muted)]">
                   {t('cal.unscheduledTasks')}
                 </div>
-                <span className="text-[10.5px] text-[var(--k-ink-muted)]">{t('cal.dragToDayHint')}</span>
+                {mode !== 'agenda' ? (
+                  <span className="text-[11px] text-[var(--k-ink-muted)]">{t('cal.dragToDayHint')}</span>
+                ) : null}
               </div>
-              <div className="relative">
-                <MagnifyingGlass className="w-3.5 h-3.5 text-[var(--k-ink-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <div className="k-well relative flex items-center rounded-[11px] h-8.5 px-3 gap-2">
+                <MagnifyingGlass className="w-3.5 h-3.5 text-[var(--k-ink-muted)] shrink-0 pointer-events-none" />
                 <input
                   type="text"
                   data-testid="calendar-unscheduled-search"
                   value={unscheduledQuery}
                   onChange={(e) => setUnscheduledQuery(e.target.value)}
                   placeholder={t('cal.unscheduledSearchPlaceholder')}
-                  className="w-full h-7.5 pl-7.5 pr-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/70 text-[12px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] outline-none focus:border-[var(--k-border-focus)]"
+                  className="w-full min-w-0 bg-transparent border-none text-[12px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] outline-none"
                 />
               </div>
-              <div className="space-y-1.5 max-h-[210px] overflow-y-auto">
+              <div className="flex flex-col gap-0.5">
                 {unscheduledTasks.map((taskItem) => (
                   <div
                     key={taskItem.id}
@@ -3395,12 +3487,13 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                       );
                       e.dataTransfer.effectAllowed = 'copy';
                     }}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/60 hover:border-[var(--k-border-strong)] px-2.5 py-1.5 cursor-grab active:cursor-grabbing"
+                    className="group/unsched flex items-start justify-between gap-2 rounded-[10px] hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)] px-2.5 py-2 cursor-grab active:cursor-grabbing"
                   >
                     <button
                       type="button"
                       onClick={() => onOpenItem(taskItem.itemId)}
-                      className="text-left text-[12px] truncate flex-1 hover:text-[var(--k-accent)] cursor-pointer"
+                      className="text-left text-[13px] font-medium leading-[1.35] line-clamp-2 min-w-0 flex-1 text-[var(--k-ink-primary)] hover:text-[var(--k-accent)] cursor-pointer"
+                      title={taskItem.text}
                     >
                       {taskItem.text}
                     </button>
@@ -3421,7 +3514,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                           schedulingTaskRef.current = false;
                         }
                       }}
-                      className="k-interactive text-[11px] text-[var(--k-accent)] font-medium shrink-0 cursor-pointer"
+                      className="k-interactive text-[11px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] px-2 py-0.5 rounded-md shrink-0 cursor-pointer whitespace-nowrap"
                     >
                       {t('cal.addToDayBtn')}
                     </button>
@@ -3429,7 +3522,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                 ))}
               </div>
             </div>
-          ) : null}
+          )}
         </div>
       </div>
 

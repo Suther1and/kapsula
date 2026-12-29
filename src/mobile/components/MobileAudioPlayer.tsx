@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckSquare, Pause, Play, Sparkle, SpinnerGap, Waveform } from '@phosphor-icons/react';
+import { ChatCircleText, CheckSquare, Pause, Play, SpinnerGap, Waveform } from '@phosphor-icons/react';
 import { formatDurationMmSs } from '@renderer/lib/format';
 import { useMobileMediaCache } from '../lib/media-cache-context';
 import { useMobileI18n } from '../lib/mobile-i18n';
@@ -126,11 +126,11 @@ export const MobileAudioPlayer: React.FC<MobileAudioPlayerProps> = ({
   const showExtractTasksBtn = Boolean(!compact && hasTranscript && onExtractTasks);
 
   return (
-    <div onClick={(e) => e.stopPropagation()} className="space-y-1.5 min-w-0 max-w-full">
+    <div onClick={(e) => e.stopPropagation()} className="space-y-2 min-w-0 max-w-full">
       <div
         data-testid="mobile-audio-player"
-        className={`flex items-center min-w-0 max-w-full overflow-hidden rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] ${
-          compact ? 'gap-2 px-2 py-1.5' : 'gap-2.5 px-3.5 py-2.5'
+        className={`k-well flex items-center min-w-0 max-w-full overflow-hidden rounded-[20px] ${
+          compact ? 'gap-2.5 p-1.5 pr-3' : 'gap-3 p-2 pr-4'
         }`}
       >
         {resolvedSrc ? (
@@ -157,14 +157,14 @@ export const MobileAudioPlayer: React.FC<MobileAudioPlayerProps> = ({
           disabled={!canPlay || loading}
           onClick={(e) => void togglePlay(e)}
           aria-label={playing ? t('audio.pause') : t('audio.play')}
-          className={`k-tap inline-flex items-center justify-center rounded-full bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] disabled:opacity-40 shrink-0 ${
-            compact ? 'w-7 h-7' : 'w-9 h-9'
-          }`}
+          className="k-m-circle disabled:opacity-40 shrink-0 text-[var(--accent)]"
         >
-          {playing ? (
-            <Pause weight="fill" className="w-3.5 h-3.5" />
+          {loading ? (
+            <SpinnerGap className="w-4 h-4 animate-spin text-[var(--accent)]" />
+          ) : playing ? (
+            <Pause weight="fill" className="w-4 h-4 text-[var(--accent)]" />
           ) : (
-            <Play weight="fill" className="w-3.5 h-3.5 translate-x-[1px]" />
+            <Play weight="fill" className="w-4 h-4 translate-x-[1px] text-[var(--accent)]" />
           )}
         </button>
 
@@ -175,35 +175,33 @@ export const MobileAudioPlayer: React.FC<MobileAudioPlayerProps> = ({
           aria-valuemin={0}
           aria-valuemax={Math.round(duration || durationSec || 0)}
           aria-valuenow={Math.round(currentTime)}
-          className={`flex-1 min-w-0 overflow-hidden flex items-center justify-between gap-[2px] cursor-pointer ${
-            compact ? 'h-6' : 'h-7'
-          }`}
+          className="flex-1 min-w-0 h-11 overflow-hidden flex items-center justify-between gap-[3px] cursor-pointer"
         >
           {bars.map((amp, i) => {
             const filled = progress > 0 && i / bars.length <= progress;
-            const pct = Math.max(22, Math.min(96, Math.round(amp * 100)));
+            const pct = Math.max(22, Math.min(84, Math.round(amp * 86)));
             return (
               <span
                 key={i}
                 style={{ height: `${pct}%` }}
-                className={`w-[2.5px] shrink-0 rounded-full transition-colors duration-150 ${
-                  filled ? 'bg-[var(--k-accent)]' : 'bg-[var(--k-border-strong)]'
+                className={`w-[3px] shrink-0 rounded-full transition-colors duration-150 ${
+                  filled ? 'bg-[var(--accent)]' : 'bg-[color-mix(in_srgb,var(--ink-3)_38%,transparent)]'
                 }`}
               />
             );
           })}
         </div>
 
-        <span className="k-mono text-[11px] text-[var(--k-ink-secondary)] shrink-0 inline-flex items-center gap-1 pr-0.5">
+        <span className="k-mono text-[12px] text-[var(--ink-2)] tabular-nums shrink-0 inline-flex items-center gap-1.5">
           {!compact && !canPlay ? (
-            <Waveform className="w-3.5 h-3.5 text-[var(--k-ink-muted)]" />
+            <Waveform className="w-3.5 h-3.5 text-[var(--ink-3)]" />
           ) : null}
           {formatDurationMmSs(playing ? currentTime : duration || durationSec)}
         </span>
       </div>
 
       {showTranscribeBtn || showExtractTasksBtn ? (
-        <div className="flex items-center gap-1.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
           {showTranscribeBtn ? (
             <button
               type="button"
@@ -214,18 +212,16 @@ export const MobileAudioPlayer: React.FC<MobileAudioPlayerProps> = ({
                 mobileBridge.haptic('light');
                 onTranscribe?.();
               }}
-              className={`k-tap inline-flex items-center gap-1.5 rounded-xl border font-semibold leading-tight whitespace-nowrap max-w-full transition-colors disabled:opacity-50 ${
-                compact ? 'px-2.5 min-h-7 py-1 text-[11.5px]' : 'px-3 min-h-8 py-1 text-[12px]'
-              } ${
+              className={`k-tap inline-flex items-center gap-1.5 rounded-2xl min-h-11 px-3.5 text-[13px] font-semibold leading-tight whitespace-nowrap max-w-full transition-colors disabled:opacity-50 ${
                 !hasTranscript
-                  ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-accent)]'
-                  : 'bg-[var(--k-bg-surface-2)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
+                  ? 'bg-[var(--k-accent-soft)] text-[var(--accent)]'
+                  : 'bg-[color-mix(in_srgb,var(--well)_80%,transparent)] text-[var(--ink-2)] hover:text-[var(--ink)]'
               }`}
             >
               {transcribing ? (
-                <SpinnerGap className="w-3.5 h-3.5 animate-spin shrink-0" />
+                <SpinnerGap className="w-4 h-4 animate-spin shrink-0" />
               ) : (
-                <Sparkle weight="duotone" className="w-3.5 h-3.5 shrink-0" />
+                <ChatCircleText weight="duotone" className="w-4 h-4 shrink-0" />
               )}
               <span className="truncate">
                 {transcribing
@@ -249,12 +245,12 @@ export const MobileAudioPlayer: React.FC<MobileAudioPlayerProps> = ({
                 mobileBridge.haptic('light');
                 onExtractTasks?.();
               }}
-              className="k-tap inline-flex items-center gap-1.5 px-3 min-h-8 py-1 rounded-xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[12px] font-medium leading-tight whitespace-nowrap text-[var(--k-ink-primary)] disabled:opacity-50"
+              className="k-tap inline-flex items-center gap-1.5 min-h-11 px-3.5 rounded-2xl bg-[color-mix(in_srgb,var(--well)_80%,transparent)] text-[13px] font-semibold leading-tight whitespace-nowrap text-[var(--ink)] disabled:opacity-50"
             >
               {extractingTasks ? (
-                <SpinnerGap className="w-3.5 h-3.5 animate-spin shrink-0" />
+                <SpinnerGap className="w-4 h-4 animate-spin shrink-0" />
               ) : (
-                <CheckSquare className="w-3.5 h-3.5 text-[var(--k-emerald)] shrink-0" />
+                <CheckSquare className="w-4 h-4 text-[var(--k-emerald)] shrink-0" />
               )}
               <span>{extractingTasks ? t('audio.extractingTasks') : t('audio.extractTasks')}</span>
             </button>

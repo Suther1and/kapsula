@@ -1,11 +1,14 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
+import { animate, motion, useMotionValue, useTransform } from 'motion/react';
 import { mobileBridge } from '../native/bridge';
+import { SPRING_SONA } from './motion-primitives';
 
 export interface SwipeActionConfig {
   label: string;
   icon: React.ReactNode;
   bgClass: string;
   textClass?: string;
+  tone?: 'accent' | 'success' | 'danger';
   onTrigger: () => void;
 }
 
@@ -21,6 +24,8 @@ interface SwipeableRowProps {
 const SWIPE_LOCK_PX = 14;
 const SWIPE_TRIGGER_PX = 80;
 const SWIPE_MAX_PX = 116;
+const SWIPE_VELOCITY_TRIGGER_PX_PER_MS = 0.45;
+const SWIPE_VELOCITY_MIN_DIST_PX = 42;
 const LONG_PRESS_MS = 430;
 const ANDROID_EDGE_GUARD_PX = 24;
 
@@ -42,12 +47,59 @@ function isInsideInteractiveHorizontalChild(target: EventTarget | null, boundary
   return false;
 }
 
+function resolveActionSurface(action: SwipeActionConfig): {
+  style?: React.CSSProperties;
+  className: string;
+} {
+  const inferredTone =
+    action.tone ??
+    (action.bgClass.includes('--k-danger')
+      ? 'danger'
+      : action.bgClass.includes('--k-emerald')
+        ? 'success'
+        : action.bgClass.includes('--k-accent')
+          ? 'accent'
+          : null);
+
+  if (inferredTone === 'danger') {
+    return {
+      style: {
+        background: 'color-mix(in srgb, var(--k-danger) 16%, var(--well))',
+        color: 'var(--k-danger)',
+      },
+      className: '',
+    };
+  }
+  if (inferredTone === 'success') {
+    return {
+      style: {
+        background: 'color-mix(in srgb, var(--k-emerald) 16%, var(--well))',
+        color: 'var(--k-emerald)',
+      },
+      className: '',
+    };
+  }
+  if (inferredTone === 'accent') {
+    return {
+      style: {
+        background: 'color-mix(in srgb, var(--k-accent) 16%, var(--well))',
+        color: 'var(--k-accent)',
+      },
+      className: '',
+    };
+  }
+
+  return {
+    className: `${action.bgClass} ${action.textClass ?? 'text-white'}`,
+  };
+}
+
 /**
- * Native-feel mobile swipeable row + long-press trigger with strict Android & Fold safety:
- * - Ignores touches starting within 24px of left/right edges (Android Back gesture & One UI Edge Panel).
- * - Ignores touches inside horizontal scroll strips, sliders (audio scrubber), or inputs.
- * - Never fires actions on `touchcancel` (system takeover safely resets row to 0).
- * - Suppresses duplicate Android `contextmenu` events after timer-based long-press.
+ * 60fps spring-driven mobile swipeable row + long-press trigger with Android & Fold safety:
+ * - Drives horizontal translation purely through MotionValue (zero React re-renders during drag).
+ * - Uses velocity-aware Sona spring release/snapback (interrupted cleanly on re-grab).
+ * - Preserves vertical scrolling via `touch-action: pan-y` and ignores edge-back zones.
+ * - Never fires actions on `touchcancel` and suppresses duplicate Android `contextmenu` events.
  */
 export const SwipeableRow: React.FC<SwipeableRowProps> = ({
   children,
@@ -57,11 +109,22 @@ export const SwipeableRow: React.FC<SwipeableRowProps> = ({
   disabled = false,
   className = '',
 }) => {
-  const [offsetX, setOffsetX] = useState(0);
-  const [dragging, setDragging] = useState(false);
+  const x = useMotionValue(0);
+
+  const leftBackdropOpacity = useTransform(x, [0, 6, SWIPE_TRIGGER_PX * 0.85], [0, 0.3, 1]);
+  const leftContentOpacity = useTransform(x, [4, 24, SWIPE_TRIGGER_PX * 0.78], [0, 0.45, 1]);
+  const leftContentScale = useTransform(x, [0, SWIPE_TRIGGER_PX, SWIPE_MAX_PX], [0.82, 1, 1.06]);
+
+  const rightBackdropOpacity = useTransform(x, [-SWIPE_TRIGGER_PX * 0.85, -6, 0], [1, 0.3, 0]);
+  const rightContentOpacity = useTransform(x, [-SWIPE_TRIGGER_PX * 0.78, -24, -4], [1, 0.45, 0]);
+  const rightContentScale = useTransform(x, [-SWIPE_MAX_PX, -SWIPE_TRIGGER_PX, 0], [1.06, 1, 0.82]);
 
   const startXRef = useRef(0);
   const startYRef = useRef(0);
+  const startOffsetRef = useRef(0);
+  const lastXRef = useRef(0);
+  const lastTsRef = useRef(0);
+  const velocityXRef = useRef(0);
   const trackingRef = useRef(false);
   const modeRef = useRef<'idle' | 'horizontal' | 'vertical'>('idle');
   const hapticFiredRef = useRef(false);
@@ -69,7 +132,7 @@ export const SwipeableRow: React.FC<SwipeableRowProps> = ({
   const suppressContextMenuUntilRef = useRef(0);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressedRef = useRef(false);
-  const currentOffsetRef = useRef(0);
+  const activeAnimRef = useRef<ReturnType<typeof animate> | null>(null);
 
   const clearLongPress = () => {
     if (longPressTimerRef.current) {
@@ -78,38 +141,71 @@ export const SwipeableRow: React.FC<SwipeableRowProps> = ({
     }
   };
 
-  useEffect(() => () => clearLongPress(), []);
+  const stopMotion = () => {
+    if (activeAnimRef.current) {
+      activeAnimRef.current.stop();
+      activeAnimRef.current = null;
+    }
+  };
 
-  const resetSwipe = () => {
+  const snapBack = (velocityPxPerSec = 0) => {
+    stopMotion();
+    const clampedVel = Math.max(-2200, Math.min(2200, velocityPxPerSec));
+    activeAnimRef.current = animate(x, 0, {
+      ...SPRING_SONA,
+      velocity: clampedVel,
+      onComplete: () => {
+        activeAnimRef.current = null;
+      },
+    });
+  };
+
+  useEffect(() => {
+    return () => {
+      clearLongPress();
+      stopMotion();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (disabled && Math.abs(x.get()) > 0.5) {
+      trackingRef.current = false;
+      modeRef.current = 'idle';
+      snapBack(0);
+    }
+  }, [disabled, x]);
+
+  const resetTracking = () => {
     trackingRef.current = false;
     modeRef.current = 'idle';
     hapticFiredRef.current = false;
-    currentOffsetRef.current = 0;
-    setDragging(false);
-    setOffsetX(0);
   };
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     if (disabled || e.touches.length !== 1) return;
-    const t = e.touches[0]!;
-    // Preserve Android edge-back gesture & Samsung One UI Edge Panel
+    const touch = e.touches[0]!;
     const vw = typeof window !== 'undefined' ? window.innerWidth : 0;
-    if (vw > 0 && (t.clientX < ANDROID_EDGE_GUARD_PX || t.clientX > vw - ANDROID_EDGE_GUARD_PX)) {
+    if (vw > 0 && (touch.clientX < ANDROID_EDGE_GUARD_PX || touch.clientX > vw - ANDROID_EDGE_GUARD_PX)) {
       return;
     }
     if (isInsideInteractiveHorizontalChild(e.target, e.currentTarget)) {
       return;
     }
 
-    startXRef.current = t.clientX;
-    startYRef.current = t.clientY;
+    stopMotion();
+    startXRef.current = touch.clientX;
+    startYRef.current = touch.clientY;
+    startOffsetRef.current = x.get();
+    lastXRef.current = touch.clientX;
+    lastTsRef.current = performance.now();
+    velocityXRef.current = 0;
     trackingRef.current = true;
     modeRef.current = 'idle';
     hapticFiredRef.current = false;
     longPressedRef.current = false;
 
     clearLongPress();
-    if (onLongPress) {
+    if (onLongPress && Math.abs(startOffsetRef.current) < 4) {
       longPressTimerRef.current = setTimeout(() => {
         if (!trackingRef.current || modeRef.current !== 'idle') return;
         longPressedRef.current = true;
@@ -124,12 +220,21 @@ export const SwipeableRow: React.FC<SwipeableRowProps> = ({
 
   const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
     if (!trackingRef.current || e.touches.length !== 1) return;
-    const t = e.touches[0]!;
-    const dx = t.clientX - startXRef.current;
-    const dy = t.clientY - startYRef.current;
+    const touch = e.touches[0]!;
+    const dx = touch.clientX - startXRef.current;
+    const dy = touch.clientY - startYRef.current;
 
     if (Math.abs(dx) > 8 || Math.abs(dy) > 8) {
       clearLongPress();
+    }
+
+    const now = performance.now();
+    const dt = now - lastTsRef.current;
+    if (dt > 0) {
+      const instantVx = (touch.clientX - lastXRef.current) / dt;
+      velocityXRef.current = velocityXRef.current * 0.35 + instantVx * 0.65;
+      lastXRef.current = touch.clientX;
+      lastTsRef.current = now;
     }
 
     if (modeRef.current === 'idle') {
@@ -138,12 +243,12 @@ export const SwipeableRow: React.FC<SwipeableRowProps> = ({
         return;
       }
       if (Math.abs(dx) > SWIPE_LOCK_PX && Math.abs(dx) > Math.abs(dy) * 1.45) {
-        if ((dx > 0 && !leftAction) || (dx < 0 && !rightAction)) {
+        const intended = startOffsetRef.current + dx;
+        if ((intended > 0 && !leftAction) || (intended < 0 && !rightAction)) {
           modeRef.current = 'vertical';
           return;
         }
         modeRef.current = 'horizontal';
-        setDragging(true);
       } else {
         return;
       }
@@ -151,17 +256,17 @@ export const SwipeableRow: React.FC<SwipeableRowProps> = ({
 
     if (modeRef.current !== 'horizontal') return;
 
-    let clamped = dx;
-    if (clamped > 0 && !leftAction) clamped = 0;
-    if (clamped < 0 && !rightAction) clamped = 0;
+    let rawOffset = startOffsetRef.current + dx;
+    if (rawOffset > 0 && !leftAction) rawOffset = 0;
+    if (rawOffset < 0 && !rightAction) rawOffset = 0;
 
     // Gentle rubber-band resistance beyond trigger threshold
-    const abs = Math.abs(clamped);
+    const abs = Math.abs(rawOffset);
     const damped =
       abs <= SWIPE_TRIGGER_PX
-        ? clamped
-        : Math.sign(clamped) *
-          Math.min(SWIPE_MAX_PX, SWIPE_TRIGGER_PX + (abs - SWIPE_TRIGGER_PX) * 0.38);
+        ? rawOffset
+        : Math.sign(rawOffset) *
+          Math.min(SWIPE_MAX_PX, SWIPE_TRIGGER_PX + (abs - SWIPE_TRIGGER_PX) * 0.36);
 
     if (Math.abs(damped) >= SWIPE_TRIGGER_PX && !hapticFiredRef.current) {
       hapticFiredRef.current = true;
@@ -170,37 +275,53 @@ export const SwipeableRow: React.FC<SwipeableRowProps> = ({
       hapticFiredRef.current = false;
     }
 
-    currentOffsetRef.current = damped;
-    setOffsetX(damped);
+    x.set(damped);
   };
 
   const handleTouchEnd = () => {
     clearLongPress();
     const wasHorizontal = modeRef.current === 'horizontal';
-    const finalOffset = currentOffsetRef.current;
-    resetSwipe();
+    const finalOffset = x.get();
+    const vx = velocityXRef.current;
+    resetTracking();
 
     if (longPressedRef.current) {
       longPressedRef.current = false;
+      snapBack(0);
       return;
     }
-    if (!wasHorizontal) return;
-    suppressClickUntilRef.current = Date.now() + 360;
+    if (!wasHorizontal) {
+      if (Math.abs(finalOffset) > 0.5) snapBack(0);
+      return;
+    }
 
-    if (finalOffset >= SWIPE_TRIGGER_PX && leftAction) {
+    suppressClickUntilRef.current = Date.now() + 360;
+    const triggeredLeft =
+      Boolean(leftAction) &&
+      (finalOffset >= SWIPE_TRIGGER_PX ||
+        (finalOffset >= SWIPE_VELOCITY_MIN_DIST_PX && vx >= SWIPE_VELOCITY_TRIGGER_PX_PER_MS));
+    const triggeredRight =
+      Boolean(rightAction) &&
+      (finalOffset <= -SWIPE_TRIGGER_PX ||
+        (finalOffset <= -SWIPE_VELOCITY_MIN_DIST_PX && vx <= -SWIPE_VELOCITY_TRIGGER_PX_PER_MS));
+
+    snapBack(vx * 1000);
+
+    if (triggeredLeft && leftAction) {
       mobileBridge.haptic('success');
       leftAction.onTrigger();
-    } else if (finalOffset <= -SWIPE_TRIGGER_PX && rightAction) {
+    } else if (triggeredRight && rightAction) {
       mobileBridge.haptic('medium');
       rightAction.onTrigger();
     }
   };
 
   const handleTouchCancel = () => {
-    // System gesture or interruption: ALWAYS cancel safely without triggering delete/pin
+    // System gesture or interruption: safely cancel without triggering any action
     clearLongPress();
     longPressedRef.current = false;
-    resetSwipe();
+    resetTracking();
+    snapBack(0);
   };
 
   const handleContextMenu = (e: React.MouseEvent) => {
@@ -221,12 +342,12 @@ export const SwipeableRow: React.FC<SwipeableRowProps> = ({
     }
   };
 
-  const showLeft = offsetX > 4 && Boolean(leftAction);
-  const showRight = offsetX < -4 && Boolean(rightAction);
-  const progress = Math.min(1, Math.abs(offsetX) / SWIPE_TRIGGER_PX);
+  const leftSurface = leftAction ? resolveActionSurface(leftAction) : null;
+  const rightSurface = rightAction ? resolveActionSurface(rightAction) : null;
 
   return (
     <div
+      style={{ touchAction: 'pan-y' }}
       className={`relative shrink-0 overflow-hidden rounded-2xl ${className}`}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
@@ -235,57 +356,60 @@ export const SwipeableRow: React.FC<SwipeableRowProps> = ({
       onContextMenu={handleContextMenu}
       onClickCapture={handleClickCapture}
     >
-      {/* Left revealed pill (on swipe right) */}
-      {showLeft && leftAction ? (
-        <div
+      {leftAction && leftSurface ? (
+        <motion.div
           aria-hidden="true"
-          className={`absolute inset-0 flex items-center justify-start pl-4 rounded-2xl ${leftAction.bgClass} ${
-            leftAction.textClass ?? 'text-white'
-          }`}
+          style={{
+            ...leftSurface.style,
+            opacity: leftBackdropOpacity,
+          }}
+          className={`absolute inset-0 flex items-center justify-start pl-4 rounded-2xl pointer-events-none ${leftSurface.className}`}
         >
-          <div
+          <motion.div
             style={{
-              transform: `scale(${0.82 + progress * 0.24})`,
-              opacity: Math.min(1, progress * 1.25),
+              opacity: leftContentOpacity,
+              scale: leftContentScale,
             }}
-            className="inline-flex items-center gap-1.5 font-semibold text-[13px]"
+            className="inline-flex items-center gap-2 font-semibold text-[13px]"
           >
-            {leftAction.icon}
+            <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-current/12">
+              {leftAction.icon}
+            </span>
             <span>{leftAction.label}</span>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       ) : null}
 
-      {/* Right revealed pill (on swipe left) */}
-      {showRight && rightAction ? (
-        <div
+      {rightAction && rightSurface ? (
+        <motion.div
           aria-hidden="true"
-          className={`absolute inset-0 flex items-center justify-end pr-4 rounded-2xl ${rightAction.bgClass} ${
-            rightAction.textClass ?? 'text-white'
-          }`}
+          style={{
+            ...rightSurface.style,
+            opacity: rightBackdropOpacity,
+          }}
+          className={`absolute inset-0 flex items-center justify-end pr-4 rounded-2xl pointer-events-none ${rightSurface.className}`}
         >
-          <div
+          <motion.div
             style={{
-              transform: `scale(${0.82 + progress * 0.24})`,
-              opacity: Math.min(1, progress * 1.25),
+              opacity: rightContentOpacity,
+              scale: rightContentScale,
             }}
-            className="inline-flex items-center gap-1.5 font-semibold text-[13px]"
+            className="inline-flex items-center gap-2 font-semibold text-[13px]"
           >
             <span>{rightAction.label}</span>
-            {rightAction.icon}
-          </div>
-        </div>
+            <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-current/12">
+              {rightAction.icon}
+            </span>
+          </motion.div>
+        </motion.div>
       ) : null}
 
-      <div
-        style={{
-          transform: offsetX !== 0 ? `translate3d(${offsetX}px, 0, 0)` : undefined,
-          transition: dragging ? 'none' : 'transform 220ms var(--k-ease-out)',
-        }}
+      <motion.div
+        style={{ x, touchAction: 'pan-y' }}
         className="relative z-10 will-change-transform"
       >
         {children}
-      </div>
+      </motion.div>
     </div>
   );
 };

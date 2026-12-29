@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { QUICK_SONA, SPRING_SONA, SPRING_SOFT } from './motion-primitives';
 import {
   ArrowClockwise,
   ArrowSquareOut,
@@ -18,6 +19,7 @@ import {
   NotePencil,
   Paperclip,
   Plus,
+  Stack,
   PushPin,
   EyeSlash,
   Swatches,
@@ -44,6 +46,8 @@ import { MobilePickerSheet, PickerTriggerChip } from './MobilePickerSheet';
 import { SwipeableRow } from './SwipeableRow';
 
 interface FeedViewProps {
+  feedMode: FeedMode;
+  onFeedModeChange: (mode: FeedMode) => void;
   items: VaultItem[];
   orbits: OrbitDef[];
   boards: FocusBoard[];
@@ -160,6 +164,8 @@ function parseReadableBodyLines(raw: string): ReadableBodyLine[] {
 }
 
 export const FeedView: React.FC<FeedViewProps> = ({
+  feedMode,
+  onFeedModeChange,
   items,
   orbits,
   boards,
@@ -196,8 +202,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
     formatRelativeDate,
     getDnaLabel,
   } = useMobileI18n();
-  const prefersReduced = useReducedMotion();
-  const [feedMode, setFeedMode] = useState<FeedMode>('feed');
+  const selectedCard = useRef<HTMLElement>(null);
   const [dnaFilter, setDnaFilter] = useState<DnaFilter>('all');
   const [muteFilter, setMuteFilter] = useState<'all' | 'active' | 'muted'>('all');
   const [sortMode, setSortMode] = useState<FeedSort>('pinned_recent');
@@ -258,11 +263,19 @@ export const FeedView: React.FC<FeedViewProps> = ({
   const boardMap = useMemo(() => new Map(boards.map((b) => [b.id, b])), [boards]);
   const nonSecretItems = useMemo(() => items.filter((it) => it.dna !== 'secret'), [items]);
 
+  const mediaMode = feedMode === 'media';
+  const modeItems = useMemo(
+    () => mediaMode ? nonSecretItems.filter(isMediaItem) : nonSecretItems,
+    [mediaMode, nonSecretItems]
+  );
+  const filterChips = useMemo(
+    () => mediaMode
+      ? DNA_CHIPS.filter((chip) => chip.id === 'all' || modeItems.some((item) => item.dna === chip.id))
+      : DNA_CHIPS,
+    [mediaMode, modeItems]
+  );
   const filteredItems = useMemo(() => {
-    let list = nonSecretItems;
-    if (feedMode === 'media') {
-      list = list.filter(isMediaItem);
-    }
+    let list = modeItems;
     if (selectedOrbitId) {
       list = list.filter((it) => it.orbit === selectedOrbitId);
     }
@@ -294,8 +307,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
     }
     return queried;
   }, [
-    nonSecretItems,
-    feedMode,
+    modeItems,
     selectedOrbitId,
     selectedBoardId,
     dnaFilter,
@@ -306,6 +318,21 @@ export const FeedView: React.FC<FeedViewProps> = ({
     intlLocale,
   ]);
 
+  const hasFilters = Boolean(
+    dnaFilter !== 'all' || muteFilter !== 'all' || selectedOrbitId || selectedBoardId
+  );
+  useLayoutEffect(() => {
+    if (!filterChips.some((chip) => chip.id === dnaFilter)) setDnaFilter('all');
+  }, [filterChips, dnaFilter]);
+
+  const resetFilters = () => {
+    setDnaFilter('all');
+    setMuteFilter('all');
+    onSelectOrbit(null);
+    onSelectBoard(null);
+    onFeedModeChange('feed');
+  };
+
   const selectedItem = useMemo(() => {
     if (!selectedItemId) return null;
     return filteredItems.find((i) => i.id === selectedItemId) ?? null;
@@ -313,7 +340,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
 
   useEffect(() => {
     setVisibleCount(MOBILE_PAGE_SIZE);
-  }, [feedMode, dnaFilter, selectedOrbitId, selectedBoardId, searchQuery, sortMode]);
+  }, [feedMode, dnaFilter, muteFilter, selectedOrbitId, selectedBoardId, searchQuery, sortMode]);
 
   const renderedItems = useMemo(
     () => filteredItems.slice(0, visibleCount),
@@ -440,6 +467,8 @@ export const FeedView: React.FC<FeedViewProps> = ({
     const orbit = item.orbit ? orbitMap.get(item.orbit) : null;
     const board = item.focusBoardId ? boardMap.get(item.focusBoardId) : null;
     const readableLines = parseReadableBodyLines(item.body || '');
+    const firstLine = readableLines[0];
+    if (firstLine?.kind === 'text' && firstLine.text.trim() === item.title) readableLines.shift();
     const inlineImages = extractInlineMediaFilenames(item.body || '').filter(
       (f) => f !== item.imagePath && f !== item.thumbPath
     );
@@ -448,28 +477,27 @@ export const FeedView: React.FC<FeedViewProps> = ({
     );
 
     return (
-      <div className="p-4 space-y-4">
+      <div className="k-feed-detail p-4 space-y-4 [overflow-wrap:anywhere]">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2 mb-1.5 flex-wrap">
               {isExpanded ? (
-                <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[var(--k-bg-surface-2)] text-[11px] font-medium text-[var(--k-ink-secondary)]">
+                <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[var(--k-bg-surface-2)] text-[12px] font-medium text-[var(--k-ink-secondary)]">
                   {getDnaLabel(item.dna, item.subKind)}
                 </span>
               ) : null}
               {orbit ? (
                 <span
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[11px] font-medium text-[var(--k-ink-primary)]"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[12px] font-medium text-[var(--k-ink-primary)]"
                   style={{
                     background: `color-mix(in srgb, ${orbit.color} 13%, transparent)`,
-                    borderColor: `color-mix(in srgb, ${orbit.color} 28%, transparent)`,
                   }}
                 >
                   <FolderSimple weight="fill" className="w-3 h-3 shrink-0" style={{ color: orbit.color }} />
                   {orbit.name}
                 </span>
               ) : null}
-              <span className="text-[11.5px] text-[var(--k-ink-muted)]">
+              <span className="text-[12px] text-[var(--k-ink-muted)]">
                 {formatRelativeDate(item.contentUpdatedAt || item.createdAt)}
               </span>
             </div>
@@ -483,7 +511,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
               type="button"
               onClick={() => onSelectItem(null)}
               aria-label={t('common.closePanel')}
-              className="k-tap inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)] shrink-0"
+              className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-full bg-[var(--well)] text-[var(--k-ink-secondary)] shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
@@ -539,7 +567,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
             {item.mediaMeta?.linkAccess === 'private' ? (
               <div
                 data-testid="feed-detail-private-link-badge"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[11.5px] font-medium text-[var(--k-ink-secondary)]"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[var(--well)] text-[12px] font-medium text-[var(--k-ink-secondary)]"
               >
                 <LockSimple weight="duotone" className="w-3.5 h-3.5 text-[var(--k-amber)] shrink-0" />
                 <span>{t('feed.privateLinkBadge')}</span>
@@ -549,7 +577,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
               <button
                 type="button"
                 onClick={() => void mobileBridge.openExternalUrl(item.url!)}
-                className="k-tap flex-1 min-w-0 flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-left"
+                className="k-tap flex-1 min-w-0 flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl bg-[var(--well)] text-left"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Globe className="w-4 h-4 text-[var(--k-accent)] shrink-0" />
@@ -557,7 +585,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
                     <div className="text-[13px] font-medium text-[var(--k-ink-primary)] truncate">
                       {item.domain || t('feed.openLinkFallback')}
                     </div>
-                    <div className="text-[11.5px] text-[var(--k-ink-muted)] truncate">{item.url}</div>
+                    <div className="text-[12px] text-[var(--k-ink-muted)] truncate">{item.url}</div>
                   </div>
                 </div>
                 <ArrowSquareOut className="w-4 h-4 text-[var(--k-ink-secondary)] shrink-0" />
@@ -573,7 +601,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
                   }}
                   aria-label={t('feed.refreshPreview')}
                   title={t('feed.refreshPreview')}
-                  className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)] disabled:opacity-50 shrink-0"
+                  className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-[var(--well)] text-[var(--k-ink-secondary)] disabled:opacity-50 shrink-0"
                 >
                   <ArrowClockwise
                     className={`w-4 h-4 ${refreshingLinkId === item.id ? 'animate-spin text-[var(--k-accent)]' : ''}`}
@@ -585,34 +613,37 @@ export const FeedView: React.FC<FeedViewProps> = ({
         ) : null}
 
         {readableLines.length > 0 ? (
-          <div className="rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] p-3.5 text-[14px] leading-relaxed text-[var(--k-ink-primary)] space-y-1.5 k-selectable">
+          <div className="text-[15px] leading-relaxed text-[var(--k-ink-primary)] space-y-1.5 k-selectable">
             {readableLines.map((entry, idx) => {
               if (entry.kind === 'blank') return <div key={idx} className="h-1.5" />;
               if (entry.kind === 'task') {
                 return (
-                  <div key={idx} className="flex items-start gap-2">
-                    <button
-                      type="button"
-                      role="checkbox"
-                      aria-checked={entry.done}
-                      aria-label={entry.text}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        mobileBridge.haptic(entry.done ? 'light' : 'success');
-                        void onToggleMarkdownTask?.(item.id, entry.taskIndex, !entry.done);
-                      }}
-                      className={`mt-[3px] w-4 h-4 rounded-[5px] border inline-flex items-center justify-center shrink-0 transition-[background-color,border-color] duration-[80ms] ease-out cursor-pointer ${
+                  <button
+                    key={idx}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={entry.done}
+                    aria-label={entry.text}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      mobileBridge.haptic(entry.done ? 'light' : 'success');
+                      void onToggleMarkdownTask?.(item.id, entry.taskIndex, !entry.done);
+                    }}
+                    className="w-full min-h-11 flex items-center gap-2 text-left"
+                  >
+                    <span
+                      className={`w-5 h-5 rounded-[5px] border inline-flex items-center justify-center shrink-0 transition-[background-color,border-color] duration-[80ms] ease-out cursor-pointer ${
                         entry.done
                           ? 'bg-[var(--k-emerald)] border-[var(--k-emerald)] text-white'
                           : 'border-[var(--k-border-strong)] bg-[var(--k-bg-surface-1)]'
                       }`}
                     >
                       {entry.done ? <Check weight="bold" className="w-2.5 h-2.5" /> : null}
-                    </button>
+                    </span>
                     <span className={entry.done ? 'line-through text-[var(--k-ink-muted)]' : ''}>
                       {entry.text}
                     </span>
-                  </div>
+                  </button>
                 );
               }
               return (
@@ -622,21 +653,21 @@ export const FeedView: React.FC<FeedViewProps> = ({
               );
             })}
           </div>
-        ) : item.summary?.trim() ? (
+        ) : item.summary?.trim() && item.summary.trim() !== item.title ? (
           <p className="text-[14px] leading-relaxed text-[var(--k-ink-secondary)] k-selectable">
             {item.summary.trim()}
           </p>
         ) : null}
 
         {item.mediaMeta?.fileName ? (
-          <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)]">
+          <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-[var(--well)]">
             <Paperclip className="w-4 h-4 text-[var(--k-accent)] shrink-0" />
             <div className="min-w-0 flex-1">
               <div className="text-[13px] font-medium text-[var(--k-ink-primary)] truncate">
                 {item.mediaMeta.fileName}
               </div>
               {item.mediaMeta.fileSize ? (
-                <div className="text-[11.5px] text-[var(--k-ink-muted)]">
+                <div className="text-[12px] text-[var(--k-ink-muted)]">
                   {formatFileSize(item.mediaMeta.fileSize)}
                 </div>
               ) : null}
@@ -644,19 +675,18 @@ export const FeedView: React.FC<FeedViewProps> = ({
           </div>
         ) : null}
 
-        {/* Branded Picker Chips (NO ugly native <select>!) */}
         <div className="flex flex-wrap items-center gap-2">
           <PickerTriggerChip
             colorDot={orbit?.color}
             icon={
               <FolderSimple
                 className="w-4 h-4 shrink-0"
-                style={{ color: orbit?.color || 'var(--k-accent)' }}
+                style={{ color: orbit?.color || 'var(--ink-2)' }}
               />
             }
             label={orbit?.name || t('common.noOrbit')}
             placeholder={!orbit}
-            className="flex-auto min-w-0"
+            className="k-m-picker flex-auto min-w-0"
             onClick={() =>
               setOrbitPickerTarget({ mode: 'single', itemId: item.id, currentValue: item.orbit || '' })
             }
@@ -666,12 +696,12 @@ export const FeedView: React.FC<FeedViewProps> = ({
             icon={
               <Swatches
                 className="w-4 h-4 shrink-0"
-                style={{ color: board?.color || 'var(--k-emerald)' }}
+                style={{ color: board?.color || 'var(--ink-2)' }}
               />
             }
             label={board?.name || t('common.noBoard')}
             placeholder={!board}
-            className="flex-auto min-w-0"
+            className="k-m-picker flex-auto min-w-0"
             onClick={() =>
               setBoardPickerTarget({ itemId: item.id, currentValue: item.focusBoardId || '' })
             }
@@ -682,7 +712,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
           <button
             type="button"
             onClick={() => onOpenInNotes(item.id)}
-            className="k-tap flex-1 inline-flex items-center justify-center gap-2 h-11 rounded-2xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[13.5px] font-semibold"
+            className="k-pill-raised flex-1 inline-flex items-center justify-center gap-2 min-h-11 px-2 text-[14px] font-semibold"
           >
             <NotePencil className="w-4 h-4" />
             {t('feed.openInEditor')}
@@ -692,11 +722,8 @@ export const FeedView: React.FC<FeedViewProps> = ({
             type="button"
             onClick={() => void onUpdateItem(item.id, { isPinned: !item.isPinned })}
             aria-label={item.isPinned ? t('common.unpin') : t('common.pin')}
-            className={`k-tap inline-flex items-center justify-center w-11 h-11 rounded-2xl border ${
-              item.isPinned
-                ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-accent)]'
-                : 'bg-[var(--k-bg-surface-2)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
-            }`}
+            aria-pressed={Boolean(item.isPinned)}
+            className="k-pill-raised grid place-items-center size-11"
           >
             <PushPin weight={item.isPinned ? 'fill' : 'regular'} className="w-4 h-4" />
           </button>
@@ -708,7 +735,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
               void onDeleteItem(item.id);
             }}
             aria-label={t('common.delete')}
-            className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[var(--k-danger)]"
+            className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-[var(--well)] text-[var(--k-danger)]"
           >
             <Trash className="w-4 h-4" />
           </button>
@@ -748,6 +775,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
     return (
       <SwipeableRow
         key={item.id}
+        className="k-feed-row"
         disabled={multiSelectMode}
         onLongPress={() => setActionItem(item)}
         leftAction={{
@@ -771,6 +799,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
         }}
       >
         <article
+          ref={isSelected ? selectedCard : undefined}
           data-testid={`feed-card-${item.id}`}
           data-muted={item.isMuted ? 'true' : undefined}
           onClick={() => {
@@ -780,38 +809,36 @@ export const FeedView: React.FC<FeedViewProps> = ({
             }
             onSelectItem(item.id);
           }}
-          className={`group rounded-2xl border overflow-hidden cursor-pointer transition-[colors,opacity,filter] ${
-            isBulkChecked
-              ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)]'
-              : isSelected && isExpanded
-                ? 'bg-[var(--k-bg-surface-2)] border-[var(--k-border-focus)] shadow-[var(--k-shadow-card-hover)]'
-                : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] shadow-[var(--k-shadow-card)] hover:border-[var(--k-border-strong)]'
-          } ${item.isMuted && !isBulkChecked ? 'opacity-[0.54] saturate-[0.35] border-dashed' : ''}`}
+          data-selected={isBulkChecked || (isSelected && isExpanded) || undefined}
+          className="k-m-card overflow-hidden cursor-pointer [overflow-wrap:anywhere]"
         >
           {hasVisual ? (
-            <MobileMediaImage
-              localName={item.thumbPath || item.imagePath}
-              fallbackUrl={item.ogImageUrl}
-              ensureMediaUrl={ensureMediaUrl}
-              alt={item.title || t('common.attachment')}
-              onImageClick={
-                multiSelectMode
-                  ? undefined
-                  : (src) => onOpenImage(src, item.title || undefined)
-              }
-              wrapperClassName="relative w-full h-36 bg-[var(--k-bg-surface-2)] overflow-hidden"
-              className="w-full h-full object-cover block"
-            >
-              {item.isPinned ? (
-                <span className="absolute top-2 right-2 inline-flex items-center justify-center w-6 h-6 rounded-lg bg-black/72 text-[var(--k-accent)]">
-                  <PushPin weight="fill" className="w-3.5 h-3.5" />
-                </span>
-              ) : null}
-            </MobileMediaImage>
+            <div className="relative h-36 grid place-items-center bg-[var(--well)] overflow-hidden">
+              <ImageIcon aria-hidden="true" className="size-7 text-[var(--ink-3)]" />
+              <MobileMediaImage
+                localName={item.thumbPath || item.imagePath}
+                fallbackUrl={item.ogImageUrl}
+                ensureMediaUrl={ensureMediaUrl}
+                alt={item.title || t('common.attachment')}
+                onImageClick={
+                  multiSelectMode
+                    ? undefined
+                    : (src) => onOpenImage(src, item.title || undefined)
+                }
+                wrapperClassName="absolute inset-0"
+                className="w-full h-full object-cover block"
+              >
+                {item.isPinned ? (
+                  <span className="absolute top-2 right-2 inline-flex items-center justify-center w-6 h-6 rounded-lg bg-black/72 text-[var(--k-accent)]">
+                    <PushPin weight="fill" className="w-3.5 h-3.5" />
+                  </span>
+                ) : null}
+              </MobileMediaImage>
+            </div>
           ) : null}
 
-          <div className="k-m-card space-y-2">
-            <div className="flex items-center justify-between gap-1.5 text-[11px] text-[var(--k-ink-muted)]">
+          <div className="p-[var(--k-m-card-p)] space-y-1.5">
+            <div className="flex items-center justify-between gap-1.5 text-[12px] text-[var(--ink-2)]">
               <span className="inline-flex items-center gap-1 min-w-0 truncate">
                 {multiSelectMode ? (
                   <span
@@ -851,15 +878,15 @@ export const FeedView: React.FC<FeedViewProps> = ({
                       setActionItem(item);
                     }}
                     aria-label={t('feed.actionsAria')}
-                    className="inline-flex items-center justify-center w-5 h-6 -mr-1 rounded-lg text-[var(--k-ink-muted)] hover:bg-[var(--k-bg-surface-2)] hover:text-[var(--k-ink-primary)]"
+                    className="inline-flex items-center justify-center size-11 -my-2.5 -mr-2 rounded-full text-[var(--k-ink-muted)] hover:bg-[var(--k-bg-surface-2)] hover:text-[var(--k-ink-primary)]"
                   >
-                    <DotsThree weight="bold" className="w-4 h-4" />
+                    <DotsThree weight="bold" className="size-[22px]" />
                   </button>
                 ) : null}
               </span>
             </div>
 
-            <h3 className="text-[14.5px] font-semibold leading-snug text-[var(--k-ink-primary)] line-clamp-2">
+            <h3 className="text-[17px] tracking-[-0.015em] font-bold leading-snug text-[var(--k-ink-primary)] line-clamp-2">
               {displayTitle}
             </h3>
 
@@ -885,7 +912,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
                 ) : null}
               </div>
             ) : preview ? (
-              <p className="text-[12.5px] leading-relaxed text-[var(--k-ink-secondary)] line-clamp-2">
+              <p className="text-[14px] leading-[1.5] text-[var(--ink-2)] line-clamp-2">
                 {preview}
               </p>
             ) : null}
@@ -894,10 +921,9 @@ export const FeedView: React.FC<FeedViewProps> = ({
               <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
                 {orbit ? (
                   <span
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[7px] border text-[10.5px] font-medium text-[var(--k-ink-primary)]"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[7px] text-[12px] font-medium text-[var(--k-ink-primary)]"
                     style={{
                       background: `color-mix(in srgb, ${orbit.color} 13%, transparent)`,
-                      borderColor: `color-mix(in srgb, ${orbit.color} 28%, transparent)`,
                     }}
                   >
                     <FolderSimple weight="fill" className="w-3 h-3 shrink-0" style={{ color: orbit.color }} />
@@ -907,7 +933,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
                 {item.tags.slice(0, 2).map((tag) => (
                   <span
                     key={tag}
-                    className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full border border-[var(--k-border-hairline)] bg-transparent text-[10.5px] text-[var(--k-ink-muted)]"
+                    className="inline-flex items-center gap-0.5 py-0.5 text-[12px] text-[var(--k-ink-muted)]"
                   >
                     <span className="opacity-65">#</span>
                     <span>{tag}</span>
@@ -921,94 +947,51 @@ export const FeedView: React.FC<FeedViewProps> = ({
     );
   };
 
-  const masonryColumns = useMemo(() => {
-    if (!isExpanded) return [renderedItems];
-    const cols: [VaultItem[], VaultItem[]] = [[], []];
-    const heights: [number, number] = [0, 0];
-    for (const item of renderedItems) {
-      const est =
-        112 +
-        (item.imagePath || item.thumbPath || item.ogImageUrl ? 175 : 0) +
-        (item.dna === 'voice' || item.mediaType?.startsWith('audio/') ? 66 : 0) +
-        Math.min(120, Math.round((item.body?.length || 0) * 0.42));
-      const colIdx = heights[0] <= heights[1] ? 0 : 1;
-      cols[colIdx].push(item);
-      heights[colIdx] += est;
+  const masonry = isExpanded && !selectedItem;
+  const gridRef = useRef<HTMLDivElement>(null);
+
+  // A single DOM order lets Motion move the same cards into the inspector
+  // list. Span the measured height, including late image loads, before paint.
+  useLayoutEffect(() => {
+    const grid = gridRef.current;
+    if (!grid || !masonry) return;
+    const cells = Array.from(grid.children) as HTMLElement[];
+    const setSpan = (cell: HTMLElement, height: number) => {
+      cell.style.gridRowEnd = `span ${Math.ceil(height / 4)}`;
+    };
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const cell = entry.target as HTMLElement;
+        setSpan(cell, entry.borderBoxSize[0]?.blockSize ?? cell.offsetHeight);
+      }
+    });
+    const heights = cells.map((cell) => cell.offsetHeight);
+    cells.forEach((cell, i) => {
+      setSpan(cell, heights[i]!);
+      observer.observe(cell, { box: 'border-box' });
+    });
+    return () => {
+      observer.disconnect();
+      cells.forEach((cell) => cell.style.removeProperty('grid-row-end'));
+    };
+  }, [masonry, renderedItems]);
+
+  // Masonry becomes one column while the inspector is open. Keep the
+  // tapped card in view instead of leaving the selection below the fold.
+  useLayoutEffect(() => {
+    if (isExpanded && selectedItemId) {
+      selectedCard.current?.scrollIntoView({ block: 'nearest' });
     }
-    return cols;
-  }, [renderedItems, isExpanded]);
+  }, [isExpanded, selectedItemId]);
 
   const useHingeSplit = Boolean(isExpanded && selectedItem && hingeListWidthPx && hingeListWidthPx >= 260);
 
   return (
-    <div data-testid="mobile-feed-view" className="flex h-full min-h-0">
-      <div
-        style={useHingeSplit && hingeListWidthPx ? { width: hingeListWidthPx, flex: 'none' } : undefined}
-        className={`${useHingeSplit ? '' : 'flex-1'} min-w-0 flex flex-col h-full min-h-0 relative`}
-      >
-        <div className="px-4 pt-2.5 pb-2 space-y-2 border-b border-[var(--k-border-hairline)] shrink-0">
-          <div className="flex items-center justify-between gap-2">
-            {/* Animated Segmented Toggle */}
-            <LayoutGroup id="k-feed-mode-toggle">
-              <div className="inline-flex p-0.5 rounded-xl bg-[var(--k-seg-track-bg)] border border-[var(--k-seg-track-border)]">
-                {(
-                  [
-                    { id: 'feed', label: t('feed.modeFeed'), testId: 'feed-mode-all' },
-                    { id: 'media', label: t('feed.modeMedia'), testId: 'feed-mode-media' },
-                  ] as const
-                ).map((m) => {
-                  const active = feedMode === m.id;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      data-testid={m.testId}
-                      onClick={() => {
-                        mobileBridge.haptic('light');
-                        setFeedMode(m.id);
-                      }}
-                      className={`relative px-3 py-1 rounded-[10px] text-[12.5px] transition-colors ${
-                        active ? 'font-semibold text-[var(--k-ink-primary)]' : 'font-medium text-[var(--k-ink-muted)]'
-                      }`}
-                    >
-                      {active ? (
-                        <motion.span
-                          layoutId="k-feed-mode-pill"
-                          style={{ borderRadius: 10 }}
-                          transition={
-                            prefersReduced
-                              ? { duration: 0.01 }
-                              : { type: 'spring', stiffness: 560, damping: 38, mass: 0.65 }
-                          }
-                          className="pointer-events-none absolute inset-0 bg-[var(--k-seg-thumb-bg)] border border-[var(--k-seg-thumb-border)] shadow-[var(--k-seg-thumb-shadow)]"
-                        />
-                      ) : null}
-                      <span className="relative z-10">{m.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </LayoutGroup>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="text-[12px] text-[var(--k-ink-muted)] k-tabular">
-                {plural('item', filteredItems.length)}
-              </span>
-              <button
-                type="button"
-                data-testid="feed-sort-btn"
-                onClick={() => setSortPickerOpen(true)}
-                aria-label={t('feed.sortTitle')}
-                className="k-tap inline-flex items-center gap-1 px-2 h-7 rounded-lg bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[11.5px] font-medium text-[var(--k-ink-secondary)]"
-              >
-                <ArrowsDownUp className="w-3.5 h-3.5 text-[var(--k-accent)]" />
-                {isExpanded ? <span>{t(SORT_LABEL_KEYS[sortMode])}</span> : null}
-              </button>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 overflow-x-auto k-no-scrollbar k-scroll-fade-r pr-6 pb-0.5">
-            {DNA_CHIPS.map((chip) => (
+    <div data-testid="mobile-feed-view" className="flex flex-col h-full min-h-0">
+      {modeItems.length > 0 && (
+        <div key={feedMode} className="flex items-center gap-1 px-3 pb-1 shrink-0">
+          <div className="flex items-center min-w-0 flex-1 overflow-x-auto k-no-scrollbar k-scroll-fade-r pr-6">
+            {filterChips.map((chip) => (
               <button
                 key={chip.id}
                 type="button"
@@ -1016,39 +999,35 @@ export const FeedView: React.FC<FeedViewProps> = ({
                   mobileBridge.haptic('light');
                   setDnaFilter(chip.id);
                 }}
-                className={`k-tap px-2.5 py-1 rounded-xl text-[12px] font-medium shrink-0 border transition-colors ${
-                  dnaFilter === chip.id
-                    ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-accent)]'
-                    : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
-                }`}
+                aria-pressed={dnaFilter === chip.id}
+                className="k-feed-filter"
               >
                 {t(chip.labelKey)}
               </button>
             ))}
 
-            <button
-              type="button"
-              onClick={() => {
-                mobileBridge.haptic('light');
-                setMuteFilter((prev) =>
-                  prev === 'all' ? 'active' : prev === 'active' ? 'muted' : 'all'
-                );
-              }}
-              className={`k-tap inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[12px] font-medium shrink-0 border transition-colors ${
-                muteFilter !== 'all'
-                  ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-accent)]'
-                  : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
-              }`}
-            >
-              <EyeSlash weight={muteFilter === 'muted' ? 'fill' : 'regular'} className="w-3.5 h-3.5" />
-              <span>
-                {muteFilter === 'all'
-                  ? t('feed.muteAll')
-                  : muteFilter === 'active'
-                    ? t('feed.muteHide')
-                    : t('feed.muteOnly')}
-              </span>
-            </button>
+            {muteFilter !== 'all' || nonSecretItems.some((it) => it.isMuted) ? (
+              <button
+                type="button"
+                onClick={() => {
+                  mobileBridge.haptic('light');
+                  setMuteFilter((prev) =>
+                    prev === 'all' ? 'active' : prev === 'active' ? 'muted' : 'all'
+                  );
+                }}
+                aria-pressed={muteFilter !== 'all'}
+                className="k-feed-filter"
+              >
+                <EyeSlash weight={muteFilter === 'muted' ? 'fill' : 'regular'} className="w-3.5 h-3.5" />
+                <span className={muteFilter === 'all' ? 'sr-only' : undefined}>
+                  {muteFilter === 'all'
+                    ? t('feed.muteAll')
+                    : muteFilter === 'active'
+                      ? t('feed.muteHide')
+                      : t('feed.muteOnly')}
+                </span>
+              </button>
+            ) : null}
 
             {orbits.length > 0 ? (
               <span className="w-[1px] h-4 bg-[var(--k-border-hairline)] mx-1 shrink-0" />
@@ -1064,11 +1043,8 @@ export const FeedView: React.FC<FeedViewProps> = ({
                     mobileBridge.haptic('light');
                     onSelectOrbit(active ? null : orbit.id);
                   }}
-                  className={`k-tap inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[12px] font-medium shrink-0 border transition-colors ${
-                    active
-                      ? 'border-[var(--k-border-focus)] text-[var(--k-ink-primary)] bg-[var(--k-bg-surface-2)]'
-                      : 'border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)] bg-[var(--k-bg-surface-1)]'
-                  }`}
+                  aria-pressed={active}
+                  className="k-feed-filter"
                 >
                   <FolderSimple
                     weight="fill"
@@ -1090,11 +1066,8 @@ export const FeedView: React.FC<FeedViewProps> = ({
                     mobileBridge.haptic('light');
                     onSelectBoard(active ? null : board.id);
                   }}
-                  className={`k-tap inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[12px] font-medium shrink-0 border transition-colors ${
-                    active
-                      ? 'border-[var(--k-emerald)] text-[var(--k-emerald)] bg-[var(--k-emerald-soft)]'
-                      : 'border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)] bg-[var(--k-bg-surface-1)]'
-                  }`}
+                  aria-pressed={active}
+                  className="k-feed-filter"
                 >
                   <Swatches
                     weight="duotone"
@@ -1106,137 +1079,168 @@ export const FeedView: React.FC<FeedViewProps> = ({
               );
             })}
           </div>
-        </div>
-
-        {/* Multi-Select Bulk Action Bar */}
-        <AnimatePresence>
-          {multiSelectMode ? (
-            <motion.div
-              initial={
-                prefersReduced
-                  ? { opacity: 0 }
-                  : { opacity: 0, transform: 'translate3d(0, -8px, 0)' }
-              }
-              animate={
-                prefersReduced
-                  ? { opacity: 1 }
-                  : { opacity: 1, transform: 'translate3d(0, 0, 0)' }
-              }
-              exit={
-                prefersReduced
-                  ? { opacity: 0 }
-                  : { opacity: 0, transform: 'translate3d(0, -8px, 0)' }
-              }
-              transition={
-                prefersReduced
-                  ? { duration: 0.01 }
-                  : { duration: 0.14, ease: [0.23, 1, 0.32, 1] }
-              }
-              className="px-4 py-2 bg-[var(--k-accent-soft)] border-b border-[var(--k-border-focus)] flex items-center justify-between gap-2 shrink-0"
-            >
-              <span className="text-[13px] font-semibold text-[var(--k-ink-primary)]">
-                {t('feed.selectedCount', { count: selectedBulkIds.size })}
-              </span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={selectedBulkIds.size === 0}
-                  onClick={() =>
-                    setOrbitPickerTarget({ mode: 'bulk', currentValue: '' })
-                  }
-                  className="k-tap inline-flex items-center gap-1 px-2.5 h-8 rounded-xl bg-[var(--k-bg-surface-1)] text-[12px] font-medium text-[var(--k-ink-primary)] disabled:opacity-40"
-                >
-                  <FolderSimple className="w-3.5 h-3.5 text-[var(--k-accent)]" />
-                  {t('feed.bulkOrbit')}
-                </button>
-                <button
-                  type="button"
-                  disabled={selectedBulkIds.size === 0}
-                  onClick={async () => {
-                    const ids = Array.from(selectedBulkIds);
-                    if (onBulkDeleteItems) {
-                      await onBulkDeleteItems(ids);
-                    } else {
-                      for (const id of ids) await onDeleteItem(id);
-                    }
-                    exitMultiSelect();
-                  }}
-                  className="k-tap inline-flex items-center gap-1 px-2.5 h-8 rounded-xl bg-[var(--k-danger)] text-white text-[12px] font-semibold disabled:opacity-40"
-                >
-                  <Trash className="w-3.5 h-3.5" />
-                  {t('common.delete')}
-                </button>
-                <button
-                  type="button"
-                  onClick={exitMultiSelect}
-                  aria-label={t('feed.finishBulkAria')}
-                  className="k-tap inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[var(--k-bg-surface-1)] text-[var(--k-ink-secondary)]"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
-
-        {/* Scrollable Grid (generous bottom padding clears floating dock completely!) */}
-        <div className="flex-1 min-h-0 k-scroll p-3.5 pb-28">
-          {filteredItems.length === 0 ? (
-            <div className="flex flex-col items-center justify-center text-center py-16 px-6">
-              <div className="w-12 h-12 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] flex items-center justify-center mb-3">
-                <FileText weight="duotone" className="w-6 h-6 text-[var(--k-ink-muted)]" />
-              </div>
-              <div className="text-[15px] font-semibold text-[var(--k-ink-primary)]">
-                {searchQuery.trim() ? t('feed.emptySearchTitle') : t('feed.emptyTitle')}
-              </div>
-              <p className="text-[13px] text-[var(--k-ink-muted)] mt-1 max-w-xs">
-                {searchQuery.trim()
-                  ? t('feed.emptySearchHint')
-                  : t('feed.emptyHint')}
-              </p>
-              {!searchQuery.trim() && onQuickCapture ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    mobileBridge.haptic('light');
-                    onQuickCapture();
-                  }}
-                  className="k-tap mt-4 inline-flex items-center gap-1.5 px-4 h-10 rounded-2xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[13px] font-semibold"
-                >
-                  <Plus weight="bold" className="w-4 h-4" />
-                  {t('feed.createEntry')}
-                </button>
-              ) : null}
-            </div>
-          ) : isExpanded ? (
-            <div data-testid="feed-grid" className="flex items-start gap-2.5">
-              {masonryColumns.map((col, colIdx) => (
-                <div key={colIdx} className="flex-1 min-w-0 flex flex-col gap-2.5">
-                  {col.map(renderCard)}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div data-testid="feed-grid" className="flex flex-col gap-2.5">
-              {renderedItems.map(renderCard)}
-            </div>
+          {isExpanded && (
+            <span className="shrink-0 text-[12px] text-[var(--ink-2)]">
+              {plural('item', filteredItems.length)}
+            </span>
           )}
-          {visibleCount < filteredItems.length ? (
-            <div ref={feedSentinelRef} aria-hidden="true" className="h-4 w-full" />
-          ) : null}
+          <button
+            type="button"
+            data-testid="feed-sort-btn"
+            onClick={() => setSortPickerOpen(true)}
+            aria-label={t('feed.sortTitle')}
+            title={t(SORT_LABEL_KEYS[sortMode])}
+            className="k-tap order-first min-[760px]:order-last grid place-items-center size-11 shrink-0 rounded-full text-[var(--ink-2)] hover:text-[var(--ink)]"
+          >
+            <ArrowsDownUp className="size-5" />
+          </button>
         </div>
-      </div>
+      )}
 
-      {isExpanded && selectedItem ? (
-        <aside
-          data-testid="feed-detail-pane"
-          className={`${
-            useHingeSplit ? 'flex-1 min-w-0' : 'w-[330px] lg:w-[375px] shrink-0'
-          } border-l border-[var(--k-border-hairline)] bg-[var(--k-bg-rail)] h-full min-h-0 k-scroll`}
+      <div className="flex flex-1 min-h-0">
+        <div
+          style={useHingeSplit && hingeListWidthPx ? { width: hingeListWidthPx, flex: 'none' } : undefined}
+          className={`${useHingeSplit ? '' : 'flex-1'} min-w-0 flex flex-col h-full min-h-0 relative`}
         >
-          {renderDetailContent(selectedItem)}
-        </aside>
-      ) : null}
+          <AnimatePresence>
+            {multiSelectMode ? (
+              <motion.div
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={QUICK_SONA}
+                className="px-4 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0"
+              >
+                <span className="text-[13px] font-semibold text-[var(--k-ink-primary)]">
+                  {t('feed.selectedCount', { count: selectedBulkIds.size })}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={selectedBulkIds.size === 0}
+                    onClick={() =>
+                      setOrbitPickerTarget({ mode: 'bulk', currentValue: '' })
+                    }
+                    className="k-tap inline-flex items-center gap-1 px-2.5 h-11 rounded-xl bg-[var(--k-bg-surface-1)] text-[12px] font-medium text-[var(--k-ink-primary)] disabled:opacity-40"
+                  >
+                    <FolderSimple className="w-3.5 h-3.5 text-[var(--k-accent)]" />
+                    {t('feed.bulkOrbit')}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={selectedBulkIds.size === 0}
+                    onClick={async () => {
+                      const ids = Array.from(selectedBulkIds);
+                      if (onBulkDeleteItems) {
+                        await onBulkDeleteItems(ids);
+                      } else {
+                        for (const id of ids) await onDeleteItem(id);
+                      }
+                      exitMultiSelect();
+                    }}
+                    className="k-tap inline-flex items-center gap-1 px-2.5 h-11 rounded-xl bg-[var(--k-danger)] text-white text-[12px] font-semibold disabled:opacity-40"
+                  >
+                    <Trash className="w-3.5 h-3.5" />
+                    {t('common.delete')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={exitMultiSelect}
+                    aria-label={t('feed.finishBulkAria')}
+                    className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-xl bg-[var(--k-bg-surface-1)] text-[var(--k-ink-secondary)]"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
+
+          <AnimatePresence initial={false}>
+            <motion.div
+              key={feedMode}
+              layoutScroll
+              initial={{ opacity: 0.6, x: mediaMode ? 12 : -12 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={QUICK_SONA}
+              className="k-feed-scroll k-scroll k-scroll-fade flex-1 min-h-0 px-4 pt-3 pb-6"
+            >
+              {filteredItems.length === 0 ? (
+                <div className="min-h-full flex flex-col items-center justify-center text-center py-4">
+                  <div className="k-m-empty grid place-items-center size-16 mb-4">
+                    {feedMode === 'media' ? <ImageIcon size={32} /> : <Stack weight="duotone" size={34} />}
+                  </div>
+                  <h2 className="text-[21px] font-extrabold">
+                    {searchQuery.trim() || hasFilters
+                      ? t('feed.emptySearchTitle')
+                      : mediaMode ? t('feed.emptyMediaTitle') : t('feed.emptyTitle')}
+                  </h2>
+                  {hasFilters ? (
+                    <button type="button" className="k-pill-raised k-m-round mt-5 px-5 h-11 text-[14px] font-bold" onClick={resetFilters}>
+                      {t('feed.resetFilters')}
+                    </button>
+                  ) : searchQuery.trim() ? (
+                    <p className="text-[14px] text-[var(--ink-2)] mt-2 max-w-xs">{t('feed.emptySearchHint')}</p>
+                  ) : (
+                    <>
+                      <p className="text-[14px] text-[var(--ink-2)] mt-2 max-w-[300px] text-balance">
+                        {mediaMode ? t('feed.emptyMediaHint') : t('feed.emptyHint')}
+                      </p>
+                      {onQuickCapture && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            mobileBridge.haptic('light');
+                            onQuickCapture();
+                          }}
+                          className="k-pill-raised k-m-round mt-5 inline-flex items-center gap-2 px-5 h-11 text-[14px] font-bold"
+                        >
+                          <Plus weight="bold" className="size-4" />
+                          {mediaMode ? t('feed.addPhoto') : t('feed.createEntry')}
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              ) : (
+                <div
+                  ref={gridRef}
+                  data-testid="feed-grid"
+                  className={masonry ? 'grid grid-cols-2 auto-rows-[4px] items-start gap-x-3' : ''}
+                >
+                  {renderedItems.map((item) => (
+                    <motion.div
+                      key={item.id}
+                      layout="position"
+                      layoutDependency={masonry}
+                      transition={SPRING_SONA}
+                      className="min-w-0 pb-3"
+                    >
+                      {renderCard(item)}
+                    </motion.div>
+                  ))}
+                </div>
+              )}
+              {visibleCount < filteredItems.length ? (
+                <div ref={feedSentinelRef} aria-hidden="true" className="h-4 w-full" />
+              ) : null}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+
+        {isExpanded && selectedItem ? (
+          <motion.aside
+            key={selectedItem.id}
+            data-testid="feed-detail-pane"
+            initial={{ x: 22, opacity: 0.35 }}
+            animate={{ x: 0, opacity: 1 }}
+            transition={SPRING_SOFT}
+            className={`k-feed-pane k-scroll my-2 mr-3 min-w-0 ${useHingeSplit ? 'flex-1' : 'w-[46%] max-w-[440px] shrink-0'}`}
+          >
+            {renderDetailContent(selectedItem)}
+          </motion.aside>
+        ) : null}
+      </div>
 
       {!isExpanded ? (
         <BottomSheet

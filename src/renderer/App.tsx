@@ -31,6 +31,7 @@ if (typeof window !== 'undefined') {
 }
 
 export const App: React.FC = () => {
+  const reduced = document.documentElement.dataset.motion === 'reduced';
   const surface = useMemo(getSurfaceKind, []);
   const [settings, setSettings] = useState<SettingsState | null>(null);
 
@@ -89,8 +90,8 @@ export const App: React.FC = () => {
 
   return (
     <I18nProvider locale={settings.locale ?? 'ru'}>
-      <AnimateUIProvider reducedMotion="never">
-        <MotionConfig reducedMotion="never">
+      <AnimateUIProvider reducedMotion={reduced ? 'always' : 'never'}>
+        <MotionConfig reducedMotion={reduced ? 'always' : 'never'}>
           <Tooltip.Provider delay={280} closeDelay={80}>
             <Suspense fallback={null}>
               {surface === 'vault' ? (
@@ -100,16 +101,17 @@ export const App: React.FC = () => {
               )}
             </Suspense>
             <Toaster
-              position="bottom-right"
+              position="bottom-center"
               visibleToasts={1}
               duration={2200}
               theme={settings.theme}
               toastOptions={{
                 style: {
                   zIndex: 200,
-                  background: 'var(--k-bg-elevated)',
+                  background: 'var(--popover-face)',
                   color: 'var(--k-ink-primary)',
-                  border: '1px solid var(--k-border-strong)',
+                  border: 'none',
+                  boxShadow: 'var(--k-shadow-popover)',
                   borderRadius: '14px',
                   fontFamily: 'var(--k-font-sans)',
                 },

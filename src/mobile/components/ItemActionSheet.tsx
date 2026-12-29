@@ -22,7 +22,7 @@ interface ItemActionSheetProps {
 }
 
 /**
- * Clean native-style mobile action sheet opened on long-press (~430ms) or `⋯` button.
+ * Tactile Sona mobile action sheet opened on long-press (~430ms) or `⋯` button.
  */
 export const ItemActionSheet: React.FC<ItemActionSheetProps> = ({
   open,
@@ -46,42 +46,44 @@ export const ItemActionSheet: React.FC<ItemActionSheetProps> = ({
       maxWidthClass="max-w-sm"
       onClose={onClose}
     >
-      <div data-testid="item-action-sheet" className="p-3.5 space-y-2.5">
-        <div className="rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] overflow-hidden divide-y divide-[var(--k-border-hairline)]">
-          {regularActions.map((act) => (
-            <button
-              key={act.id}
-              type="button"
-              data-testid={`action-sheet-${act.id}`}
-              onClick={() => {
-                onClose();
-                act.onSelect();
-              }}
-              className="k-tap w-full flex items-center gap-3 px-4 min-h-[50px] py-2.5 text-left hover:bg-[var(--k-bg-surface-3)]/50 transition-colors"
-            >
-              <span
-                className={`shrink-0 ${
-                  act.accent ? 'text-[var(--k-accent)]' : 'text-[var(--k-ink-secondary)]'
-                }`}
+      <div data-testid="item-action-sheet" className="px-4 pt-2 pb-4 space-y-2.5">
+        {regularActions.length > 0 ? (
+          <div className="rounded-[18px] bg-[color-mix(in_srgb,var(--well)_56%,transparent)] p-1.5 space-y-0.5">
+            {regularActions.map((act) => (
+              <button
+                key={act.id}
+                type="button"
+                data-testid={`action-sheet-${act.id}`}
+                onClick={() => {
+                  onClose();
+                  act.onSelect();
+                }}
+                className="k-tap w-full flex items-center gap-3 px-3.5 min-h-[48px] py-2.5 rounded-[14px] text-left hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)] active:bg-[var(--well)] transition-colors"
               >
-                {act.icon}
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="text-[14.5px] font-medium text-[var(--k-ink-primary)] truncate">
-                  {act.label}
-                </div>
-                {act.subtitle ? (
-                  <div className="text-[11.5px] text-[var(--k-ink-muted)] truncate">
-                    {act.subtitle}
+                <span
+                  className={`shrink-0 inline-flex items-center justify-center w-6 ${
+                    act.accent ? 'text-[var(--accent)]' : 'text-[var(--ink-2)]'
+                  }`}
+                >
+                  {act.icon}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[15px] font-medium text-[var(--ink)] truncate">
+                    {act.label}
                   </div>
-                ) : null}
-              </div>
-            </button>
-          ))}
-        </div>
+                  {act.subtitle ? (
+                    <div className="text-[12.5px] text-[var(--ink-3)] truncate">
+                      {act.subtitle}
+                    </div>
+                  ) : null}
+                </div>
+              </button>
+            ))}
+          </div>
+        ) : null}
 
         {dangerActions.length > 0 ? (
-          <div className="rounded-2xl bg-[var(--k-danger-soft)] border border-[var(--k-danger)]/25 overflow-hidden divide-y divide-[var(--k-danger)]/15">
+          <div className="rounded-[18px] bg-[var(--k-danger-soft)] p-1.5 space-y-0.5">
             {dangerActions.map((act) => (
               <button
                 key={act.id}
@@ -91,10 +93,12 @@ export const ItemActionSheet: React.FC<ItemActionSheetProps> = ({
                   onClose();
                   act.onSelect();
                 }}
-                className="k-tap w-full flex items-center gap-3 px-4 min-h-[50px] py-2.5 text-left text-[var(--k-danger)]"
+                className="k-tap w-full flex items-center gap-3 px-3.5 min-h-[48px] py-2.5 rounded-[14px] text-left text-[var(--k-danger)] active:bg-[color-mix(in_srgb,var(--k-danger)_14%,transparent)] transition-colors"
               >
-                <span className="shrink-0">{act.icon}</span>
-                <span className="text-[14.5px] font-semibold">{act.label}</span>
+                <span className="shrink-0 inline-flex items-center justify-center w-6">
+                  {act.icon}
+                </span>
+                <span className="text-[15px] font-semibold">{act.label}</span>
               </button>
             ))}
           </div>

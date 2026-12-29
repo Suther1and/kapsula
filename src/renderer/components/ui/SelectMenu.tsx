@@ -90,7 +90,7 @@ export const SelectMenu: React.FC<SelectMenuProps> = ({
       <Select.Trigger
         data-no-press-scale="true"
         data-testid={testId}
-        className={`group k-interactive k-focus-ring inline-flex items-center justify-between gap-2 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[var(--k-ink-primary)] hover:border-[var(--k-border-strong)] cursor-pointer select-none ${
+        className={`group k-interactive k-focus-ring inline-flex items-center justify-between gap-2 rounded-xl bg-[var(--k-bg-surface-2)] text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-3)] cursor-pointer select-none ${
           size === 'sm' ? 'h-8 px-2.5 text-[12px]' : 'h-9 px-3 text-[13px]'
         } ${className}`}
       >

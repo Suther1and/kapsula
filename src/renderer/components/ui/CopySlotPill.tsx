@@ -1,3 +1,4 @@
+import { QUICK_SONA } from '../motion-primitives/sona';
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { CheckIcon } from '../icons/check';
@@ -92,7 +93,7 @@ export const CopySlotPill: React.FC<CopySlotPillProps> = ({
         onMouseLeave={() => setHovered(false)}
         onClick={handleClick}
         style={{ width: `${widthPx}px`, height: `${heightPx}px` }}
-        className={`k-interactive k-focus-ring k-tabular shrink-0 inline-flex items-center justify-center gap-1 rounded-lg border px-1.5 text-[11.5px] font-medium leading-none whitespace-nowrap overflow-hidden cursor-pointer select-none ${toneClasses} ${className}`}
+        className={`k-interactive k-focus-ring k-tabular shrink-0 inline-flex items-center justify-center gap-1 rounded-[10px] px-1.5 text-[12px] font-medium leading-none whitespace-nowrap overflow-hidden cursor-pointer select-none ${toneClasses} ${className}`}
       >
         <AnimatePresence mode="wait" initial={false}>
           {isCopied ? (
@@ -101,7 +102,7 @@ export const CopySlotPill: React.FC<CopySlotPillProps> = ({
               initial={prefersReduced ? { opacity: 0 } : { transform: 'scale(0.75)', opacity: 0 }}
               animate={prefersReduced ? { opacity: 1 } : { transform: 'scale(1)', opacity: 1 }}
               exit={prefersReduced ? { opacity: 0 } : { transform: 'scale(0.8)', opacity: 0 }}
-              transition={{ duration: 0.13, ease: [0.23, 1, 0.32, 1] }}
+              transition={QUICK_SONA}
               className="inline-flex shrink-0"
             >
               <LiveIcon icon={CheckIcon} size={14} active={true} />
@@ -112,7 +113,7 @@ export const CopySlotPill: React.FC<CopySlotPillProps> = ({
               initial={prefersReduced ? { opacity: 0 } : { transform: 'scale(0.8)', opacity: 0 }}
               animate={prefersReduced ? { opacity: 1 } : { transform: 'scale(1)', opacity: 1 }}
               exit={prefersReduced ? { opacity: 0 } : { transform: 'scale(0.8)', opacity: 0 }}
-              transition={{ duration: 0.12, ease: [0.23, 1, 0.32, 1] }}
+              transition={QUICK_SONA}
               className="inline-flex shrink-0 opacity-85"
             >
               <LiveIcon icon={CopyIcon} size={14} />

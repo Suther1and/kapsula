@@ -1,8 +1,26 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { spring } from 'motion';
 import { Drawer } from '@base-ui/react/drawer';
 import { X } from '@phosphor-icons/react';
+import { toast } from 'sonner';
 import { pushBackHandler } from '../lib/back-stack';
 import { useMobileI18n } from '../lib/mobile-i18n';
+import { SPRING_SONA } from './motion-primitives';
+
+// Base UI owns the gesture. Sample the Sona spring as a CSS transition only
+// for release/entry so a second animation never competes with the finger.
+const drawerSpring = String(spring({
+  keyframes: [0, 1],
+  duration: SPRING_SONA.duration * 1000,
+  bounce: SPRING_SONA.bounce,
+}));
+
+// Some callers clear their selected record on close. Keep its last frame
+// inside the exiting portal so the drawer doesn't collapse to a bare handle.
+const SheetFrame = React.memo(
+  ({ children }: React.PropsWithChildren<{ open: boolean }>) => <>{children}</>,
+  (_, next) => !next.open
+);
 
 // Module-level open-sheet stack so stacked sheets (e.g. MobilePickerSheet over QuickCaptureSheet)
 // receive monotonically increasing z-indexes, single-backdrop deduplication, and strict LIFO dismissal.
@@ -84,9 +102,10 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
 
   const [stackIndex, setStackIndex] = useState(0);
 
-  // Track sheet stack position synchronously while open
+  // Track sheet stack position synchronously while open and dismiss stale toasts
   useEffect(() => {
     if (!open) return;
+    toast.dismiss();
     registerSheetInStack(sheetId);
     const sync = () => {
       const idx = getSheetStackIndex(sheetId);
@@ -165,6 +184,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
           className={isExpanded ? 'k-drawer-viewport k-drawer-viewport--expanded' : 'k-drawer-viewport'}
         >
           <Drawer.Popup
+            style={{ '--k-sheet-spring': drawerSpring } as React.CSSProperties}
             data-base-ui-swipe-ignore={isExpanded ? '' : undefined}
             className={
               isExpanded
@@ -172,26 +192,26 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
                 : 'k-drawer-popup'
             }
           >
-            <Drawer.Content className="flex flex-col flex-1 min-h-0 overflow-hidden">
-              {/* Drag Handle (compact bottom drawer only) */}
+            <SheetFrame open={open}>
+              {/* Drawer.Content excludes gesture starts; keep the grip and title outside it. */}
               {!isExpanded ? (
                 <div
-                  className="flex justify-center pt-2.5 pb-1.5 shrink-0 touch-none cursor-grab active:cursor-grabbing"
+                  className="flex justify-center pt-3 pb-2 shrink-0 touch-none cursor-grab active:cursor-grabbing"
                   aria-hidden="true"
                 >
-                  <div className="w-10 h-1 rounded-full bg-[var(--k-border-strong)]" />
+                  <div className="w-10 h-1 rounded-full bg-[var(--k-ink-muted)] opacity-60" />
                 </div>
               ) : null}
 
               {title || headerRight ? (
                 <div
-                  className={`flex items-center justify-between gap-3 px-4 border-b border-[var(--k-border-hairline)] shrink-0 ${
-                    isExpanded ? 'py-3' : 'pb-3 pt-0.5 touch-none'
+                  className={`flex items-center justify-between gap-3 px-4 shrink-0 ${
+                    isExpanded ? 'pt-4 pb-1' : 'pb-1 touch-none'
                   }`}
                 >
                   <div className="min-w-0">
                     {title ? (
-                      <Drawer.Title className="text-[16px] font-semibold leading-tight text-[var(--k-ink-primary)] truncate">
+                      <Drawer.Title className="k-display text-[21px] font-extrabold leading-tight text-[var(--k-ink-primary)] truncate">
                         {title}
                       </Drawer.Title>
                     ) : null}
@@ -205,7 +225,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
                     {headerRight}
                     <Drawer.Close
                       aria-label={t('common.close')}
-                      className="k-tap inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]"
+                      className="k-m-circle"
                     >
                       <X className="w-4 h-4" />
                     </Drawer.Close>
@@ -213,13 +233,9 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
                 </div>
               ) : null}
 
-              <div className="flex-1 min-h-0 k-scroll">{children}</div>
-              {footer ? (
-                <div className="shrink-0 border-t border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)]">
-                  {footer}
-                </div>
-              ) : null}
-            </Drawer.Content>
+              <Drawer.Content className="flex-1 min-h-0 k-scroll k-scroll-fade-b">{children}</Drawer.Content>
+              {footer ? <div className="shrink-0">{footer}</div> : null}
+            </SheetFrame>
           </Drawer.Popup>
         </Drawer.Viewport>
       </Drawer.Portal>

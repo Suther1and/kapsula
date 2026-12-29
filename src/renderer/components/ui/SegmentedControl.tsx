@@ -22,6 +22,7 @@ interface ThumbRect {
   left: number;
   width: number;
   ready: boolean;
+  animate: boolean;
 }
 
 /**
@@ -41,8 +42,7 @@ export function SegmentedControl<T extends string>({
   const listRef = useRef<HTMLDivElement | null>(null);
   const btnRefs = useRef<Map<T, HTMLButtonElement>>(new Map());
   const prevValueRef = useRef<T>(value);
-  const [thumb, setThumb] = useState<ThumbRect>({ left: 0, width: 0, ready: false });
-  const [animateThumb, setAnimateThumb] = useState(false);
+  const [thumb, setThumb] = useState<ThumbRect>({ left: 0, width: 0, ready: false, animate: false });
 
   const measureActive = useCallback(
     (shouldAnimate: boolean) => {
@@ -50,11 +50,11 @@ export function SegmentedControl<T extends string>({
       if (!btn) return;
       const nextLeft = Math.round(btn.offsetLeft);
       const nextWidth = Math.round(btn.offsetWidth);
-      setAnimateThumb(shouldAnimate && !prefersReduced);
+      // A resize observation with unchanged geometry must not cancel a running slide.
       setThumb((prev) =>
         prev.ready && prev.left === nextLeft && prev.width === nextWidth
           ? prev
-          : { left: nextLeft, width: nextWidth, ready: true }
+          : { left: nextLeft, width: nextWidth, ready: true, animate: shouldAnimate && !prefersReduced }
       );
     },
     [value, prefersReduced]
@@ -80,7 +80,7 @@ export function SegmentedControl<T extends string>({
     <div
       ref={listRef}
       role="tablist"
-      className={`relative ${fullWidth ? 'flex w-full' : 'inline-flex'} items-center gap-0.5 rounded-xl border border-[var(--k-seg-track-border)] bg-[var(--k-seg-track-bg)] p-0.5 ${className}`}
+      className={`relative ${fullWidth ? 'flex w-full' : 'inline-flex'} items-center k-segments bg-[var(--k-seg-track-bg)] gap-0.5 p-[3px] ${className}`}
     >
       {thumb.ready ? (
         <span
@@ -89,11 +89,11 @@ export function SegmentedControl<T extends string>({
           style={{
             transform: `translate3d(${thumb.left}px, 0, 0)`,
             width: `${thumb.width}px`,
-            transition: animateThumb
+            transition: thumb.animate
               ? 'transform 170ms cubic-bezier(0.22, 1, 0.36, 1), width 170ms cubic-bezier(0.22, 1, 0.36, 1)'
               : 'none',
           }}
-          className="pointer-events-none absolute top-0.5 bottom-0.5 left-0 rounded-[9px] bg-[var(--k-seg-thumb-bg)] border border-[var(--k-seg-thumb-border)] shadow-[var(--k-seg-thumb-shadow)]"
+          className="pointer-events-none absolute top-[3px] bottom-[3px] left-0 rounded-[9px] bg-[var(--k-seg-thumb-bg)] border border-[var(--k-seg-thumb-border)] shadow-[var(--k-seg-thumb-shadow)]"
         />
       ) : null}
       {options.map((opt) => {
@@ -127,7 +127,7 @@ export function SegmentedControl<T extends string>({
             } ${
               active
                 ? 'font-semibold text-[var(--k-ink-primary)]'
-                : 'font-medium text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)]'
+                : 'font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
             }`}
           >
             <span

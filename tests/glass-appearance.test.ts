@@ -15,6 +15,28 @@ describe('Wave 6: Glassmorphism Appearance Tokens, Validation & DOM Integration'
     expect(darkOff.cssVars['--k-glass-surface']).toBeUndefined();
   });
 
+  it('releases desktop graphite defaults after a custom palette without losing glass or light overrides', () => {
+    const root = document.documentElement;
+    applyAppearanceToDocument({
+      ...DEFAULT_APPEARANCE_CONFIG,
+      bgPreset: 'custom',
+      accentMode: 'custom',
+      accentHex: '#5894ef',
+    }, undefined, 'dark');
+    expect(root.style.getPropertyValue('--k-bg-canvas')).toMatch(/^#/);
+    expect(root.style.getPropertyValue('--k-accent')).toMatch(/^#/);
+
+    applyAppearanceToDocument({ ...DEFAULT_APPEARANCE_CONFIG, glassPreset: 'liquid' }, undefined, 'dark');
+    expect(root.style.getPropertyValue('--k-bg-canvas')).toBe('');
+    expect(root.style.getPropertyValue('--k-accent')).toBe('');
+    expect(root.style.getPropertyValue('--k-glass-blur')).toBe('30px');
+
+    applyAppearanceToDocument(DEFAULT_APPEARANCE_CONFIG, undefined, 'light');
+    expect(root.style.getPropertyValue('--k-bg-canvas')).toBe('#f4f5f7');
+    expect(root.style.getPropertyValue('--k-glass-blur')).toBe('');
+    applyAppearanceToDocument(DEFAULT_APPEARANCE_CONFIG, undefined, 'dark');
+  });
+
   it('emits translucent glass CSS variables for subtle/frosted/liquid while keeping solid HUD hex', () => {
     for (const preset of ['subtle', 'frosted', 'liquid'] as const) {
       const darkTokens = computeThemeTokens('dark', {

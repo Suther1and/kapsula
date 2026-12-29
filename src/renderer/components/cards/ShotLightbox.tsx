@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { QUICK_SONA } from '../motion-primitives/sona';
 import { Eyedropper, MapPin, PencilSimple, Trash, X } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import type { CanvasAnnotation, VaultItem } from '@shared/types';
@@ -153,9 +154,9 @@ export const ShotLightbox: React.FC<ShotLightboxProps> = ({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.16 }}
+          transition={QUICK_SONA}
           onClick={onClose}
-          className="fixed inset-0 z-[9999] flex flex-col bg-black/88 backdrop-blur-md"
+          className="fixed inset-0 z-[9999] flex flex-col bg-black/90 backdrop-blur-md"
         >
           {/* Top-Pinned Lightbox Header Bar */}
           <div
@@ -165,7 +166,7 @@ export const ShotLightbox: React.FC<ShotLightboxProps> = ({
             <div className="min-w-0">
               <div className="text-[15px] font-semibold truncate">{item.title || t('dna.image')}</div>
               {item.summary && item.summary !== item.title ? (
-                <div className="text-[12px] text-[#aba9a0] truncate max-w-[520px]">
+                <div className="text-[12px] text-[#aba9a0] truncate max-w-[520px] mt-0.5">
                   {item.summary}
                 </div>
               ) : null}
@@ -174,7 +175,7 @@ export const ShotLightbox: React.FC<ShotLightboxProps> = ({
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               {/* Dominant HEX Swatches + Eyedropper */}
               {swatches.length > 0 ? (
-                <div className="flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1">
+                <div className="flex items-center gap-1 rounded-[13px] bg-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] px-2 py-1">
                   {swatches.map((hex) => (
                     <button
                       key={hex}
@@ -184,13 +185,13 @@ export const ShotLightbox: React.FC<ShotLightboxProps> = ({
                         void window.kapsula.copyText(hex);
                         toast.success(t('ui.quickLook.colorCopied', { hex }));
                       }}
-                      className="k-interactive flex items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-white/15 cursor-pointer"
+                      className="k-interactive flex items-center gap-1.5 rounded-[9px] px-1.5 py-0.5 hover:bg-white/14 cursor-pointer"
                     >
                       <span
-                        className="w-3.5 h-3.5 rounded-full border border-white/30 shrink-0"
+                        className="w-3.5 h-3.5 rounded-full shadow-[inset_0_0_0_1px_rgba(255,255,255,0.3)] shrink-0"
                         style={{ backgroundColor: hex }}
                       />
-                      <span className="k-mono text-[10.5px] text-white/90">{hex}</span>
+                      <span className="k-mono k-tabular text-[10.5px] text-white/90">{hex}</span>
                     </button>
                   ))}
                   {window.EyeDropper ? (
@@ -198,7 +199,7 @@ export const ShotLightbox: React.FC<ShotLightboxProps> = ({
                       type="button"
                       onClick={() => void handleEyeDropper()}
                       title={t('cards.colorPickerTitle')}
-                      className="k-interactive w-6 h-6 rounded-md hover:bg-white/15 inline-flex items-center justify-center cursor-pointer"
+                      className="k-interactive w-6.5 h-6.5 rounded-[8px] hover:bg-white/14 inline-flex items-center justify-center cursor-pointer"
                     >
                       <Eyedropper className="w-3.5 h-3.5" />
                     </button>
@@ -210,10 +211,10 @@ export const ShotLightbox: React.FC<ShotLightboxProps> = ({
                 <button
                   type="button"
                   onClick={() => setAnnotateMode((v) => !v)}
-                  className={`k-interactive inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-[12px] font-medium cursor-pointer ${
+                  className={`k-interactive inline-flex items-center gap-1.5 h-8.5 px-3 rounded-[11px] text-[12px] font-medium cursor-pointer ${
                     annotateMode
-                      ? 'bg-[var(--k-accent)] border-[var(--k-accent)] text-[var(--k-ink-on-accent)]'
-                      : 'bg-white/10 border-white/15 text-white hover:bg-white/20'
+                      ? 'bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] shadow-[0_8px_20px_-8px_rgba(255,106,61,0.7)]'
+                      : 'bg-white/[0.1] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] text-white hover:bg-white/[0.18]'
                   }`}
                 >
                   <MapPin className="w-3.5 h-3.5" />
@@ -226,7 +227,7 @@ export const ShotLightbox: React.FC<ShotLightboxProps> = ({
                   label={t('cards.copyPhoto')}
                   copiedLabel={t('common.copied')}
                   widthPx={156}
-                  heightPx={32}
+                  heightPx={34}
                   tone="secret"
                   onCopy={() => window.kapsula.copyImage(localImagePath)}
                 />
@@ -235,7 +236,7 @@ export const ShotLightbox: React.FC<ShotLightboxProps> = ({
                   label={t('cards.copyLink')}
                   copiedLabel={t('common.copied')}
                   widthPx={164}
-                  heightPx={32}
+                  heightPx={34}
                   tone="secret"
                   onCopy={() => window.kapsula.copyText(item.url!)}
                 />
@@ -248,7 +249,7 @@ export const ShotLightbox: React.FC<ShotLightboxProps> = ({
                     onClose();
                     onEditInStudio(item);
                   }}
-                  className="k-interactive inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12px] font-medium cursor-pointer"
+                  className="inline-flex items-center gap-1.5 h-8.5 px-4 rounded-full bg-[#f1f2f4] text-[#111216] text-[12px] font-semibold shadow-[0_10px_24px_-10px_rgba(0,0,0,0.8),inset_0_1.5px_0_rgba(255,255,255,0.8)] hover:brightness-105 active:scale-[0.96] transition-[transform,filter] duration-120 cursor-pointer"
                 >
                   <PencilSimple className="w-3.5 h-3.5" />
                   <span>{t('cards.openNote')}</span>
@@ -259,7 +260,7 @@ export const ShotLightbox: React.FC<ShotLightboxProps> = ({
                 type="button"
                 aria-label={t('ui.quickLook.closeAria')}
                 onClick={onClose}
-                className="k-interactive inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white/10 text-white hover:bg-white/20 cursor-pointer"
+                className="k-interactive inline-flex items-center justify-center w-8.5 h-8.5 rounded-[11px] bg-white/[0.1] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] text-white hover:bg-white/[0.18] cursor-pointer"
               >
                 <X weight="bold" className="w-4 h-4" />
               </button>
@@ -314,7 +315,7 @@ export const ShotLightbox: React.FC<ShotLightboxProps> = ({
                     setSwatches(extracted);
                   }
                 }}
-                className="max-h-[calc(100vh-150px)] max-w-full rounded-2xl border border-white/15 object-contain shadow-2xl block"
+                className="max-h-[calc(100vh-150px)] max-w-full rounded-[18px] object-contain shadow-[0_32px_80px_-16px_rgba(0,0,0,0.85)] block"
               />
 
               {/* Saved Callout Pins */}
@@ -325,10 +326,10 @@ export const ShotLightbox: React.FC<ShotLightboxProps> = ({
                   onClick={(e) => e.stopPropagation()}
                   className="group/pin absolute -translate-x-1/2 -translate-y-1/2 z-10"
                 >
-                  <div className="w-6 h-6 rounded-full bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[11px] font-bold flex items-center justify-center shadow-lg ring-2 ring-white">
+                  <div className="k-tabular w-6 h-6 rounded-full bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[11px] font-bold flex items-center justify-center shadow-lg ring-2 ring-white/90">
                     {idx + 1}
                   </div>
-                  <div className="hidden group-hover/pin:flex items-center gap-2 absolute left-7 top-0 min-w-[160px] max-w-[260px] rounded-xl bg-[#16161c]/95 border border-white/18 px-2.5 py-1.5 text-[12px] text-[#f4f4f6] shadow-xl">
+                  <div className="hidden group-hover/pin:flex items-center gap-2 absolute left-7 top-0 min-w-[160px] max-w-[260px] rounded-[14px] bg-[#18191e]/95 shadow-[0_18px_40px_-10px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.1)] px-3 py-2 text-[12px] text-[#f4f4f6]">
                     <span className="flex-1">{ann.text}</span>
                     {onSaveAnnotations ? (
                       <button
@@ -353,7 +354,7 @@ export const ShotLightbox: React.FC<ShotLightboxProps> = ({
                 <div
                   style={{ left: `${draftPin.xPct}%`, top: `${draftPin.yPct}%` }}
                   onClick={(e) => e.stopPropagation()}
-                  className="absolute -translate-x-1/2 translate-y-2 z-20 w-60 rounded-xl border border-white/18 bg-[#16161c]/95 text-[#f4f4f6] p-2.5 shadow-2xl flex flex-col gap-2"
+                  className="absolute -translate-x-1/2 translate-y-2 z-20 w-60 rounded-[16px] bg-[#18191e]/96 text-[#f4f4f6] p-3 shadow-[0_24px_50px_-12px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.1)] flex flex-col gap-2.5"
                 >
                   <input
                     autoFocus
@@ -363,20 +364,20 @@ export const ShotLightbox: React.FC<ShotLightboxProps> = ({
                       if (e.key === 'Enter') void commitDraftPin();
                     }}
                     placeholder={t('cards.annotationPlaceholder')}
-                    className="h-8 rounded-lg border border-white/15 bg-white/10 px-2.5 text-[12px] text-[#f4f4f6] placeholder:text-white/45 outline-none"
+                    className="h-8.5 rounded-[10px] bg-[#121317] shadow-[inset_2px_3px_6px_rgba(0,0,0,0.6),0_1px_0_rgba(255,255,255,0.06)] px-3 text-[12px] text-[#f4f4f6] placeholder:text-white/45 outline-none"
                   />
                   <div className="flex justify-end gap-1.5">
                     <button
                       type="button"
                       onClick={() => setDraftPin(null)}
-                      className="px-2 py-1 text-[11px] text-white/70 hover:text-white cursor-pointer"
+                      className="px-2.5 py-1 rounded-[9px] text-[11px] text-white/70 hover:text-white cursor-pointer"
                     >
                       {t('common.cancel')}
                     </button>
                     <button
                       type="button"
                       onClick={() => void commitDraftPin()}
-                      className="px-2.5 py-1 rounded-md bg-[var(--k-accent)] text-[11px] font-medium text-[var(--k-ink-on-accent)] cursor-pointer"
+                      className="px-3 py-1 rounded-full bg-[#f1f2f4] text-[11px] font-semibold text-[#111216] cursor-pointer"
                     >
                       {t('common.save')}
                     </button>

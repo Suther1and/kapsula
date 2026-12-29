@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
+import { LayoutGroup, motion } from 'motion/react';
 import {
   Check,
   CloudCheck,
   Globe,
   Moon,
-  Sparkle,
+  Stack,
   Sun,
 } from '@phosphor-icons/react';
 import type { OnboardingOrbitPreset } from '@shared/note-templates';
@@ -12,6 +13,7 @@ import type { ThemeMode } from '@shared/types';
 import { KapsulaEmblem } from '@renderer/components/ui/KapsulaEmblem';
 import { useMobileI18n } from '../lib/mobile-i18n';
 import { mobileBridge } from '../native/bridge';
+import { SPRING_SONA } from './motion-primitives';
 import { BottomSheet } from './BottomSheet';
 
 interface MobileWelcomeSheetProps {
@@ -77,7 +79,7 @@ export const MobileWelcomeSheet: React.FC<MobileWelcomeSheetProps> = ({
       maxWidthClass="max-w-lg"
       onClose={onSkip}
       footer={
-        <div className="px-4 py-3 flex items-center gap-2">
+        <div className="px-4 pt-1 pb-4 flex items-center gap-2.5">
           <button
             type="button"
             data-testid="mobile-welcome-skip-btn"
@@ -85,7 +87,7 @@ export const MobileWelcomeSheet: React.FC<MobileWelcomeSheetProps> = ({
               mobileBridge.haptic('light');
               onSkip();
             }}
-            className="k-tap px-4 h-11 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[13.5px] font-medium text-[var(--k-ink-secondary)]"
+            className="k-pill-raised k-m-round px-5 h-12 text-[14px] font-semibold text-[var(--ink-2)] shrink-0"
           >
             {t('welcome.skip')}
           </button>
@@ -94,7 +96,7 @@ export const MobileWelcomeSheet: React.FC<MobileWelcomeSheetProps> = ({
             data-testid="mobile-welcome-start-btn"
             disabled={busy}
             onClick={() => void handleStart()}
-            className="k-tap flex-1 h-11 rounded-2xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[14px] font-semibold disabled:opacity-50"
+            className="k-cta-primary flex-1 h-12 text-[15px] font-bold"
           >
             {busy
               ? t('welcome.preparing')
@@ -105,57 +107,65 @@ export const MobileWelcomeSheet: React.FC<MobileWelcomeSheetProps> = ({
         </div>
       }
     >
-      <div data-testid="mobile-welcome-sheet" className="p-4 space-y-4">
-        {/* Language / Язык instant toggle */}
-        <div
-          data-testid="welcome-language-selector"
-          className="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)]"
-        >
-          <div className="flex items-center gap-2 pl-1 min-w-0">
-            <Globe className="w-4 h-4 text-[var(--k-accent)] shrink-0" />
-            <span className="text-[12.5px] font-semibold text-[var(--k-ink-primary)] truncate">
-              {t('common.language')}
-            </span>
-          </div>
-          <div className="inline-flex items-center gap-1 p-0.5 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] shrink-0">
-            {localeOptions.map((opt) => {
-              const active = locale === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  data-testid={`welcome-lang-${opt.id}`}
-                  aria-pressed={active}
-                  onClick={() => {
-                    mobileBridge.haptic('light');
-                    setLocale(opt.id);
-                  }}
-                  className={`k-tap px-2.5 h-8 rounded-lg text-[12px] font-semibold transition-colors ${
-                    active
-                      ? 'bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] shadow-xs'
-                      : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
+      <div data-testid="mobile-welcome-sheet" className="px-4 pt-2 pb-10 space-y-3">
         {/* Hero */}
-        <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)]">
-          <div className="w-11 h-11 rounded-2xl bg-[var(--k-accent-soft)] border border-[var(--k-border-focus)] flex items-center justify-center shrink-0">
+        <div className="flex items-center gap-3.5 p-3.5 rounded-[18px] bg-[color-mix(in_srgb,var(--well)_52%,transparent)]">
+          <div className="w-11 h-11 rounded-[14px] bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] flex items-center justify-center shrink-0">
             <KapsulaEmblem size={26} />
           </div>
           <div className="min-w-0">
-            <div className="text-[14.5px] font-bold text-[var(--k-ink-primary)]">
+            <div className="text-[15px] font-bold text-[var(--ink)]">
               {t('welcome.heroTitle')}
             </div>
-            <p className="text-[12px] leading-snug text-[var(--k-ink-secondary)] mt-0.5">
+            <p className="text-[13px] leading-snug text-[var(--ink-2)] mt-0.5">
               {t('welcome.heroBody')}
             </p>
           </div>
+        </div>
+
+        {/* Language / Язык instant toggle (flat inline directly on sheet — no extra card box) */}
+        <div
+          data-testid="welcome-language-selector"
+          className="flex items-center justify-between gap-2.5 py-1 px-1"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <Globe weight="duotone" className="w-4.5 h-4.5 text-[var(--accent)] shrink-0" />
+            <span className="text-[14px] font-semibold text-[var(--ink)] truncate">
+              {t('common.language')}
+            </span>
+          </div>
+          <LayoutGroup id="k-welcome-lang">
+            <div className="k-well inline-flex items-center gap-0.5 p-1 rounded-[14px] shrink-0">
+              {localeOptions.map((opt) => {
+                const active = locale === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    data-testid={`welcome-lang-${opt.id}`}
+                    aria-pressed={active}
+                    onClick={() => {
+                      mobileBridge.haptic('light');
+                      setLocale(opt.id);
+                    }}
+                    className={`relative px-3.5 min-h-[44px] rounded-[11px] text-[13px] font-semibold transition-colors ${
+                      active ? 'text-[var(--ink)]' : 'text-[var(--ink-2)]'
+                    }`}
+                  >
+                    {active ? (
+                      <motion.span
+                        layoutId="k-welcome-lang-pill"
+                        style={{ borderRadius: 11 }}
+                        transition={SPRING_SONA}
+                        className="pointer-events-none absolute inset-0 k-raised-tab"
+                      />
+                    ) : null}
+                    <span className="relative z-10">{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </LayoutGroup>
         </div>
 
         {/* Already have desktop? 1-tap jump to Cloud */}
@@ -165,81 +175,102 @@ export const MobileWelcomeSheet: React.FC<MobileWelcomeSheetProps> = ({
             mobileBridge.haptic('light');
             onOpenCloud();
           }}
-          className="k-tap w-full flex items-center justify-between gap-2.5 p-3 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-left"
+          className="k-tap w-full flex items-center justify-between gap-3 p-3.5 min-h-[56px] rounded-[18px] bg-[color-mix(in_srgb,var(--well)_54%,transparent)] text-left"
         >
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-3 min-w-0">
             <CloudCheck weight="duotone" className="w-5 h-5 text-[var(--k-emerald)] shrink-0" />
             <div className="min-w-0">
-              <div className="text-[13px] font-semibold text-[var(--k-ink-primary)]">
+              <div className="text-[14px] font-semibold text-[var(--ink)]">
                 {t('welcome.cloudTitle')}
               </div>
-              <div className="text-[11.5px] text-[var(--k-ink-muted)]">
+              <div className="text-[12.5px] text-[var(--ink-3)]">
                 {t('welcome.cloudSubtitle')}
               </div>
             </div>
           </div>
-          <span className="text-[12px] font-semibold text-[var(--k-accent)] shrink-0">
+          <span className="text-[13px] font-semibold text-[var(--accent)] shrink-0">
             {t('welcome.signIn')}
           </span>
         </button>
 
         {/* Quick Theme Toggle */}
-        <div className="space-y-1.5">
-          <div className="text-[12px] font-semibold text-[var(--k-ink-secondary)] px-0.5">
+        <div className="space-y-2">
+          <div className="text-[13px] font-semibold text-[var(--ink-2)] px-1">
             {t('welcome.appearanceLabel')}
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => onChangeTheme('dark')}
-              className={`k-tap flex items-center justify-center gap-1.5 h-10 rounded-xl border text-[12.5px] font-medium ${
-                theme === 'dark'
-                  ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-accent)]'
-                  : 'bg-[var(--k-bg-surface-2)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
-              }`}
-            >
-              <Moon weight="duotone" className="w-4 h-4" />
-              {t('welcome.themeDark')}
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangeTheme('light')}
-              className={`k-tap flex items-center justify-center gap-1.5 h-10 rounded-xl border text-[12.5px] font-medium ${
-                theme === 'light'
-                  ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-accent)]'
-                  : 'bg-[var(--k-bg-surface-2)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
-              }`}
-            >
-              <Sun weight="duotone" className="w-4 h-4" />
-              {t('welcome.themeLight')}
-            </button>
-          </div>
+          <LayoutGroup id="k-welcome-theme">
+            <div className="k-well grid grid-cols-2 gap-1 p-1 rounded-[16px]">
+              <button
+                type="button"
+                onClick={() => {
+                  mobileBridge.haptic('light');
+                  onChangeTheme('dark');
+                }}
+                className={`relative flex items-center justify-center gap-2 h-11 rounded-[12px] text-[13.5px] font-semibold transition-colors ${
+                  theme === 'dark' ? 'text-[var(--ink)]' : 'text-[var(--ink-2)]'
+                }`}
+              >
+                {theme === 'dark' ? (
+                  <motion.span
+                    layoutId="k-welcome-theme-pill"
+                    style={{ borderRadius: 12 }}
+                    transition={SPRING_SONA}
+                    className="pointer-events-none absolute inset-0 k-raised-tab"
+                  />
+                ) : null}
+                <Moon weight="duotone" className="relative z-10 w-4 h-4" />
+                <span className="relative z-10">{t('welcome.themeDark')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  mobileBridge.haptic('light');
+                  onChangeTheme('light');
+                }}
+                className={`relative flex items-center justify-center gap-2 h-11 rounded-[12px] text-[13.5px] font-semibold transition-colors ${
+                  theme === 'light' ? 'text-[var(--ink)]' : 'text-[var(--ink-2)]'
+                }`}
+              >
+                {theme === 'light' ? (
+                  <motion.span
+                    layoutId="k-welcome-theme-pill"
+                    style={{ borderRadius: 12 }}
+                    transition={SPRING_SONA}
+                    className="pointer-events-none absolute inset-0 k-raised-tab"
+                  />
+                ) : null}
+                <Sun weight="duotone" className="relative z-10 w-4 h-4" />
+                <span className="relative z-10">{t('welcome.themeLight')}</span>
+              </button>
+            </div>
+          </LayoutGroup>
         </div>
 
-        {/* Optional Starter Sections (opt-in — zero clutter by default!) */}
+        {/* Optional Starter Sections (opt-in — zero clutter by default) */}
         <div className="space-y-2">
-          <div className="flex items-center justify-between px-0.5">
-            <span className="text-[12px] font-semibold text-[var(--k-ink-secondary)]">
+          <div className="flex items-center justify-between px-1">
+            <span className="text-[13px] font-semibold text-[var(--ink-2)]">
               {t('welcome.sectionsLabel')}
             </span>
-            <span className="text-[11px] text-[var(--k-ink-muted)]">
+            <span className="text-[12px] text-[var(--ink-3)] k-tabular">
               {selectedIds.size > 0
                 ? t('welcome.selectedCount', { count: selectedIds.size })
                 : t('welcome.addLater')}
             </span>
           </div>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {onboardingPresets.orbits.map((preset) => {
               const active = selectedIds.has(preset.id);
               return (
                 <button
                   key={preset.id}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => togglePreset(preset.id)}
-                  className={`k-tap inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border text-[12.5px] font-medium transition-colors ${
+                  className={`k-tap inline-flex items-center gap-2 px-3.5 min-h-[44px] rounded-[14px] text-[13.5px] font-medium transition-colors ${
                     active
-                      ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-ink-primary)]'
-                      : 'bg-[var(--k-bg-surface-2)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
+                      ? 'k-well text-[var(--ink)]'
+                      : 'bg-[color-mix(in_srgb,var(--k-bg-surface-2)_76%,transparent)] shadow-[inset_0_0_0_1px_var(--k-border-subtle)] text-[var(--ink-2)]'
                   }`}
                 >
                   <span
@@ -247,7 +278,7 @@ export const MobileWelcomeSheet: React.FC<MobileWelcomeSheetProps> = ({
                     style={{ background: preset.color }}
                   />
                   <span>{preset.name}</span>
-                  {active ? <Check weight="bold" className="w-3 h-3 text-[var(--k-accent)]" /> : null}
+                  {active ? <Check weight="bold" className="w-3.5 h-3.5 text-[var(--accent)]" /> : null}
                 </button>
               );
             })}
@@ -257,32 +288,36 @@ export const MobileWelcomeSheet: React.FC<MobileWelcomeSheetProps> = ({
         {/* Optional starter checklist note */}
         <button
           type="button"
-          onClick={() => setCreateWelcomeNote((v) => !v)}
-          className={`k-tap w-full flex items-center justify-between gap-2.5 p-3 rounded-2xl border text-left transition-colors ${
+          aria-pressed={createWelcomeNote}
+          onClick={() => {
+            mobileBridge.haptic('light');
+            setCreateWelcomeNote((v) => !v);
+          }}
+          className={`k-tap w-full flex items-center justify-between gap-3 p-3.5 min-h-[56px] rounded-[18px] text-left transition-colors ${
             createWelcomeNote
-              ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)]'
-              : 'bg-[var(--k-bg-surface-2)] border-[var(--k-border-hairline)]'
+              ? 'k-well'
+              : 'bg-[color-mix(in_srgb,var(--well)_54%,transparent)]'
           }`}
         >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Sparkle weight="duotone" className="w-4 h-4 text-[var(--k-accent)] shrink-0" />
+          <div className="flex items-center gap-3 min-w-0">
+            <Stack weight="duotone" className="w-5 h-5 text-[var(--accent)] shrink-0" />
             <div className="min-w-0">
-              <div className="text-[13px] font-medium text-[var(--k-ink-primary)]">
+              <div className="text-[14px] font-medium text-[var(--ink)]">
                 {t('welcome.addChecklist')}
               </div>
-              <div className="text-[11px] text-[var(--k-ink-muted)]">
+              <div className="text-[12px] text-[var(--ink-3)]">
                 {t('welcome.addChecklistHint')}
               </div>
             </div>
           </div>
           <span
-            className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${
+            className={`w-5 h-5 rounded-[6px] flex items-center justify-center shrink-0 transition-colors ${
               createWelcomeNote
-                ? 'bg-[var(--k-accent)] border-[var(--k-accent)] text-[var(--k-ink-on-accent)]'
-                : 'border-[var(--k-border-strong)]'
+                ? 'bg-[var(--accent)] text-[var(--k-ink-on-accent)]'
+                : 'bg-[color-mix(in_srgb,var(--ink)_10%,transparent)]'
             }`}
           >
-            {createWelcomeNote ? <Check weight="bold" className="w-3 h-3" /> : null}
+            {createWelcomeNote ? <Check weight="bold" className="w-3.5 h-3.5" /> : null}
           </span>
         </button>
       </div>

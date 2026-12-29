@@ -48,6 +48,15 @@ export function applyMobileThemeAndAppearance(
   config: AppearanceConfig
 ): ComputedThemeTokens {
   const tokens = computeThemeTokens(mode, config);
+  // Let tokens.css own the default Sona palette, including after switching
+  // back from a custom theme. Android system bars must match the WebView.
+  const graphite = mode === 'dark' && (config.bgPreset === 'obsidian' || config.bgPreset === 'porcelain');
+  const terracotta = mode === 'dark' && config.accentMode === 'preset' && config.accentPreset === 'terracotta';
+  if (graphite) tokens.canvasHex = '#0d0e11';
+  if (terracotta) {
+    tokens.accentHex = '#ff6a3d';
+    tokens.inkOnAccent = '#1c0d07';
+  }
   if (typeof document !== 'undefined') {
     const root = document.documentElement;
     root.setAttribute('data-theme', mode);
@@ -55,7 +64,15 @@ export function applyMobileThemeAndAppearance(
     root.setAttribute('data-density', config.density);
 
     for (const [varName, value] of Object.entries(tokens.cssVars)) {
-      root.style.setProperty(varName, value);
+      if (
+        (graphite && /^--k-(bg-|ink-(primary|secondary|muted)|border-(hairline|strong)|code-bg)/.test(varName)) ||
+        (terracotta && /^--k-(accent|ink-on-accent|border-focus|secret-sheen)/.test(varName))
+      ) {
+        root.style.removeProperty(varName);
+        delete tokens.cssVars[varName];
+      } else {
+        root.style.setProperty(varName, value);
+      }
     }
 
     const meta = document.querySelector('meta[name="theme-color"]');

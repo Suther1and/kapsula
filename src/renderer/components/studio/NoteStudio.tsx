@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { BubbleMenu } from '@tiptap/react/menus';
@@ -19,6 +19,7 @@ import {
   ArrowsClockwise,
   ArrowsInSimple,
   ArrowsOutSimple,
+  ChatCircleText,
   Check,
   CheckSquare,
   CircleNotch,
@@ -259,7 +260,6 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
   allItemsForLinks = [],
   availableTags,
   soundEnabled,
-  layoutMode = 'full',
   presentation = 'page',
   expandedModal = false,
   onToggleExpandedModal,
@@ -484,7 +484,6 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
     null
   );
 
-  const titleTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const slashListRef = useRef<HTMLDivElement | null>(null);
 
@@ -1290,13 +1289,6 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
     }
   }, [item.id, item.updatedAt, item.title, item.body, editor, isDraft]);
 
-  useLayoutEffect(() => {
-    const el = titleTextareaRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight}px`;
-  }, [title, layoutMode, item.id]);
-
     // Refresh TipTap placeholder text immediately when locale switches
     useEffect(() => {
       if (editor && !editor.isDestroyed) {
@@ -2007,8 +1999,12 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
         }
       }}
       onDrop={() => setIsDraggingImage(false)}
-      className={`@container flex flex-col h-full min-h-0 text-[var(--k-ink-primary)] ${
-        presentation === 'modal' ? 'bg-[var(--k-bg-surface-1)]' : 'bg-[var(--k-bg-canvas)]'
+      className={`@container relative flex flex-col h-full min-h-0 overflow-hidden text-[var(--k-ink-primary)] ${
+        presentation === 'modal'
+          ? 'bg-transparent'
+          : reserveTrafficLights
+            ? 'bg-[var(--k-bg-canvas)]'
+            : 'bg-transparent'
       }`}
     >
       {/* Hidden file picker for inline note photo uploads */}
@@ -2028,58 +2024,57 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
         }}
       />
 
-      {/* Redesigned Serene Editorial Document Header — clean hierarchy, dedicated AI, zero duplicates */}
+      {/* Airy Sculptural Sona Document Header — zero harsh border-b wall */}
       <div
         data-testid="note-studio-header"
-        className={`flex items-center justify-between gap-3 h-[50px] border-b border-[var(--k-border-hairline)]/75 shrink-0 ${
+        className={`flex items-center justify-between gap-2 h-[60px] shrink-0 overflow-hidden ${
           presentation === 'modal'
-            ? 'bg-[var(--k-bg-surface-1)] px-4 sm:px-5'
+            ? 'px-5'
             : reserveTrafficLights
-              ? 'bg-[var(--k-bg-canvas)] pl-[82px] pr-5 k-drag-region'
-              : 'bg-[var(--k-bg-canvas)] px-5'
+              ? 'pl-[82px] pr-5 k-drag-region'
+              : 'px-5'
         }`}
       >
-        <div className="flex items-center gap-2 min-w-[88px] flex-1 overflow-hidden k-no-drag">
+        <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden k-no-drag">
           {leadingBarSlot}
 
           {presentation !== 'modal' && onClose ? (
-            <>
-              <button
-                type="button"
-                data-testid="note-studio-close"
-                onClick={() => void handleCloseStudio()}
-                aria-label={t('note.studio.backToList')}
-                className="k-interactive k-focus-ring inline-flex items-center gap-1.5 h-7.5 pl-2 pr-2 rounded-lg text-[12.5px] font-medium text-[var(--k-ink-secondary)] hover:bg-[var(--k-bg-surface-2)] hover:text-[var(--k-ink-primary)] cursor-pointer shrink-0"
-              >
-                <ArrowLeft weight="bold" className="w-3.5 h-3.5 shrink-0" />
-                <span>{t('common.back')}</span>
-                <span className="k-mono text-[10px] text-[var(--k-ink-muted)] px-1 py-0.25 rounded bg-[var(--k-bg-surface-2)]/85 ml-0.5 hidden sm:inline">
-                  Esc
-                </span>
-              </button>
-              <span className="w-px h-3.5 bg-[var(--k-border-hairline)] shrink-0" />
-            </>
+            <button
+              type="button"
+              data-testid="note-studio-close"
+              onClick={() => void handleCloseStudio()}
+              aria-label={t('note.studio.backToList')}
+              className="k-interactive k-focus-ring inline-flex items-center gap-1.5 h-8 px-2 rounded-[10px] text-[12.5px] font-medium text-[var(--k-ink-secondary)] hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] hover:text-[var(--k-ink-primary)] cursor-pointer shrink-0"
+            >
+              <ArrowLeft weight="bold" className="w-3.5 h-3.5 shrink-0" />
+              <span>{t('common.back')}</span>
+              <span className="k-mono text-[10px] text-[var(--k-ink-muted)] px-1.5 py-0.5 rounded-md bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hidden sm:inline">
+                Esc
+              </span>
+            </button>
           ) : null}
 
           {/* Section Chip Selector with Inline Section Creation */}
-          <SectionPickerPopover
-            triggerVariant="chip"
-            orbits={effectiveOrbits}
-            value={activeOrbitId}
-            emptyOptionLabel={t('nav.noSection')}
-            emptyOptionKind="none"
-            onOrbitCreated={(created) => {
-              setCreatedOrbits((prev) =>
-                prev.some((o) => o.id === created.id) ? prev : [...prev, created]
-              );
-            }}
-            onChange={(val) => void applyMetaPatch({ orbit: val })}
-            data-testid="note-studio-orbit-breadcrumb"
-          />
+          <div className="min-w-0 max-w-[140px] shrink flex items-center overflow-hidden [&_[data-testid='note-studio-orbit-breadcrumb']]:max-w-[140px] [&_[data-testid='note-studio-orbit-breadcrumb']]:min-w-0 [&_[data-testid='note-studio-orbit-breadcrumb']]:rounded-[10px] [&_[data-testid='note-studio-orbit-breadcrumb']_.truncate]:inline [&_[data-testid='note-studio-orbit-breadcrumb']_.truncate]:max-w-[140px]">
+            <SectionPickerPopover
+              triggerVariant="chip"
+              orbits={effectiveOrbits}
+              value={activeOrbitId}
+              emptyOptionLabel={t('nav.noSection')}
+              emptyOptionKind="none"
+              onOrbitCreated={(created) => {
+                setCreatedOrbits((prev) =>
+                  prev.some((o) => o.id === created.id) ? prev : [...prev, created]
+                );
+              }}
+              onChange={(val) => void applyMetaPatch({ orbit: val })}
+              data-testid="note-studio-orbit-breadcrumb"
+            />
+          </div>
 
           {/* Subtle Relative Date & Save Status (calm: only shows Saving if persistence takes > 900ms) */}
           <span
-            className={`text-[11.5px] k-tabular truncate hidden @[480px]:inline ${
+            className={`text-[11.5px] k-tabular truncate min-w-0 hidden @[580px]:inline ${
               saveState === 'error' ? 'text-[var(--k-danger)]' : 'text-[var(--k-ink-muted)]/85'
             }`}
           >
@@ -2093,7 +2088,7 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
           </span>
         </div>
 
-        {/* Right: Focused, Uncluttered Action Group (Zero Duplicate Controls, Zero Overlap at Any Width) */}
+        {/* Right: Quiet Uniform Action Group */}
         <div className="flex items-center gap-1 shrink-0 k-no-drag">
           {quickRevertRevId || quickRevertSnapshot ? (
             <button
@@ -2103,43 +2098,44 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
               onClick={() => void handleQuickRevert()}
               title={t('note.studio.revertOriginal')}
               aria-label={t('note.studio.revertOriginal')}
-              className="k-interactive inline-flex items-center gap-1 h-7.5 px-2 @[740px]:px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[11.5px] font-medium text-[var(--k-accent)] hover:border-[var(--k-border-strong)] cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-55 mr-0.5"
+              className="k-interactive inline-flex items-center gap-1.5 h-8 px-2 @[740px]:px-2.5 rounded-[10px] text-[12px] font-medium text-[var(--k-accent)] hover:bg-[var(--k-accent-soft)] cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-55"
             >
               <ArrowCounterClockwise weight="bold" className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden @[740px]:inline">{t('note.studio.revertOriginal')}</span>
             </button>
           ) : null}
 
-          {/* Dedicated AI Assistant Popover (promoted out of the overflow `...` menu) */}
+          {/* Dedicated AI Assistant Popover — flat at rest, recessed .k-well only when open/running */}
           <PopoverSurface
             open={aiMenuOpen}
             onOpenChange={setAiMenuOpen}
             align="end"
-            widthClass="w-[290px] !p-2.5"
+            widthClass="w-[294px] !p-2.5"
             trigger={
               <button
                 type="button"
                 data-testid="studio-ai-menu-btn"
+                aria-pressed={beautifying || aiMenuOpen}
                 title={t('note.studio.ai.heading')}
                 aria-label={t('note.studio.ai.heading')}
-                className={`k-interactive k-focus-ring inline-flex items-center gap-1.5 h-7.5 px-2 @[580px]:px-2.5 rounded-lg border text-[12px] font-medium cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`k-interactive k-focus-ring inline-flex items-center gap-1.5 h-8 px-2 @[600px]:px-2.5 rounded-[10px] text-[12px] font-medium cursor-pointer whitespace-nowrap shrink-0 ${
                   beautifying || aiMenuOpen
-                    ? 'border-[var(--k-accent)]/45 bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
-                    : 'border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/65 text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:border-[var(--k-border-strong)]'
+                    ? 'bg-[var(--well)] shadow-[var(--carve)] text-[var(--k-accent)]'
+                    : 'text-[var(--k-ink-muted)] hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] hover:text-[var(--k-ink-primary)]'
                 }`}
               >
                 {beautifying ? (
-                  <CircleNotch weight="bold" className="w-3.5 h-3.5 animate-spin text-[var(--k-accent)] shrink-0" />
+                  <CircleNotch weight="bold" className="w-3.5 h-3.5 animate-spin shrink-0" />
                 ) : (
-                  <Sparkle weight="fill" className="w-3.5 h-3.5 text-[var(--k-accent)] shrink-0" />
+                  <ChatCircleText weight={aiMenuOpen ? 'fill' : 'regular'} className="w-3.5 h-3.5 shrink-0" />
                 )}
-                <span className="hidden @[580px]:inline">{t('note.studio.aiShort')}</span>
+                <span className="hidden @[600px]:inline">{t('note.studio.aiShort')}</span>
               </button>
             }
           >
-            <div className="space-y-1.5">
-              <div className="px-1 pt-0.5 pb-1 flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
-                <Sparkle weight="fill" className="w-3.5 h-3.5 text-[var(--k-accent)] shrink-0" />
+            <div className="space-y-2">
+              <div className="px-1.5 pt-0.5 flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--k-ink-muted)]">
+                <ChatCircleText weight="fill" className="w-3.5 h-3.5 text-[var(--k-accent)] shrink-0" />
                 <span>{t('note.studio.ai.heading')}</span>
               </div>
 
@@ -2155,18 +2151,18 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                       data-testid={`beautify-preset-${opt.id}`}
                       disabled={beautifying}
                       onClick={() => togglePreset(opt.id)}
-                      className={`k-interactive w-full flex items-start gap-2.5 rounded-xl px-2.5 py-1.5 text-left cursor-pointer border transition-colors ${
+                      className={`k-interactive w-full flex items-start gap-2.5 rounded-[12px] px-2.5 py-2 text-left cursor-pointer transition-[background-color,box-shadow] ${
                         checked
-                          ? 'bg-[var(--k-accent-soft)]/80 border-[var(--k-accent)]/35 text-[var(--k-ink-primary)]'
-                          : 'bg-transparent border-transparent hover:bg-[var(--k-bg-surface-2)] text-[var(--k-ink-primary)]'
+                          ? 'bg-[var(--well)] shadow-[var(--carve)] text-[var(--k-ink-primary)]'
+                          : 'bg-transparent hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] text-[var(--k-ink-primary)]'
                       } disabled:opacity-60`}
                     >
                       <span
                         aria-hidden="true"
-                        className={`mt-0.5 inline-flex items-center justify-center w-4 h-4 rounded-[5px] border shrink-0 transition-colors ${
+                        className={`mt-0.5 inline-flex items-center justify-center w-4 h-4 rounded-[5px] shrink-0 transition-colors ${
                           checked
-                            ? 'bg-[var(--k-accent)] border-[var(--k-accent)] text-[var(--k-ink-on-accent)]'
-                            : 'border-[var(--k-border-strong)] bg-[var(--k-bg-surface-1)] text-transparent'
+                            ? 'bg-[#ff6a3d] text-[#1c0d07]'
+                            : 'bg-[var(--well)] shadow-[var(--carve)] text-transparent'
                         }`}
                       >
                         <Check weight="bold" className="w-2.5 h-2.5" />
@@ -2192,14 +2188,14 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                   setAiMenuOpen(false);
                   void handleBeautify(selectedPresets);
                 }}
-                className={`mt-1 k-interactive w-full flex items-center justify-center gap-1.5 h-8 px-3 rounded-xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12.5px] font-medium hover:brightness-105 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                className={`mt-1 k-cta-primary w-full flex items-center justify-center gap-1.5 h-8.5 px-3 text-[12.5px] font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                   beautifying ? 'k-beautify-shimmer' : ''
                 }`}
               >
                 {beautifying ? (
                   <CircleNotch weight="bold" className="w-3.5 h-3.5 animate-spin shrink-0" />
                 ) : (
-                  <Sparkle weight="fill" className="w-3.5 h-3.5 shrink-0" />
+                  <ChatCircleText weight="fill" className="w-3.5 h-3.5 shrink-0" />
                 )}
                 <span>
                   {beautifying
@@ -2226,10 +2222,10 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                 }}
                 aria-label={optimisticPinned ? t('note.studio.removeFavorite') : t('note.studio.addFavorite')}
                 title={optimisticPinned ? t('note.studio.removeFavorite') : t('note.studio.addFavorite')}
-                className={`k-icon-toggle k-focus-ring inline-flex items-center justify-center w-7.5 h-7.5 rounded-lg cursor-pointer ${
+                className={`k-icon-toggle k-focus-ring inline-flex items-center justify-center w-8 h-8 rounded-[10px] cursor-pointer ${
                   optimisticPinned
-                    ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
-                    : 'text-[var(--k-ink-muted)] hover:bg-[var(--k-bg-surface-2)] hover:text-[var(--k-ink-primary)]'
+                    ? 'bg-[var(--well)] shadow-[var(--carve)] text-[var(--k-accent)]'
+                    : 'text-[var(--k-ink-muted)] hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] hover:text-[var(--k-ink-primary)]'
                 }`}
               >
                 <Star
@@ -2251,10 +2247,10 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                 }}
                 aria-label={optimisticMuted ? t('cards.unmuteHint') : t('cards.muteHint')}
                 title={optimisticMuted ? t('cards.unmuteHint') : t('cards.muteHint')}
-                className={`k-icon-toggle k-focus-ring inline-flex items-center justify-center w-7.5 h-7.5 rounded-lg cursor-pointer ${
+                className={`k-icon-toggle k-focus-ring inline-flex items-center justify-center w-8 h-8 rounded-[10px] cursor-pointer ${
                   optimisticMuted
-                    ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
-                    : 'text-[var(--k-ink-muted)] hover:bg-[var(--k-bg-surface-2)] hover:text-[var(--k-ink-primary)]'
+                    ? 'bg-[var(--well)] shadow-[var(--carve)] text-[var(--k-accent)]'
+                    : 'text-[var(--k-ink-muted)] hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] hover:text-[var(--k-ink-primary)]'
                 }`}
               >
                 <EyeSlash
@@ -2270,14 +2266,14 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
             remindAt={activeRemindAt}
             className={
               activeRemindAt
-                ? '!h-7.5 !px-2 !rounded-lg shrink-0'
-                : '!h-7.5 !w-7.5 !px-0 justify-center !border-transparent !bg-transparent hover:!bg-[var(--k-bg-surface-2)] !text-[var(--k-ink-muted)] hover:!text-[var(--k-ink-primary)] !rounded-lg shrink-0'
+                ? '!h-8 !px-2.5 !rounded-[10px] !border-0 shrink-0'
+                : '!h-8 !w-8 !px-0 justify-center !border-0 !bg-transparent hover:!bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] !text-[var(--k-ink-muted)] hover:!text-[var(--k-ink-primary)] !rounded-[10px] shrink-0'
             }
             labelClassName={activeRemindAt ? 'hidden @[640px]:inline max-w-[96px]' : 'hidden'}
             onChange={(nextMs) => void applyMetaPatch({ remindAt: nextMs })}
           />
 
-          {/* Single authoritative Version History button (duplicate removed from overflow menu) */}
+          {/* Single authoritative Version History button */}
           {!isDraft && (revisions.length > 0 || Boolean(liveBody.trim())) ? (
             <button
               type="button"
@@ -2289,7 +2285,7 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
               }
               aria-label={t('rev.title')}
               onClick={() => void handleOpenHistoryModal()}
-              className="k-interactive relative inline-flex items-center justify-center gap-1 h-7.5 px-2 rounded-lg text-[var(--k-ink-muted)] hover:bg-[var(--k-bg-surface-2)] hover:text-[var(--k-ink-primary)] cursor-pointer"
+              className="k-interactive relative inline-flex items-center justify-center gap-1 h-8 px-2 rounded-[10px] text-[var(--k-ink-muted)] hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] hover:text-[var(--k-ink-primary)] cursor-pointer shrink-0"
             >
               <ClockCounterClockwise className="w-4 h-4 shrink-0" />
               {revisions.length > 0 ? (
@@ -2300,19 +2296,19 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
             </button>
           ) : null}
 
-          {/* Lean Overflow `...` Menu — Zero Duplicates, Zero Clutter */}
+          {/* Lean Overflow `...` Menu */}
           <PopoverSurface
             open={moreMenuOpen}
             onOpenChange={setMoreMenuOpen}
             align="end"
-            widthClass="w-[236px] !p-1.5"
+            widthClass="w-[238px] !p-1.5"
             trigger={
               <button
                 type="button"
                 data-testid="studio-more-menu-btn"
                 aria-label={t('common.moreActions')}
                 title={t('common.moreActions')}
-                className="k-interactive inline-flex items-center justify-center w-7.5 h-7.5 rounded-lg text-[var(--k-ink-muted)] hover:bg-[var(--k-bg-surface-2)] hover:text-[var(--k-ink-primary)] cursor-pointer"
+                className="k-interactive inline-flex items-center justify-center w-8 h-8 rounded-[10px] text-[var(--k-ink-muted)] hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] hover:text-[var(--k-ink-primary)] cursor-pointer shrink-0"
               >
                 <DotsThree weight="bold" className="w-4.5 h-4.5" />
               </button>
@@ -2325,7 +2321,7 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                   setMoreMenuOpen(false);
                   void handleCopyNote();
                 }}
-                className="k-interactive w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-[var(--k-bg-surface-2)] text-left cursor-pointer"
+                className="k-interactive w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[10px] hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] text-left cursor-pointer"
               >
                 <Copy className="w-3.5 h-3.5 text-[var(--k-ink-secondary)]" />
                 <span>{t('cards.ctx.copyText')}</span>
@@ -2338,7 +2334,7 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                   setMoreMenuOpen(false);
                   setShowVoiceStudio((prev) => !prev);
                 }}
-                className="k-interactive w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-[var(--k-bg-surface-2)] text-left cursor-pointer"
+                className="k-interactive w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[10px] hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] text-left cursor-pointer"
               >
                 <Microphone className="w-3.5 h-3.5 text-[var(--k-ink-secondary)]" />
                 <span>{showVoiceStudio ? t('note.studio.hideDictation') : t('note.studio.startDictation')}</span>
@@ -2350,15 +2346,15 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                   setMoreMenuOpen(false);
                   imageInputRef.current?.click();
                 }}
-                className="k-interactive w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-[var(--k-bg-surface-2)] text-left cursor-pointer"
+                className="k-interactive w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[10px] hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] text-left cursor-pointer"
               >
                 <ImageSquare className="w-3.5 h-3.5 text-[var(--k-ink-secondary)]" />
                 <span>{t('note.studio.insertPhoto')}</span>
               </button>
 
               {focusBoards.length > 0 ? (
-                <div className="px-2 py-1.5 mt-1 space-y-1 border-t border-[var(--k-border-hairline)]">
-                  <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
+                <div className="px-2 py-1.5 mt-1 space-y-1 border-t border-[var(--k-border-hairline)]/60">
+                  <div className="text-[11px] font-medium text-[var(--k-ink-muted)]">
                     {t('workspace.view.board')}
                   </div>
                   <SelectMenu
@@ -2376,7 +2372,7 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
 
               {!isDraft ? (
                 <>
-                  <div className="h-px bg-[var(--k-border-hairline)] my-1" />
+                  <div className="mx-2 my-1 h-px bg-[var(--k-border-hairline)]/60" />
                   {item.dna === 'note' || item.dna === 'snippet' ? (
                     <button
                       type="button"
@@ -2401,7 +2397,7 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                           }
                         })();
                       }}
-                      className="k-interactive w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-[var(--k-bg-surface-2)] text-left cursor-pointer"
+                      className="k-interactive w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[10px] hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] text-left cursor-pointer"
                     >
                       <NotePencil className="w-3.5 h-3.5 text-[var(--k-ink-secondary)] shrink-0" />
                       <span>
@@ -2415,7 +2411,7 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                       setMoreMenuOpen(false);
                       void applyMetaPatch({ isArchived: !item.isArchived });
                     }}
-                    className="k-interactive w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-[var(--k-bg-surface-2)] text-left cursor-pointer"
+                    className="k-interactive w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[10px] hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] text-left cursor-pointer"
                   >
                     <Archive className="w-3.5 h-3.5 text-[var(--k-ink-secondary)]" />
                     <span>{item.isArchived ? t('workspace.returnFromArchive') : t('note.studio.toArchive')}</span>
@@ -2426,7 +2422,7 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                       setMoreMenuOpen(false);
                       onDelete(persistedDraftIdRef.current || item.id);
                     }}
-                    className="k-interactive w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[var(--k-danger)] hover:bg-[var(--k-danger-soft)] text-left cursor-pointer"
+                    className="k-interactive w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[10px] text-[var(--k-danger)] hover:bg-[var(--k-danger-soft)] text-left cursor-pointer"
                   >
                     <Trash className="w-3.5 h-3.5" />
                     <span>{t('workspace.toTrashShort')}</span>
@@ -2435,6 +2431,13 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
               ) : null}
             </div>
           </PopoverSurface>
+
+          {presentation === 'modal' && (onToggleExpandedModal || onClose) ? (
+            <span
+              aria-hidden="true"
+              className="w-px h-5 bg-[var(--k-border-hairline)]/80 mx-1 shrink-0"
+            />
+          ) : null}
 
           {presentation === 'modal' && onToggleExpandedModal ? (
             <button
@@ -2447,7 +2450,7 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
               title={
                 expandedModal ? t('note.studio.exitFullscreen') : t('note.studio.expandFullscreen')
               }
-              className="k-interactive k-focus-ring inline-flex items-center justify-center w-7.5 h-7.5 rounded-lg text-[var(--k-ink-muted)] hover:bg-[var(--k-bg-surface-2)] hover:text-[var(--k-ink-primary)] cursor-pointer shrink-0"
+              className="k-interactive k-focus-ring inline-flex items-center justify-center w-8 h-8 rounded-[10px] text-[var(--k-ink-muted)] hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] hover:text-[var(--k-ink-primary)] cursor-pointer shrink-0"
             >
               {expandedModal ? (
                 <ArrowsInSimple weight="bold" className="w-4 h-4" />
@@ -2458,32 +2461,29 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
           ) : null}
 
           {presentation === 'modal' && onClose ? (
-            <>
-              <span className="w-px h-4 bg-[var(--k-border-hairline)] mx-0.5 shrink-0" />
-              <button
-                type="button"
-                data-testid="note-studio-close"
-                onClick={() => void handleCloseStudio()}
-                aria-label={t('note.studio.closeNote')}
-                title={t('note.studio.closeEsc')}
-                className="k-interactive k-focus-ring inline-flex items-center justify-center w-7.5 h-7.5 rounded-lg text-[var(--k-ink-muted)] hover:bg-[var(--k-bg-surface-2)] hover:text-[var(--k-ink-primary)] cursor-pointer shrink-0"
-              >
-                <X weight="bold" className="w-4 h-4" />
-              </button>
-            </>
+            <button
+              type="button"
+              data-testid="note-studio-close"
+              onClick={() => void handleCloseStudio()}
+              aria-label={t('note.studio.closeNote')}
+              title={t('note.studio.closeEsc')}
+              className="k-interactive k-focus-ring inline-flex items-center justify-center w-8 h-8 rounded-[10px] text-[var(--k-ink-muted)] hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] hover:text-[var(--k-ink-primary)] cursor-pointer shrink-0"
+            >
+              <X weight="bold" className="w-4 h-4" />
+            </button>
           ) : null}
         </div>
       </div>
 
-      {/* Main Scrollable Serene Document Canvas */}
-      <div className="flex-1 min-h-0 overflow-y-auto k-scroll-stable">
+      {/* Main Scrollable Serene Document Canvas with soft top/bottom scroll-fade */}
+      <div className="flex-1 min-h-0 overflow-y-auto k-scroll-stable k-scroll-fade">
         <div
           className={`${
             presentation === 'modal'
               ? expandedModal
-                ? 'max-w-[820px] mx-auto px-6 sm:pl-14 sm:pr-10 py-7'
-                : 'max-w-[740px] mx-auto px-6 sm:pl-14 sm:pr-9 py-6'
-              : 'max-w-[780px] mx-auto px-6 sm:pl-14 sm:pr-10 py-8'
+                ? 'max-w-[820px] mx-auto px-6 sm:pl-14 sm:pr-10 pt-6 pb-28'
+                : 'max-w-[740px] mx-auto px-6 sm:pl-14 sm:pr-9 pt-5 pb-28'
+              : 'max-w-[780px] mx-auto px-6 sm:pl-14 sm:pr-10 pt-6 pb-28'
           } flex flex-col gap-5 transition-colors duration-140 ${
             isDraggingImage ? 'k-editor-drop-active' : ''
           }`}
@@ -2602,8 +2602,8 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
           ) : null}
 
           {imageUrl && !isVideoMedia && !item.mediaMeta?.cachedVideoFile && !item.mediaMeta?.youtubeVideoId ? (
-            <div className="rounded-2xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] overflow-hidden">
-              <div className="relative max-h-[300px] overflow-hidden flex items-center justify-center bg-[var(--k-bg-surface-2)]">
+            <div className="k-well rounded-[18px] overflow-hidden">
+              <div className="relative max-h-[300px] overflow-hidden flex items-center justify-center">
                 <img
                   src={imageUrl}
                   alt={item.title}
@@ -2623,7 +2623,7 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                       aria-label={t('note.studio.openFullscreen')}
                       title={t('note.studio.openFullscreen')}
                       onClick={() => onOpenShotLightbox(item)}
-                      className="k-interactive inline-flex items-center justify-center w-7 h-7 rounded-lg border border-white/15 bg-black/55 text-white hover:bg-black/75 cursor-pointer"
+                      className="k-interactive inline-flex items-center justify-center w-7 h-7 rounded-lg bg-black/55 text-white hover:bg-black/75 cursor-pointer"
                     >
                       <ArrowsOutSimple className="w-3.5 h-3.5" />
                     </button>
@@ -2631,7 +2631,7 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                 </div>
               </div>
               {item.ocrText ? (
-                <details className="px-3.5 py-2 border-t border-[var(--k-border-hairline)] text-[12px] text-[var(--k-ink-secondary)]">
+                <details className="px-4 py-2.5 text-[12px] text-[var(--k-ink-secondary)]">
                   <summary className="cursor-pointer select-none font-medium text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)]">
                     {t('note.studio.ocrTitle')}
                   </summary>
@@ -2651,7 +2651,7 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
           ) : null}
 
           {isAudioMedia && mediaUrl ? (
-            <div className="flex flex-col gap-2.5 rounded-2xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/60 p-3">
+            <div className="k-well flex flex-col gap-3 rounded-[18px] p-3.5">
               <WaveformAudioPlayer
                 src={mediaUrl}
                 fallbackDurationSec={item.mediaDurationSec}
@@ -2668,7 +2668,7 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                       data-testid="studio-audio-transcribe-btn"
                       disabled={transcribing}
                       onClick={() => void handleTranscribeVoice(false)}
-                      className={`k-interactive inline-flex items-center gap-1.5 h-8 px-3.5 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12.5px] font-medium cursor-pointer disabled:opacity-65 ${
+                      className={`k-cta-primary inline-flex items-center gap-1.5 h-8.5 px-4 text-[12.5px] font-semibold cursor-pointer disabled:opacity-65 ${
                         transcribing ? 'k-beautify-shimmer' : ''
                       }`}
                     >
@@ -2684,13 +2684,13 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                     </span>
                   </>
                 ) : (
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       data-testid="studio-retranscribe-btn"
                       disabled={transcribing || extractingVoiceTasks}
                       onClick={() => void handleTranscribeVoice(false)}
-                      className="k-interactive inline-flex items-center gap-1.5 h-7.5 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[12px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:border-[var(--k-border-strong)] cursor-pointer disabled:opacity-55"
+                      className="k-pill-raised inline-flex items-center gap-1.5 h-8 px-3 rounded-[12px] text-[12px] font-medium cursor-pointer disabled:opacity-55"
                     >
                       {transcribing ? (
                         <CircleNotch weight="bold" className="w-3.5 h-3.5 animate-spin" />
@@ -2704,7 +2704,7 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                       data-testid="studio-voice-extract-tasks-btn"
                       disabled={transcribing || extractingVoiceTasks}
                       onClick={() => void handleTranscribeVoice(true)}
-                      className="k-interactive inline-flex items-center gap-1.5 h-7.5 px-2.5 rounded-lg border border-[var(--k-accent)]/30 bg-[var(--k-accent-soft)] text-[12px] font-medium text-[var(--k-accent)] hover:bg-[var(--k-accent)] hover:text-[var(--k-ink-on-accent)] cursor-pointer disabled:opacity-55"
+                      className="k-pill-raised inline-flex items-center gap-1.5 h-8 px-3 rounded-[12px] text-[12px] font-medium text-[var(--k-accent)] cursor-pointer disabled:opacity-55"
                     >
                       {extractingVoiceTasks ? (
                         <CircleNotch weight="bold" className="w-3.5 h-3.5 animate-spin" />
@@ -2719,7 +2719,7 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
 
               {item.mediaMeta?.transcript &&
               item.mediaMeta.transcript.trim() !== liveBody.trim() ? (
-                <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] px-3 py-2 text-[12.5px] text-[var(--k-ink-secondary)] k-selectable">
+                <div className="rounded-[12px] bg-[color-mix(in_srgb,var(--ink)_4%,transparent)] px-3.5 py-2.5 text-[12.5px] text-[var(--k-ink-secondary)] k-selectable">
                   <span className="font-medium text-[var(--k-ink-muted)] mr-1.5">{t('note.studio.transcriptLabel')}</span>
                   {item.mediaMeta.transcript}
                 </div>
@@ -2728,8 +2728,8 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
           ) : null}
 
           {item.url ? (
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-3.5 py-2.5">
-              <div className="flex items-center gap-2 min-w-0">
+            <div className="k-well flex items-center justify-between gap-3 rounded-[16px] px-4 py-3">
+              <div className="flex items-center gap-2.5 min-w-0">
                 {item.mediaMeta?.linkAccess === 'private' ? (
                   <LockSimple className="w-4 h-4 text-[var(--k-ink-muted)] shrink-0" />
                 ) : (
@@ -2741,7 +2741,7 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                 {item.mediaMeta?.linkAccess === 'private' ? (
                   <span
                     title={t('cards.privateLinkHint')}
-                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] text-[10.5px] text-[var(--k-ink-muted)] shrink-0"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] text-[10.5px] text-[var(--k-ink-muted)] shrink-0"
                   >
                     {t('cards.privateLinkBadge')}
                   </span>
@@ -2771,7 +2771,7 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                         setRefreshingLink(false);
                       }
                     }}
-                    className="k-interactive inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[12px] font-medium text-[var(--k-ink-secondary)] hover:border-[var(--k-accent)] hover:text-[var(--k-accent)] cursor-pointer disabled:opacity-55"
+                    className="k-pill-raised inline-flex items-center gap-1 h-7.5 px-2.5 rounded-[11px] text-[12px] font-medium cursor-pointer disabled:opacity-55"
                   >
                     <ArrowsClockwise
                       className={`w-3.5 h-3.5 shrink-0 ${refreshingLink ? 'animate-spin' : ''}`}
@@ -2791,7 +2791,7 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                 <button
                   type="button"
                   onClick={() => void window.kapsula.openExternal(item.url || '')}
-                  className="k-interactive inline-flex items-center gap-1 h-7 px-2.5 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12px] font-medium cursor-pointer"
+                  className="k-cta-primary inline-flex items-center gap-1 h-7.5 px-3 text-[12px] font-semibold cursor-pointer"
                 >
                   <span>{t('common.open')}</span>
                   <ArrowSquareOut className="w-3.5 h-3.5" />
@@ -2801,14 +2801,14 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
           ) : null}
 
           {item.dna === 'doc' && item.mediaPath ? (
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-3.5 py-2.5">
+            <div className="k-well flex items-center justify-between gap-3 rounded-[16px] px-4 py-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 <FileText weight="duotone" className="w-5 h-5 text-[var(--k-accent)] shrink-0" />
                 <div className="min-w-0">
                   <div className="text-[13px] font-medium truncate">
                     {item.mediaMeta?.fileName || item.title}
                   </div>
-                  <div className="text-[11.5px] text-[var(--k-ink-muted)]">
+                  <div className="text-[11.5px] text-[var(--k-ink-muted)] k-tabular">
                     {[
                       formatFileSize(item.mediaMeta?.fileSize),
                       item.mediaMeta?.pageCount ? t('common.pagesShort', { count: item.mediaMeta.pageCount }) : '',
@@ -2822,7 +2822,7 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                 <button
                   type="button"
                   onClick={() => void window.kapsula.openMediaFile(item.mediaPath!)}
-                  className="k-interactive h-7 px-2.5 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12px] font-medium cursor-pointer"
+                  className="k-cta-primary h-7.5 px-3 text-[12px] font-semibold cursor-pointer"
                 >
                   {t('common.open')}
                 </button>
@@ -2830,7 +2830,7 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                   type="button"
                   onClick={() => void window.kapsula.revealMediaFile(item.mediaPath!)}
                   aria-label={t('cards.showInFolder')}
-                  className="k-interactive inline-flex items-center justify-center w-7 h-7 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
+                  className="k-pill-raised inline-flex items-center justify-center w-7.5 h-7.5 rounded-[11px] cursor-pointer"
                 >
                   <FolderOpen className="w-3.5 h-3.5" />
                 </button>
@@ -2841,7 +2841,6 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
           {/* Generous Borderless Editorial Document Title */}
           <div className="flex flex-col gap-2.5">
             <textarea
-              ref={titleTextareaRef}
               rows={1}
               data-testid="note-studio-title"
               value={title}
@@ -2853,11 +2852,11 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                 }
               }}
               placeholder={t('common.noTitle')}
-              className="w-full resize-none overflow-hidden bg-transparent border-none outline-none text-[28px] sm:text-[31px] font-bold tracking-[-0.006em] leading-[1.22] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)]/55 k-selectable"
+              className="w-full resize-none overflow-hidden bg-transparent border-none outline-none [field-sizing:content] text-[clamp(26px,5cqw,38px)] font-extrabold tracking-[-0.04em] leading-[1.2] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)]/50 k-selectable"
             />
 
-            {/* Quiet Metadata & Smart Tags (insert moved to cursor-following Notion `+` gutter + always-reachable bottom dock) */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-[var(--k-border-hairline)]/65">
+            {/* Quiet Metadata & Smart Tags — zero divider wall */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
               <InlineTagEditor
                 tags={tags}
                 availableTags={resolvedAvailableTags}
@@ -2869,7 +2868,7 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
             </div>
           </div>
 
-          {/* 1-Click Empty Draft Starter Templates (calm & subtle, vanishes on first character) */}
+          {/* 1-Click Empty Draft Starter Templates (calm tactile raised pills) */}
           <AnimatePresence initial={false}>
             {showEmptyTemplateChips ? (
               <motion.div
@@ -2878,10 +2877,10 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                 initial={prefersReduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
                 animate={prefersReduced ? { opacity: 1 } : { opacity: 1, height: 'auto' }}
                 exit={prefersReduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
-                transition={{ duration: 0.15, ease: [0.23, 1, 0.32, 1] }}
-                className="overflow-hidden -mt-2"
+                transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+                className="overflow-hidden -mt-1"
               >
-                <div className="flex flex-wrap items-center gap-1.5 py-0.5">
+                <div className="flex flex-wrap items-center gap-2 py-1">
                   <span className="text-[11.5px] text-[var(--k-ink-muted)] mr-0.5">
                     {t('note.studio.startFromTemplate')}
                   </span>
@@ -2894,7 +2893,7 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                         data-testid={`studio-template-chip-${tpl.id}`}
                         title={tpl.description}
                         onClick={() => applyNoteTemplate(tpl, true)}
-                        className="k-interactive inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[12px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:border-[var(--k-border-strong)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer"
+                        className="k-pill-raised inline-flex items-center gap-1.5 h-8 px-3 rounded-[12px] text-[12px] font-medium cursor-pointer"
                       >
                         <Icon weight="duotone" className="w-3.5 h-3.5 text-[var(--k-accent)] shrink-0" />
                         <span>{tpl.shortLabel}</span>
@@ -2911,7 +2910,7 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
             <BubbleMenu
               editor={editor}
               options={bubbleMenuOptions}
-              className="k-bubble-menu z-[40] flex items-center gap-0.5 rounded-xl border border-[var(--k-border-strong)] bg-[var(--k-bg-elevated)] p-1 shadow-[var(--k-shadow-popover)] backdrop-blur-xl"
+              className="k-bubble-menu k-popover-card z-[40] flex items-center gap-0.5 rounded-[14px] p-1"
             >
               {bubbleLinkEditing ? (
                 <form
@@ -2919,7 +2918,7 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                     e.preventDefault();
                     handleApplyBubbleLink();
                   }}
-                  className="flex items-center gap-1 px-1"
+                  className="flex items-center gap-1.5 px-1"
                 >
                   <input
                     type="text"
@@ -2935,13 +2934,13 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                       }
                     }}
                     placeholder="https://example.com"
-                    className="h-7 w-48 px-2 rounded-lg bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] text-[12px] text-[var(--k-ink-primary)] outline-none select-text"
+                    className="k-well h-7.5 w-48 px-2.5 rounded-[10px] text-[12px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] outline-none select-text"
                   />
                   <button
                     type="submit"
                     aria-label={t('note.studio.applyLink')}
                     title={t('note.studio.applyLink')}
-                    className="k-interactive inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] cursor-pointer"
+                    className="k-cta-primary inline-flex items-center justify-center w-7.5 h-7.5 rounded-[10px] cursor-pointer"
                   >
                     <Check weight="bold" className="w-3.5 h-3.5" />
                   </button>
@@ -3190,25 +3189,25 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
             />
           </div>
 
-          {/* Backlinks & Similar Notes — Clearly Separated */}
+          {/* Backlinks & Similar Notes — clean borderless rows without box clutter or CAPS noise */}
           {!isDraft && (relatedState.backlinks.length > 0 || relatedState.related.length > 0) ? (
-            <div className="pt-4 border-t border-[var(--k-border-hairline)]/70 flex flex-col gap-3">
+            <div className="pt-6 flex flex-col gap-4">
               {relatedState.backlinks.length > 0 ? (
-                <div data-testid="note-studio-backlinks" className="flex flex-col gap-1.5">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--k-accent)] flex items-center gap-1.5">
+                <div data-testid="note-studio-backlinks" className="flex flex-col gap-1">
+                  <div className="px-2 pb-1 text-[12px] font-medium text-[var(--k-accent)] flex items-center gap-1.5">
                     <LinkSimple weight="bold" className="w-3.5 h-3.5" />
-                    <span>{t('note.studio.backlinks', { count: relatedState.backlinks.length })}</span>
+                    <span className="k-tabular">{t('note.studio.backlinks', { count: relatedState.backlinks.length })}</span>
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-col gap-0.5">
                     {relatedState.backlinks.map((bk) => (
                       <button
                         key={`bk-${bk.id}`}
                         type="button"
                         onClick={() => onSelectRelatedItem?.(bk)}
-                        className="k-interactive inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--k-accent)]/35 bg-[var(--k-accent-soft)] text-[12px] font-medium text-[var(--k-accent)] hover:border-[var(--k-accent)]/60 cursor-pointer"
+                        className="k-interactive w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[12px] text-left text-[13px] font-medium text-[var(--k-ink-primary)] hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)] cursor-pointer"
                       >
-                        <LinkSimple className="w-3 h-3 shrink-0" />
-                        <span className="truncate max-w-[200px]">{bk.title}</span>
+                        <LinkSimple className="w-3.5 h-3.5 text-[var(--k-accent)] shrink-0" />
+                        <span className="truncate flex-1 min-w-0">{bk.title}</span>
                       </button>
                     ))}
                   </div>
@@ -3216,22 +3215,27 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
               ) : null}
 
               {relatedState.related.length > 0 ? (
-                <div data-testid="note-studio-related" className="flex flex-col gap-1.5">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
+                <div data-testid="note-studio-related" className="flex flex-col gap-1">
+                  <div className="px-2 pb-1 text-[12px] font-medium text-[var(--k-ink-muted)] k-tabular">
                     {t('note.studio.related', { count: relatedState.related.length })}
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-col gap-0.5">
                     {relatedState.related.map((rel) => (
                       <button
                         key={`rel-${rel.item.id}`}
                         type="button"
                         title={rel.reason}
                         onClick={() => onSelectRelatedItem?.(rel.item)}
-                        className="k-interactive inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[12px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:border-[var(--k-border-strong)] cursor-pointer"
+                        className="k-interactive w-full flex items-center justify-between gap-3 px-2.5 py-2 rounded-[12px] text-left hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)] cursor-pointer"
                       >
-                        <span className="truncate max-w-[180px]">{rel.item.title}</span>
-                        <span className="text-[10.5px] text-[var(--k-ink-muted)]">
-                          · {rel.reason}
+                        <span className="flex items-center gap-2.5 min-w-0 flex-1">
+                          <NotePencil className="w-3.5 h-3.5 text-[var(--k-ink-muted)] shrink-0" />
+                          <span className="text-[13px] font-medium text-[var(--k-ink-primary)] truncate">
+                            {rel.item.title}
+                          </span>
+                        </span>
+                        <span className="text-[11.5px] text-[var(--k-ink-muted)] shrink-0 truncate max-w-[42%]">
+                          {rel.reason}
                         </span>
                       </button>
                     ))}
@@ -3301,14 +3305,14 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                   style={portalPlacement.style}
                   className="k-popover-card fixed z-[135] p-1.5"
                 >
-                  <div className="px-2 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
+                  <div className="px-2 py-1 text-[11px] font-medium text-[var(--k-ink-muted)]">
                     {t('note.studio.commandsAndTemplates')}
                   </div>
                   <div className="relative">
                     <div
                       ref={slashListRef}
                       style={{ maxHeight: `${portalPlacement.listMaxHeight}px` }}
-                      className="overflow-y-auto flex flex-col gap-0.5 pb-3 scroll-pb-3"
+                      className="overflow-y-auto k-scroll-fade flex flex-col gap-0.5 pb-2 scroll-pb-2"
                     >
                     {filteredSlashCommands.map((cmd, idx) => {
                       const Icon = cmd.icon;
@@ -3322,10 +3326,10 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                             e.preventDefault();
                             executeSlashCommand(cmd.id);
                           }}
-                          className={`w-full flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left cursor-pointer ${
+                          className={`w-full flex items-center gap-2.5 rounded-[10px] px-2.5 py-1.5 text-left cursor-pointer ${
                             active
-                              ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
-                              : 'hover:bg-[var(--k-bg-surface-3)]'
+                              ? 'bg-[var(--well)] shadow-[var(--carve)] text-[var(--k-accent)]'
+                              : 'hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)]'
                           }`}
                         >
                           <Icon className="w-4 h-4 shrink-0" />
@@ -3345,10 +3349,6 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                       );
                     })}
                     </div>
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 bottom-0 h-5 rounded-b-lg bg-gradient-to-t from-[var(--k-bg-surface-1)] to-transparent"
-                    />
                   </div>
                 </motion.div>
               ) : null}
@@ -3384,25 +3384,25 @@ export const NoteStudio: React.FC<NoteStudioProps> = ({
                   style={portalPlacement.style}
                   className="k-popover-card fixed z-[135] p-1.5"
                 >
-                  <div className="px-2 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
+                  <div className="px-2 py-1 text-[11px] font-medium text-[var(--k-ink-muted)]">
                     {t('note.studio.linkWithNote')}
                   </div>
                   {filteredWikiItems.map((cand, idx) => {
                     const active = idx === wikiIndex % filteredWikiItems.length;
                     return (
-                      <button
-                        key={cand.id}
-                        type="button"
-                        onMouseDown={(e) => {
-                          e.preventDefault();
-                          insertWikiLink(cand);
-                        }}
-                        className={`w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left cursor-pointer ${
-                          active
-                            ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
-                            : 'hover:bg-[var(--k-bg-surface-3)]'
-                        }`}
-                      >
+                  <button
+                    key={cand.id}
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      insertWikiLink(cand);
+                    }}
+                    className={`w-full flex items-center gap-2 rounded-[10px] px-2.5 py-1.5 text-left cursor-pointer ${
+                      active
+                        ? 'bg-[var(--well)] shadow-[var(--carve)] text-[var(--k-accent)]'
+                        : 'hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)]'
+                    }`}
+                  >
                         <LinkSimple className="w-3.5 h-3.5 shrink-0 opacity-75" />
                         <span className="text-[12.5px] font-medium truncate text-[var(--k-ink-primary)]">
                           {cand.title}

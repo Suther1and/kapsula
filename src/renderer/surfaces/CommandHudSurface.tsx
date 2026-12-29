@@ -377,6 +377,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
   // Right-pane live editor state
   const [editorTitle, setEditorTitle] = useState('');
   const [editorLiveBody, setEditorLiveBody] = useState('');
+  const [hudTitleFocused, setHudTitleFocused] = useState(false);
   const [editorSaveState, setEditorSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
   const [hudPersistingSlow, setHudPersistingSlow] = useState(false);
   const hudSlowTimerRef = useRef<number | null>(null);
@@ -1543,6 +1544,21 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
       !(editorLiveBody || activeItem.mediaMeta?.transcript || '').trim()
   );
 
+  const isSingleTaskTitleDuplicate = useMemo(() => {
+    if (!activeItem || activeItem.dna === 'secret' || hudTitleFocused) return false;
+    const nonEmptyLines = editorLiveBody
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    if (nonEmptyLines.length !== 1) return false;
+    const taskMatch = /^[-*•]\s+(?:\\\[|\[)[ xX](?:\\\]|\])\s+(.+)$/.exec(nonEmptyLines[0]!);
+    if (!taskMatch) return false;
+    const norm = (s: string) => cleanInlineSyntax(s).replace(/\s+/g, ' ').trim().toLowerCase();
+    const titleNorm = norm(editorTitle);
+    const taskNorm = norm(taskMatch[1] ?? '');
+    return Boolean(titleNorm && taskNorm && titleNorm === taskNorm);
+  }, [activeItem, editorLiveBody, editorTitle, hudTitleFocused]);
+
   return (
     <div data-testid="command-hud" className="w-full h-full p-4 bg-transparent">
       {/* Hidden file picker for HUD inline images */}
@@ -1563,10 +1579,10 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
         }}
       />
 
-      {/* 100% Solid Opaque Outer HUD Shell (zero bleed-through from background windows) */}
-      <div className="w-full h-full flex flex-col rounded-2xl border border-[var(--k-border-strong)] bg-[var(--k-bg-canvas)] text-[var(--k-ink-primary)] shadow-[var(--k-shadow-hud)] overflow-hidden">
+      {/* 100% Solid Opaque Outer HUD Shell (zero bleed-through from background windows, clean shadow on transparent Electron frame) */}
+      <div className="w-full h-full flex flex-col rounded-[24px] bg-[var(--k-bg-canvas)] text-[var(--k-ink-primary)] shadow-[var(--k-shadow-hud),inset_0_1px_0_rgba(255,255,255,0.08)] overflow-hidden">
         {/* Top Bar: Symmetric 3-column grid keeps 5 Navigation Tabs dead-center */}
-        <div className="k-drag-region grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-2.5 border-b border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] shrink-0">
+        <div className="k-drag-region grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-4.5 py-3 bg-[var(--k-bg-surface-1)] border-b border-[var(--k-border-hairline)]/55 shrink-0">
           <div className="justify-self-start flex items-center gap-2 shrink-0">
             <KapsulaEmblem size={20} />
             <span className="text-[12.5px] font-semibold tracking-tight text-[var(--k-ink-primary)]">
@@ -1598,7 +1614,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                   void window.kapsula.closeHud();
                 });
               }}
-              className="k-interactive inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[11.5px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
+              className="k-pill-raised inline-flex items-center gap-1.5 h-7.5 px-2.5 rounded-[10px] text-[11.5px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
             >
               <ArrowSquareOut className="w-3.5 h-3.5" />
               {t('hud.windowBtn')}
@@ -1610,7 +1626,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                   void window.kapsula.closeHud();
                 });
               }}
-              className="k-interactive k-mono text-[10.5px] text-[var(--k-ink-muted)] px-1.5 py-0.5 rounded bg-[var(--k-bg-surface-2)] hover:text-[var(--k-ink-primary)] cursor-pointer"
+              className="k-well k-mono text-[10.5px] text-[var(--k-ink-muted)] h-7.5 px-2 rounded-[10px] hover:text-[var(--k-ink-primary)] cursor-pointer"
             >
               Esc
             </button>
@@ -1639,7 +1655,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                 className="absolute inset-0 flex overflow-hidden"
               >
                 {/* Left Column: cmdk wraps ONLY search input + results list */}
-                <div className="w-[310px] shrink-0 border-r border-[var(--k-border-hairline)] bg-[var(--k-bg-canvas)] flex flex-col overflow-hidden">
+                <div className="w-[314px] shrink-0 bg-[var(--k-bg-canvas)] flex flex-col overflow-hidden">
                   <Command
                     shouldFilter={false}
                     value={selectedValue}
@@ -1698,7 +1714,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                     }}
                     className="flex-1 min-h-0 flex flex-col overflow-hidden"
                   >
-                    <div className="flex items-center gap-2 px-3.5 h-11 border-b border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] shrink-0">
+                    <div className="k-well mx-2.5 mt-2.5 mb-1.5 flex items-center gap-2 px-3 h-10 rounded-[13px] shrink-0">
                       <LiveIcon
                         icon={SearchIcon}
                         size={16}
@@ -1723,7 +1739,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                         WebkitMaskImage:
                           'linear-gradient(to bottom, #000 calc(100% - 14px), transparent 100%)',
                       }}
-                      className="flex-1 min-h-0 overflow-y-auto px-2 pt-2 pb-4 flex flex-col gap-1 bg-[var(--k-bg-canvas)]"
+                      className="flex-1 min-h-0 overflow-y-auto px-2.5 pt-1.5 pb-4 flex flex-col gap-1 bg-[var(--k-bg-canvas)]"
                     >
                       {items.length > 0 ? (
                         <Command.Group
@@ -1742,7 +1758,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                                     ? 'top 115ms cubic-bezier(0.22, 1, 0.36, 1), height 115ms cubic-bezier(0.22, 1, 0.36, 1)'
                                     : 'none',
                                 }}
-                                className="pointer-events-none absolute left-0 right-0 z-0 rounded-xl bg-[var(--k-accent-soft)] border border-[var(--k-accent)]/20"
+                                className="k-well pointer-events-none absolute left-0 right-0 z-0 rounded-[12px]"
                               />
                             ) : null}
                             {items.slice(0, 35).map((item) => {
@@ -1835,7 +1851,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                   </Command>
 
                   {/* Docked Quick Actions Footer (100% solid opaque surface) */}
-                  <div className="shrink-0 border-t border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] p-2 flex flex-col gap-0.5">
+                  <div className="shrink-0 bg-[var(--k-bg-surface-1)]/70 p-2.5 flex flex-col gap-0.5">
                     <div className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
                       {t('hud.actionsHeading')}
                     </div>
@@ -1847,11 +1863,11 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                           void window.kapsula.closeHud();
                         });
                       }}
-                      className="k-interactive flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-[12px] text-[var(--k-ink-primary)] hover:bg-[var(--k-accent-soft)] hover:text-[var(--k-accent)] text-left cursor-pointer"
+                      className="k-interactive flex items-center gap-2 rounded-[11px] px-2.5 py-1.5 text-[12px] text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-3)]/70 text-left cursor-pointer"
                     >
                       <NotePencil
                         weight="duotone"
-                        className="w-3.5 h-3.5 text-[var(--k-ink-secondary)] shrink-0"
+                        className="w-3.5 h-3.5 text-[var(--k-accent)] shrink-0"
                       />
                       <span>{t('hud.newNoteInEditor')}</span>
                     </button>
@@ -1862,7 +1878,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                         toast.success(t('workspace.toast.pastedClipboard'));
                         await loadHudData(search);
                       }}
-                      className="k-interactive flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-[12px] text-[var(--k-ink-primary)] hover:bg-[var(--k-accent-soft)] hover:text-[var(--k-accent)] text-left cursor-pointer"
+                      className="k-interactive flex items-center gap-2 rounded-[11px] px-2.5 py-1.5 text-[12px] text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-3)]/70 text-left cursor-pointer"
                     >
                       <ClipboardText
                         weight="duotone"
@@ -1886,17 +1902,17 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                     e.preventDefault();
                     void hudInsertImagesRef.current(files);
                   }}
-                  className="flex-1 min-w-0 bg-[var(--k-bg-surface-1)] flex flex-col overflow-hidden"
+                  className="flex-1 min-w-0 bg-[var(--k-bg-surface-1)] shadow-[inset_1px_0_0_rgba(255,255,255,0.04)] flex flex-col overflow-hidden"
                 >
                   {activeItem ? (
                     activeItem.dna === 'secret' ? (
-                      <div className="flex-1 min-h-0 flex flex-col justify-between p-4 overflow-y-auto">
+                      <div className="flex-1 min-h-0 flex flex-col justify-between p-4.5 overflow-y-auto">
                         <div className="flex flex-col gap-3">
                           <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--k-ink-muted)]">
-                            <span className="px-2 py-0.5 rounded-full bg-[var(--k-bg-surface-2)] font-medium">
+                            <span className="k-well px-2.5 py-0.5 rounded-full font-medium">
                               {getDnaHumanLabel(activeItem, locale)}
                             </span>
-                            <span>
+                            <span className="k-tabular">
                               {formatRelativeDate(
                                 activeItem.contentUpdatedAt || activeItem.createdAt,
                                 locale
@@ -1911,9 +1927,9 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                           {isVaultLocked ? (
                             <div
                               data-testid="hud-search-secret-locked"
-                              className="flex flex-col items-start gap-3 rounded-xl border border-[var(--k-border-strong)] bg-[var(--k-bg-surface-2)] p-4"
+                              className="flex flex-col items-start gap-3 rounded-[18px] bg-[image:var(--face)] shadow-[var(--rise)] p-4.5"
                             >
-                              <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--k-ink-primary)]">
+                              <div className="flex items-center gap-2 text-[13px] font-semibold text-[var(--k-ink-primary)]">
                                 <LockKey weight="fill" className="w-4 h-4 text-[var(--k-amber)] shrink-0" />
                                 <span>{t('hud.vaultLockedHeading')}</span>
                               </div>
@@ -1923,16 +1939,19 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                               <button
                                 type="button"
                                 onClick={() => setTab('vault')}
-                                className="k-interactive h-8 px-3 rounded-lg bg-[var(--k-accent)] hover:bg-[var(--k-accent-hover)] text-[var(--k-ink-on-accent)] text-[12px] font-medium cursor-pointer"
+                                className="k-cta-primary h-8.5 px-4 text-[12px] font-semibold cursor-pointer"
                               >
                                 {t('vault.unlockButton')}
                               </button>
                             </div>
                           ) : (
-                            <div className="flex flex-col gap-3 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-3.5">
+                            <div
+                              style={{ background: 'var(--k-secret-bg)' }}
+                              className="flex flex-col gap-3 rounded-[18px] shadow-[var(--rise)] p-4"
+                            >
                               <div className="flex items-center gap-2 text-[12.5px] text-[var(--k-emerald)]">
                                 <ShieldCheck weight="fill" className="w-4 h-4 shrink-0" />
-                                <span>
+                                <span className="k-tabular">
                                   {activeItem.secretMeta?.kind === 'bank_card'
                                     ? [
                                         activeItem.secretMeta.loginHint || t('vault.type.bank_card'),
@@ -1948,19 +1967,19 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                           )}
                         </div>
 
-                        <div className="pt-3 mt-3 border-t border-[var(--k-border-hairline)] flex flex-wrap items-center justify-between gap-2">
+                        <div className="px-4 py-2.5 min-h-[52px] mt-3 border-t border-[var(--k-border-hairline)]/55 flex items-center justify-between gap-2 shrink-0">
                           <button
                             type="button"
                             onClick={() => {
                               void window.kapsula.focusVaultItem(activeItem.id);
                               void window.kapsula.closeHud();
                             }}
-                            className="k-interactive h-8 px-3 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12px] font-medium cursor-pointer"
+                            className="k-cta-primary inline-flex items-center justify-center h-8 px-4 text-[12px] font-semibold leading-none whitespace-nowrap cursor-pointer"
                           >
                             {t('hud.openInVault')}
                           </button>
-                          <span className="inline-flex items-center gap-1 text-[11px] text-[var(--k-ink-muted)]">
-                            <KeyReturn className="w-3 h-3" /> {t('hud.enterToOpen')}
+                          <span className="inline-flex items-center gap-1 h-8 leading-none text-[11px] text-[var(--k-ink-muted)] whitespace-nowrap">
+                            <KeyReturn className="w-3 h-3 shrink-0" /> {t('hud.enterToOpen')}
                           </span>
                         </div>
                       </div>
@@ -1968,8 +1987,8 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                       /* Live Rich TipTap Editor for ALL Non-Secret Items */
                       <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
                         {/* Top Compact Meta + Mini Formatting Toolbar */}
-                        <div className="px-4 py-2 border-b border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] flex items-center justify-between gap-2 shrink-0">
-                          <div className="inline-flex items-center gap-0.5 rounded-lg bg-[var(--k-bg-surface-2)] p-0.5 border border-[var(--k-border-hairline)]">
+                        <div className="px-4 py-2.5 border-b border-[var(--k-border-hairline)]/50 bg-[var(--k-bg-surface-1)] flex items-center justify-between gap-2 shrink-0">
+                          <div className="k-well inline-flex items-center gap-0.5 rounded-[11px] p-[3px]">
                             <button
                               type="button"
                               title={t('hud.headingBtn')}
@@ -1978,10 +1997,10 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                               onClick={() =>
                                 hudEditor?.chain().focus().toggleHeading({ level: 2 }).run()
                               }
-                              className={`k-interactive inline-flex items-center justify-center w-6.5 h-6 rounded-md cursor-pointer ${
+                              className={`k-interactive inline-flex items-center justify-center w-6.5 h-6 rounded-[8px] cursor-pointer ${
                                 hudToolbarState?.h2
-                                  ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
-                                  : 'text-[var(--k-ink-secondary)] hover:bg-[var(--k-bg-surface-3)] hover:text-[var(--k-ink-primary)]'
+                                  ? 'k-raised-tab text-[var(--k-accent)]'
+                                  : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
                               }`}
                             >
                               <TextHTwo
@@ -1995,10 +2014,10 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                               aria-label={t('hud.listShort')}
                               onMouseDown={(e) => e.preventDefault()}
                               onClick={() => hudEditor?.chain().focus().toggleBulletList().run()}
-                              className={`k-interactive inline-flex items-center justify-center w-6.5 h-6 rounded-md cursor-pointer ${
+                              className={`k-interactive inline-flex items-center justify-center w-6.5 h-6 rounded-[8px] cursor-pointer ${
                                 hudToolbarState?.bullet
-                                  ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
-                                  : 'text-[var(--k-ink-secondary)] hover:bg-[var(--k-bg-surface-3)] hover:text-[var(--k-ink-primary)]'
+                                  ? 'k-raised-tab text-[var(--k-accent)]'
+                                  : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
                               }`}
                             >
                               <ListBullets
@@ -2012,10 +2031,10 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                               aria-label={t('hud.checklist')}
                               onMouseDown={(e) => e.preventDefault()}
                               onClick={() => hudEditor?.chain().focus().toggleTaskList().run()}
-                              className={`k-interactive inline-flex items-center justify-center w-6.5 h-6 rounded-md cursor-pointer ${
+                              className={`k-interactive inline-flex items-center justify-center w-6.5 h-6 rounded-[8px] cursor-pointer ${
                                 hudToolbarState?.task
-                                  ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
-                                  : 'text-[var(--k-ink-secondary)] hover:bg-[var(--k-bg-surface-3)] hover:text-[var(--k-ink-primary)]'
+                                  ? 'k-raised-tab text-[var(--k-accent)]'
+                                  : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
                               }`}
                             >
                               <CheckSquare
@@ -2038,7 +2057,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                                 window.addEventListener('focus', resetAfterFocus, { once: true });
                                 hudImageInputRef.current?.click();
                               }}
-                              className="k-interactive inline-flex items-center justify-center w-6.5 h-6 rounded-md text-[var(--k-ink-secondary)] hover:bg-[var(--k-bg-surface-3)] hover:text-[var(--k-accent)] cursor-pointer disabled:opacity-50"
+                              className="k-interactive inline-flex items-center justify-center w-6.5 h-6 rounded-[8px] text-[var(--k-ink-secondary)] hover:text-[var(--k-accent)] cursor-pointer disabled:opacity-50"
                             >
                               {hudInsertingImage ? (
                                 <CircleNotch weight="bold" className="w-3.5 h-3.5 animate-spin" />
@@ -2054,7 +2073,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                               disabled={!hudToolbarState?.canUndo}
                               onMouseDown={(e) => e.preventDefault()}
                               onClick={() => hudEditor?.chain().focus().undo().run()}
-                              className="k-interactive inline-flex items-center justify-center w-6.5 h-6 rounded-md text-[var(--k-ink-secondary)] hover:bg-[var(--k-bg-surface-3)] hover:text-[var(--k-ink-primary)] cursor-pointer disabled:opacity-35"
+                              className="k-interactive inline-flex items-center justify-center w-6.5 h-6 rounded-[8px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer disabled:opacity-35"
                             >
                               <ArrowUUpLeft className="w-3.5 h-3.5" />
                             </button>
@@ -2065,7 +2084,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                               disabled={!hudToolbarState?.canRedo}
                               onMouseDown={(e) => e.preventDefault()}
                               onClick={() => hudEditor?.chain().focus().redo().run()}
-                              className="k-interactive inline-flex items-center justify-center w-6.5 h-6 rounded-md text-[var(--k-ink-secondary)] hover:bg-[var(--k-bg-surface-3)] hover:text-[var(--k-ink-primary)] cursor-pointer disabled:opacity-35"
+                              className="k-interactive inline-flex items-center justify-center w-6.5 h-6 rounded-[8px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer disabled:opacity-35"
                             >
                               <ArrowUUpRight className="w-3.5 h-3.5" />
                             </button>
@@ -2074,12 +2093,12 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                           <div className="flex items-center gap-2 text-[11px] text-[var(--k-ink-muted)] shrink-0">
                             <span
                               data-testid="hud-editor-save-state"
-                              className={`px-2 py-0.5 rounded-full font-medium k-tabular ${
+                              className={`inline-flex items-center h-6 px-2.5 rounded-full leading-none whitespace-nowrap font-medium k-tabular ${
                                 editorSaveState === 'error'
                                   ? 'bg-[var(--k-danger-soft)] text-[var(--k-danger)]'
                                   : editorSaveState === 'saving' && hudPersistingSlow
                                     ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
-                                    : 'bg-[var(--k-bg-surface-2)] text-[var(--k-ink-muted)]'
+                                    : 'k-well text-[var(--k-ink-muted)]'
                               }`}
                             >
                               {editorSaveState === 'error'
@@ -2088,7 +2107,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                                   ? t('common.saving')
                                   : t('common.saved')}
                             </span>
-                            <span className="hidden sm:inline">
+                            <span className="hidden sm:inline-flex items-center h-6 leading-none whitespace-nowrap">
                               {formatRelativeDate(
                                 activeItem.contentUpdatedAt || activeItem.createdAt,
                                 locale
@@ -2099,63 +2118,33 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
 
                         {/* Scrollable Live Document Canvas */}
                         <div className="flex-1 min-h-0 overflow-y-auto px-4 pt-3 pb-7 flex flex-col gap-2.5 bg-[var(--k-bg-surface-1)]">
-                          {/* Borderless Editable Title */}
-                          <textarea
-                            ref={hudTitleRef}
-                            rows={1}
-                            data-testid="hud-editor-title"
-                            value={editorTitle}
-                            onChange={(e) => handleHudTitleChange(e.target.value)}
-                            onPaste={(e) => {
-                      const files = extractImageFilesFromDataTransfer(e.clipboardData);
-                      if (files.length === 0) return;
-                      e.preventDefault();
-                      void (async () => {
-                        setSavingCapture(true);
-                        try {
-                          let savedCount = 0;
-                          for (const file of files) {
-                            const bytes = await readFileAsBytes(
-                              file,
-                              MAX_UPLOAD_IMAGE_OR_DOC_BYTES,
-                              t('error.readImageFailed'),
-                              locale
-                            );
-                            if (bytes.byteLength === 0) continue;
-                            await window.kapsula.capture({
-                              imageBytes: bytes,
-                              text: draftText.trim() || undefined,
-                              orbitOverride: draftOrbit || undefined,
-                              source: 'hud',
-                            });
-                            savedCount += 1;
-                          }
-                          if (savedCount > 0) {
-                            setDraftText('');
-                            setDismissedEventText(null);
-                            toast.success(
-                              savedCount === 1
-                                ? t('hud.photoAddedOne')
-                                : t('hud.photoAddedMany', { count: savedCount })
-                            );
-                            await loadHudData(search);
-                          }
-                        } catch (err) {
-                          toast.error(friendlyErrorMessage(err, t('error.insertImageFailed'), locale));
-                        } finally {
-                          setSavingCapture(false);
-                        }
-                      })();
-                    }}
-                    onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
+                          {/* Borderless Editable Title (hidden when duplicating a single standalone task line) */}
+                          {!isSingleTaskTitleDuplicate ? (
+                            <textarea
+                              ref={hudTitleRef}
+                              rows={1}
+                              data-testid="hud-editor-title"
+                              value={editorTitle}
+                              onFocus={() => setHudTitleFocused(true)}
+                              onBlur={() => setHudTitleFocused(false)}
+                              onChange={(e) => handleHudTitleChange(e.target.value)}
+                              onPaste={(e) => {
+                                if (!activeItem || activeItem.dna === 'secret' || !hudEditor) return;
+                                const files = extractImageFilesFromDataTransfer(e.clipboardData);
+                                if (files.length === 0) return;
                                 e.preventDefault();
-                                hudEditor?.commands.focus();
-                              }
-                            }}
-                            placeholder={t('hud.titlePlaceholder')}
-                            className="w-full resize-none overflow-hidden bg-transparent border-none outline-none text-[16px] font-semibold tracking-[-0.004em] leading-snug text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] k-selectable shrink-0"
-                          />
+                                void hudInsertImagesRef.current(files);
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  hudEditor?.commands.focus();
+                                }
+                              }}
+                              placeholder={t('hud.titlePlaceholder')}
+                              className="w-full resize-none overflow-hidden bg-transparent border-none outline-none text-[16px] font-semibold tracking-[-0.004em] leading-snug text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] k-selectable shrink-0"
+                            />
+                          ) : null}
 
                           {/* Voice Audio Player + AI Transcribe CTA when empty */}
                           {activeItem.dna === 'voice' && activeItem.mediaPath ? (
@@ -2168,7 +2157,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                                 compact
                               />
                               {activeVoiceEmptyTranscript ? (
-                                <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--k-accent)]/25 bg-[var(--k-accent-soft)] px-3 py-2">
+                                <div className="k-well flex items-center justify-between gap-2 rounded-[13px] bg-[var(--k-accent-soft)] px-3 py-2">
                                   <span className="text-[11.5px] text-[var(--k-ink-secondary)]">
                                     {t('hud.audioNotTranscribed')}
                                   </span>
@@ -2177,7 +2166,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                                     data-testid="hud-voice-transcribe-btn"
                                     disabled={hudTranscribingId === activeItem.id}
                                     onClick={() => void handleHudTranscribeVoice(activeItem)}
-                                    className="k-interactive inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[11.5px] font-medium cursor-pointer disabled:opacity-65 shrink-0"
+                                    className="k-pill-raised inline-flex items-center gap-1.5 h-7.5 px-3 rounded-[10px] text-[var(--k-accent)] text-[11.5px] font-medium cursor-pointer disabled:opacity-65 shrink-0"
                                   >
                                     {hudTranscribingId === activeItem.id ? (
                                       <CircleNotch
@@ -2204,7 +2193,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                             <button
                               type="button"
                               onClick={() => setHudLightboxItem(activeItem)}
-                              className="rounded-xl overflow-hidden border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] max-h-[140px] shrink-0 cursor-zoom-in block w-full"
+                              className="k-well rounded-[14px] overflow-hidden max-h-[140px] shrink-0 cursor-zoom-in block w-full"
                             >
                               <img
                                 src={
@@ -2219,7 +2208,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
 
                           {/* External URL Bar for Links */}
                           {activeItem.url ? (
-                            <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-2.5 py-1.5 shrink-0">
+                            <div className="k-well flex items-center justify-between gap-2 rounded-[11px] px-3 py-1.5 shrink-0">
                               <span className="inline-flex items-center gap-1.5 min-w-0 text-[11.5px] text-[var(--k-ink-secondary)] truncate">
                                 <LinkSimple className="w-3.5 h-3.5 text-[var(--k-accent)] shrink-0" />
                                 <span className="truncate">{activeItem.url}</span>
@@ -2227,7 +2216,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                               <button
                                 type="button"
                                 onClick={() => void window.kapsula.openExternal(activeItem.url!)}
-                                className="k-interactive shrink-0 inline-flex items-center gap-1 h-6 px-2 rounded-md bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] text-[11px] font-medium text-[var(--k-ink-primary)] hover:text-[var(--k-accent)] cursor-pointer"
+                                className="k-pill-raised shrink-0 inline-flex items-center gap-1 h-6.5 px-2.5 rounded-[8px] text-[11px] font-medium text-[var(--k-ink-primary)] hover:text-[var(--k-accent)] cursor-pointer"
                               >
                                 <ArrowSquareOut className="w-3 h-3" />
                                 <span>{t('hud.goBtn')}</span>
@@ -2240,7 +2229,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                           activeItem.summary &&
                           activeItem.summary.trim() !== (activeItem.title || '').trim() &&
                           activeItem.dna !== 'note' ? (
-                            <div className="rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-2.5 py-2 text-[12px] text-[var(--k-ink-secondary)] leading-relaxed shrink-0">
+                            <div className="k-well rounded-[11px] px-3 py-2 text-[12px] text-[var(--k-ink-secondary)] leading-relaxed shrink-0">
                               {cleanInlineSyntax(activeItem.summary)}
                             </div>
                           ) : null}
@@ -2266,8 +2255,8 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                         </div>
 
                         {/* Bottom Action Footer (100% solid opaque) */}
-                        <div className="px-4 py-2.5 border-t border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] flex flex-wrap items-center justify-between gap-2 shrink-0">
-                          <div className="flex items-center gap-1.5">
+                        <div className="px-4 py-2.5 min-h-[52px] border-t border-[var(--k-border-hairline)]/50 bg-[var(--k-bg-surface-1)] flex items-center justify-between gap-2 shrink-0">
+                          <div className="flex items-center gap-2 shrink-0">
                             <button
                               type="button"
                               onClick={() => {
@@ -2276,22 +2265,25 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                                   void window.kapsula.closeHud();
                                 });
                               }}
-                              className="k-interactive h-7.5 px-3 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12px] font-medium cursor-pointer"
+                              className="k-cta-primary inline-flex items-center justify-center h-8 px-4 text-[12px] font-semibold leading-none whitespace-nowrap cursor-pointer"
                             >
                               {t('common.open')}
                             </button>
                             <button
                               type="button"
                               onClick={() => void handleHudPasteBack(activeItem)}
-                              className="k-interactive h-7.5 px-3 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[12px] text-[var(--k-ink-primary)] hover:border-[var(--k-border-strong)] cursor-pointer"
+                              className="k-pill-raised inline-flex items-center justify-center h-8 px-3 rounded-[10px] text-[12px] font-medium leading-none whitespace-nowrap text-[var(--k-ink-primary)] cursor-pointer"
                             >
                               {t('hud.pasteToActiveWindow')}
                             </button>
                           </div>
-                          <span className="inline-flex items-center gap-1 text-[10.5px] text-[var(--k-ink-muted)]">
-                            <KeyReturn className="w-3 h-3" /> {t('hud.tabEditHint')}{' '}
-                            {isMacPlatform(window.kapsula?.platform) ? '⌘+Enter' : 'Ctrl+Enter'} —{' '}
-                            {t('hud.pasteWord')}
+                          <span className="inline-flex items-center gap-1 h-8 leading-none text-[10.5px] text-[var(--k-ink-muted)] whitespace-nowrap truncate min-w-0">
+                            <KeyReturn className="w-3 h-3 shrink-0" />
+                            <span className="truncate">
+                              {t('hud.tabEditHint')}{' '}
+                              {isMacPlatform(window.kapsula?.platform) ? '⌘+Enter' : 'Ctrl+Enter'} —{' '}
+                              {t('hud.pasteWord')}
+                            </span>
                           </span>
                         </div>
                       </div>
@@ -2442,12 +2434,12 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                       }
                     }}
                     placeholder={t('hud.capturePlaceholder')}
-                    className="k-selectable flex-1 min-h-[160px] w-full resize-none rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] p-3.5 text-[13.5px] leading-relaxed text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] outline-none focus:border-[var(--k-border-focus)]"
+                    className="k-well k-selectable flex-1 min-h-[160px] w-full resize-none rounded-[16px] p-4 text-[13.5px] leading-relaxed text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] outline-none"
                   />
                 )}
 
                 {activeParsedEvent ? (
-                  <div className="flex items-center gap-2 rounded-xl border border-[var(--k-accent)]/30 bg-[var(--k-accent-soft)] px-3 py-2 text-[12px] text-[var(--k-ink-primary)]">
+                  <div className="k-well flex items-center gap-2 rounded-[13px] bg-[var(--k-accent-soft)] px-3.5 py-2 text-[12px] text-[var(--k-ink-primary)]">
                     <CalendarBlank weight="fill" className="w-4 h-4 text-[var(--k-accent)] shrink-0" />
                     <span className="truncate">
                       {t('hud.calendarWillAdd')} <strong>{activeParsedEvent.label}</strong>
@@ -2464,11 +2456,11 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                 ) : null}
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => setRecordingVoice((v) => !v)}
-                      className="k-interactive inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[12px] text-[var(--k-ink-primary)] hover:border-[var(--k-border-strong)] cursor-pointer"
+                      className="k-pill-raised inline-flex items-center gap-1.5 h-8.5 px-3 rounded-[11px] text-[12px] font-medium text-[var(--k-ink-primary)] cursor-pointer"
                     >
                       <Microphone weight="duotone" className="w-3.5 h-3.5 text-[var(--k-accent)]" />
                       {t('hud.recordVoice')}
@@ -2485,7 +2477,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                           toast.error(friendlyErrorMessage(err, t('hud.screenshotFailed'), locale));
                         }
                       }}
-                      className="k-interactive inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[12px] text-[var(--k-ink-primary)] hover:border-[var(--k-border-strong)] cursor-pointer"
+                      className="k-pill-raised inline-flex items-center gap-1.5 h-8.5 px-3 rounded-[11px] text-[12px] font-medium text-[var(--k-ink-primary)] cursor-pointer"
                     >
                       <Camera weight="duotone" className="w-3.5 h-3.5 text-[var(--k-accent)]" />
                       {t('hud.screenShotBtn')}
@@ -2501,7 +2493,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                           toast.success(t('hud.clipboardSaved'));
                           await loadHudData(search);
                         }}
-                        className="k-interactive inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[12px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
+                        className="k-pill-raised inline-flex items-center gap-1.5 h-8.5 px-3 rounded-[11px] text-[12px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
                       >
                         <ClipboardText className="w-3.5 h-3.5" />
                         {t('hud.pasteClipboardBtn')}
@@ -2514,7 +2506,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                     title={t('composer.enterHint')}
                     disabled={!draftText.trim() || savingCapture}
                     onClick={() => void handleSaveCapture()}
-                    className="k-interactive inline-flex items-center gap-1.5 h-8 px-4 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12.5px] font-medium disabled:bg-[var(--k-bg-surface-3)] disabled:text-[var(--k-ink-muted)] disabled:hover:bg-[var(--k-bg-surface-3)] disabled:opacity-100 disabled:cursor-default cursor-pointer"
+                    className="k-cta-primary inline-flex items-center gap-1.5 h-8.5 px-4 text-[12.5px] font-semibold disabled:opacity-45 disabled:shadow-none disabled:cursor-default cursor-pointer"
                   >
                     <PaperPlaneTilt weight="fill" className="w-3.5 h-3.5" />
                     {t('hud.saveShortcutBtn', { shortcut: 'Enter' })}
@@ -2541,12 +2533,12 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                 {isVaultLocked ? (
                   <form
                     onSubmit={handleUnlockPin}
-                    className="my-auto mx-auto w-full max-w-[340px] rounded-2xl border border-[var(--k-border-strong)] bg-[var(--k-bg-surface-1)] p-5 flex flex-col gap-3 text-center"
+                    className="my-auto mx-auto w-full max-w-[348px] rounded-[22px] bg-[image:var(--face)] shadow-[var(--rise)] p-6 flex flex-col gap-3 text-center"
                   >
-                    <div className="w-10 h-10 rounded-full bg-[var(--k-emerald-soft)] text-[var(--k-emerald)] flex items-center justify-center mx-auto">
-                      <LockKey weight="fill" className="w-5 h-5" />
+                    <div className="k-well w-12 h-12 rounded-2xl text-[var(--k-emerald)] flex items-center justify-center mx-auto">
+                      <LockKey weight="duotone" className="w-6 h-6" />
                     </div>
-                    <div className="text-[14px] font-semibold">{t('hud.vaultPinTitle')}</div>
+                    <div className="text-[14.5px] font-semibold">{t('hud.vaultPinTitle')}</div>
                     <div className="text-[12px] text-[var(--k-ink-secondary)]">
                       {t('hud.vaultPinSub')}
                     </div>
@@ -2556,7 +2548,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                       onChange={(e) => setPinInput(e.target.value)}
                       placeholder={t('hud.pinPlaceholder')}
                       autoFocus
-                      className="h-9 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-3 text-center k-mono text-[14px] outline-none focus:border-[var(--k-border-focus)]"
+                      className="k-well h-10 rounded-[12px] px-3 text-center k-mono text-[14px] outline-none"
                     />
                     {pinError ? (
                       <div className="text-[11.5px] text-[var(--k-danger)]">{pinError}</div>
@@ -2564,7 +2556,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                     <button
                       type="submit"
                       disabled={unlockingPin || unlockingBiometric || !pinInput.trim()}
-                      className="k-interactive h-9 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12.5px] font-medium cursor-pointer disabled:bg-[var(--k-bg-surface-3)] disabled:text-[var(--k-ink-muted)] disabled:hover:bg-[var(--k-bg-surface-3)] disabled:opacity-100 disabled:cursor-default"
+                      className="k-cta-primary h-9.5 text-[12.5px] font-semibold cursor-pointer disabled:opacity-45 disabled:shadow-none disabled:cursor-default"
                     >
                       {t('vault.unlockButton')}
                     </button>
@@ -2574,7 +2566,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                         data-testid="hud-unlock-biometric-btn"
                         disabled={unlockingBiometric || unlockingPin}
                         onClick={() => void handleUnlockBiometric()}
-                        className="k-interactive h-9 rounded-lg border border-[var(--k-border-strong)] bg-[var(--k-bg-surface-2)] hover:bg-[var(--k-bg-surface-3)] text-[var(--k-ink-primary)] text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        className="k-pill-raised h-9.5 rounded-full text-[var(--k-ink-primary)] text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                       >
                         <Fingerprint className="w-4 h-4 text-[var(--k-accent)] shrink-0" />
                         <span>
@@ -2593,7 +2585,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                   </div>
                 ) : (
                   <div className="flex flex-col gap-2.5">
-                    <div className="flex items-center gap-2 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] px-3 h-8 focus-within:border-[var(--k-border-focus)]">
+                    <div className="k-well flex items-center gap-2 rounded-[12px] px-3.5 h-9">
                       <MagnifyingGlass className="w-3.5 h-3.5 text-[var(--k-ink-muted)] shrink-0" />
                       <input
                         type="text"
@@ -2604,7 +2596,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                         className="flex-1 min-w-0 bg-transparent border-none outline-none text-[12.5px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)]"
                       />
                     </div>
-                    <div className="text-[11.5px] text-[var(--k-ink-muted)] flex items-center justify-between">
+                    <div className="k-tabular text-[11.5px] text-[var(--k-ink-muted)] flex items-center justify-between px-0.5">
                       <span>
                         {settings.clipboardAutoWipeSeconds > 0
                           ? t('hud.vaultQuickCopyWipe', { seconds: settings.clipboardAutoWipeSeconds })
@@ -2629,7 +2621,8 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                       return (
                         <div
                           key={sec.id}
-                          className="flex items-center justify-between gap-3 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] px-3.5 py-2.5"
+                          style={{ background: 'var(--k-secret-bg)' }}
+                          className="flex items-center justify-between gap-3 rounded-[16px] shadow-[var(--rise)] px-4 py-3"
                         >
                           <button
                             type="button"
@@ -2639,10 +2632,10 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                             }}
                             className="min-w-0 flex-1 text-left cursor-pointer group/sec"
                           >
-                            <div className="text-[13px] font-medium truncate text-[var(--k-ink-primary)] group-hover/sec:text-[var(--k-accent)] transition-colors duration-120">
+                            <div className="text-[13px] font-semibold truncate text-[var(--k-ink-primary)] group-hover/sec:text-[var(--k-accent)] transition-colors duration-120">
                               {sec.title}
                             </div>
-                            <div className="k-mono text-[11px] text-[var(--k-ink-muted)] truncate">
+                            <div className="k-mono k-tabular text-[11px] text-[var(--k-ink-muted)] truncate mt-0.5">
                               {subtitle}
                             </div>
                           </button>
@@ -2697,12 +2690,12 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                     value={todayQuickTask}
                     onChange={(e) => setTodayQuickTask(e.target.value)}
                     placeholder={t('hud.quickTaskPlaceholder')}
-                    className="flex-1 h-9 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] px-3 text-[13px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] outline-none focus:border-[var(--k-border-focus)]"
+                    className="k-well flex-1 h-9.5 rounded-[13px] px-3.5 text-[13px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] outline-none"
                   />
                   <button
                     type="submit"
                     disabled={!todayQuickTask.trim()}
-                    className="k-interactive h-9 px-3 rounded-xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12px] font-medium inline-flex items-center gap-1 cursor-pointer disabled:bg-[var(--k-bg-surface-3)] disabled:text-[var(--k-ink-muted)] disabled:hover:bg-[var(--k-bg-surface-3)] disabled:opacity-100 disabled:cursor-default"
+                    className="k-cta-primary h-9.5 px-4 text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-45 disabled:shadow-none disabled:cursor-default"
                   >
                     <Plus weight="bold" className="w-3.5 h-3.5" />
                     {t('common.add')}
@@ -2711,7 +2704,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
 
                 {todayScheduleEntries.length > 0 ? (
                   <div className="flex flex-col gap-1.5">
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)] px-0.5">
                       {t('hud.eventsToday')}
                     </div>
                     {todayScheduleEntries.map((ev) => (
@@ -2725,7 +2718,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                           }
                           void window.kapsula.closeHud();
                         }}
-                        className="k-interactive hover:border-[var(--k-border-strong)] cursor-pointer flex items-center justify-between gap-2 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] px-3 py-2"
+                        className="k-card-surface !rounded-[14px] cursor-pointer flex items-center justify-between gap-2 px-3.5 py-2.5"
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <span
@@ -2734,7 +2727,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                           />
                           <span className="text-[12.5px] font-medium truncate">{ev.title}</span>
                         </div>
-                        <span className="k-mono text-[11px] text-[var(--k-ink-muted)] shrink-0">
+                        <span className="k-mono k-tabular text-[11px] text-[var(--k-ink-muted)] shrink-0">
                           {ev.allDay
                             ? t('common.allDay')
                             : new Date(ev.startAt).toLocaleTimeString(dateLocale, {
@@ -2748,11 +2741,11 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                 ) : null}
 
                 <div className="flex flex-col gap-1.5">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
+                  <div className="k-tabular text-[11px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)] px-0.5">
                     {t('hud.openTasksCount', { count: openTasks.length })}
                   </div>
                   {openTasks.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-[var(--k-border-hairline)] p-4 text-center text-[12.5px] text-[var(--k-ink-muted)] flex items-center justify-center gap-2">
+                    <div className="k-well rounded-[14px] p-5 text-center text-[12.5px] text-[var(--k-ink-muted)] flex items-center justify-center gap-2">
                       <CheckCircle className="w-4 h-4 text-[var(--k-emerald)]" />
                       {t('hud.allTasksDone')}
                     </div>
@@ -2760,7 +2753,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                     openTasks.map((taskItem) => (
                       <div
                         key={taskItem.id}
-                        className="flex items-center gap-2.5 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] px-3 py-2"
+                        className="flex items-center gap-2.5 rounded-[14px] bg-[image:var(--face)] shadow-[var(--rise)] px-3.5 py-2.5"
                       >
                         <AnimatedCheckbox
                           size="sm"
@@ -2827,12 +2820,12 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                 }
                 className="absolute inset-0 p-4 flex flex-col gap-3 overflow-y-auto bg-[var(--k-bg-canvas)]"
               >
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] px-3.5 py-2.5">
+                <div className="flex items-center justify-between gap-3 rounded-[16px] bg-[image:var(--face)] shadow-[var(--rise)] px-4 py-3">
                   <div className="min-w-0">
-                    <div className="text-[12px] font-medium text-[var(--k-ink-primary)]">
+                    <div className="text-[12px] font-semibold text-[var(--k-ink-primary)]">
                       {t('hud.currentClipboard')}
                     </div>
-                    <div className="text-[11.5px] text-[var(--k-ink-muted)] truncate">
+                    <div className="text-[11.5px] text-[var(--k-ink-muted)] truncate mt-0.5">
                       {clipPreview.hasImage
                         ? t('hud.clipboardHasImage')
                         : clipPreview.text
@@ -2851,23 +2844,23 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                         toast.info(t('hud.clipboardNothingNew'));
                       }
                     }}
-                    className="k-interactive shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[var(--k-accent-soft)] text-[var(--k-accent)] text-[12px] font-medium cursor-pointer"
+                    className="k-pill-raised shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-[11px] text-[var(--k-accent)] text-[12px] font-medium cursor-pointer"
                   >
                     <Sparkle weight="fill" className="w-3.5 h-3.5" />
                     {t('hud.saveClipboardBtn')}
                   </button>
                 </div>
 
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
+                <div className="k-tabular text-[11px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)] px-0.5">
                   {t('hud.pinnedCount', { count: pinnedItems.length })}
                 </div>
 
                 {pinnedItems.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-[var(--k-border-hairline)] p-5 text-center text-[12.5px] text-[var(--k-ink-muted)]">
+                  <div className="k-well rounded-[16px] p-5 text-center text-[12.5px] text-[var(--k-ink-muted)]">
                     {t('hud.pinnedHint')}
                   </div>
                 ) : (
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-2.5">
                     {pinnedItems.map((item) => {
                       const orb = orbits.find((o) => o.id === item.orbit);
                       return (
@@ -2878,7 +2871,7 @@ export const CommandHudSurface: React.FC<CommandHudSurfaceProps> = ({
                             void window.kapsula.focusVaultItem(item.id);
                             void window.kapsula.closeHud();
                           }}
-                          className="transition-[border-color,background-color,box-shadow] duration-150 text-left rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] hover:border-[var(--k-border-strong)] hover:bg-[var(--k-bg-surface-2)]/45 p-3 flex flex-col gap-1.5 cursor-pointer"
+                          className="k-card-surface !rounded-[16px] text-left p-3.5 flex flex-col gap-1.5 cursor-pointer"
                         >
                           <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--k-ink-muted)]">
                             <span className="inline-flex items-center gap-1 truncate">

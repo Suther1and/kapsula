@@ -2,7 +2,7 @@
 
 .k-prose {
   color: var(--k-ink-primary);
-  font-size: 15.5px;
+  font-size: 16px;
   line-height: 1.72;
   letter-spacing: 0.014em;
   text-rendering: auto;
@@ -75,18 +75,38 @@
   margin: 0.28em 0;
 }
 
-/* Interactive Markdown Task Checklists */
+/* Unified quiet NoteStudio header chrome (flattens leading slot toggle pill too) */
+[data-testid="note-studio-header"] button.k-pill-raised {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 10px;
+  color: var(--k-ink-muted);
+}
+
+[data-testid="note-studio-header"] button.k-pill-raised:hover:not([aria-pressed="true"]) {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--k-ink-primary);
+  filter: none;
+}
+
+[data-testid="note-studio-header"] button.k-pill-raised[aria-pressed="true"] {
+  background: var(--well);
+  box-shadow: var(--carve);
+  color: var(--k-accent);
+}
+
+/* Interactive Markdown Task Checklists — calm matte outlines, clean accent fill */
 .k-prose ul[data-type="taskList"] {
   list-style: none;
   padding: 0;
-  margin: 0.6em 0;
+  margin: 0.65em 0;
 }
 
 .k-prose ul[data-type="taskList"] li {
   display: flex;
   align-items: flex-start;
   gap: 0.65rem;
-  margin: 0.36em 0;
+  margin: 0.42em 0;
 }
 
 .k-prose ul[data-type="taskList"] li > label {
@@ -103,36 +123,38 @@
   -webkit-appearance: none;
   width: 17px;
   height: 17px;
-  border-radius: 5px;
-  border: 1.5px solid var(--k-border-strong);
-  background: var(--k-bg-surface-2);
+  border-radius: 5.5px;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 26%, transparent);
+  background: transparent;
+  box-shadow: none;
   cursor: pointer;
   display: grid;
   place-items: center;
-  transition-property: background-color, border-color, box-shadow, transform;
-  transition-duration: 110ms;
+  transition-property: background-color, border-color, transform;
+  transition-duration: 130ms;
   transition-timing-function: var(--k-ease-out);
 }
 
 :root[data-theme="light"] .k-prose ul[data-type="taskList"] li > label input[type="checkbox"]:not(:checked) {
-  background: var(--k-bg-surface-1);
+  background: transparent;
   border-color: rgba(15, 23, 42, 0.28);
-  box-shadow: 0 1px 1.5px rgba(15, 23, 42, 0.06);
+  box-shadow: none;
 }
 
 .k-prose ul[data-type="taskList"] li > label input[type="checkbox"]:hover {
-  border-color: var(--k-accent);
-  background: color-mix(in srgb, var(--k-accent-soft) 35%, var(--k-bg-surface-2));
+  border-color: color-mix(in srgb, var(--k-accent) 68%, transparent);
+  background: color-mix(in srgb, var(--k-accent) 10%, transparent);
 }
 
 .k-prose ul[data-type="taskList"] li > label input[type="checkbox"]:active {
   border-color: var(--k-accent);
-  transform: scale(0.90);
+  transform: scale(0.92);
 }
 
 .k-prose ul[data-type="taskList"] li > label input[type="checkbox"]:checked {
   background: var(--k-accent);
   border-color: var(--k-accent);
+  box-shadow: none;
 }
 
 .k-prose ul[data-type="taskList"] li > label input[type="checkbox"]::after {
@@ -144,7 +166,7 @@
   transform: rotate(-45deg) translate(0.5px, -1px) scale(0.55);
   opacity: 0;
   transition-property: opacity, transform;
-  transition-duration: 110ms;
+  transition-duration: 120ms;
   transition-timing-function: var(--k-ease-out);
 }
 
@@ -160,40 +182,44 @@
 
 .k-prose ul[data-type="taskList"] li > div > p {
   margin: 0;
-  line-height: 1.5;
+  line-height: 1.54;
 }
 
 .k-prose ul[data-type="taskList"] li[data-checked="true"] > div {
   color: var(--k-ink-muted);
   text-decoration: line-through;
-  text-decoration-color: rgba(160, 158, 148, 0.5);
+  text-decoration-color: color-mix(in srgb, var(--k-ink-muted) 52%, transparent);
 }
 
 .k-prose blockquote {
-  margin: 0.8em 0;
-  padding: 0.55em 0.95em;
-  border-left: 3px solid var(--k-accent);
-  background: var(--k-accent-soft);
-  border-radius: 0 10px 10px 0;
+  margin: 0.85em 0;
+  padding: 0.65em 1.05em;
+  border-left: 2.5px solid var(--k-accent);
+  background: color-mix(in srgb, var(--k-accent) 9%, transparent);
+  border-radius: 0 14px 14px 0;
   color: var(--k-ink-primary);
 }
 
 .k-prose code {
   font-family: var(--k-font-mono);
   font-size: 0.88em;
-  padding: 0.14em 0.42em;
-  border-radius: 6px;
-  background: var(--k-bg-surface-2);
-  border: 1px solid var(--k-border-hairline);
+  padding: 0.14em 0.44em;
+  border-radius: 7px;
+  background: var(--well);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 28%);
   color: var(--k-accent);
 }
 
+:root[data-theme="light"] .k-prose code {
+  box-shadow: inset 0 1px 2px rgb(15 23 42 / 6%);
+}
+
 .k-prose pre {
-  margin: 0.85em 0;
-  padding: 0.95rem 1.1rem;
-  border-radius: 12px;
-  background: var(--k-code-bg);
-  border: 1px solid var(--k-border-hairline);
+  margin: 0.9em 0;
+  padding: 1rem 1.15rem;
+  border-radius: 16px;
+  background: var(--well);
+  box-shadow: var(--carve);
   overflow-x: auto;
   font-family: var(--k-font-mono);
   font-size: 13px;
@@ -203,7 +229,7 @@
 
 .k-prose pre code {
   background: transparent;
-  border: none;
+  box-shadow: none;
   padding: 0;
   color: inherit;
   font-size: inherit;
@@ -456,23 +482,22 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  border-radius: 14px;
-  border: 1px solid var(--k-border-hairline);
-  background: var(--k-bg-surface-2);
+  border-radius: 18px;
+  background: var(--well);
+  box-shadow: var(--carve);
   overflow: hidden;
-  transition-property: border-color, box-shadow, transform;
-  transition-duration: 150ms;
+  transition-property: box-shadow, transform;
+  transition-duration: 160ms;
   transition-timing-function: var(--k-ease-out);
 }
 
 .k-prose .k-inline-image-frame:hover {
-  border-color: var(--k-border-strong);
+  box-shadow: var(--carve), 0 0 0 1px var(--k-border-strong);
 }
 
 .k-prose .ProseMirror-selectednode .k-inline-image-frame,
 .k-prose .k-inline-image-frame[data-selected="true"] {
-  border-color: var(--k-accent);
-  box-shadow: 0 0 0 2px var(--k-accent-soft);
+  box-shadow: var(--carve), 0 0 0 2px color-mix(in srgb, var(--k-accent) 68%, transparent);
 }
 
 .k-prose .k-inline-image-media {
@@ -481,7 +506,7 @@
   align-items: center;
   justify-content: center;
   min-height: 120px;
-  background: color-mix(in srgb, var(--k-bg-canvas) 65%, var(--k-bg-surface-2));
+  background: color-mix(in srgb, var(--k-bg-canvas) 55%, var(--well));
   overflow: hidden;
 }
 
@@ -570,9 +595,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 10px;
-  border-top: 1px solid var(--k-border-hairline);
-  background: var(--k-bg-surface-2);
+  padding: 7px 12px;
+  background: color-mix(in srgb, var(--well) 82%, transparent);
   font-size: 12px;
   color: var(--k-ink-secondary);
 }
@@ -601,24 +625,23 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 0.5px 7px;
+  padding: 1px 8px;
   margin: 0 1px;
-  border-radius: 7px;
-  border: 1px solid color-mix(in srgb, var(--k-accent) 30%, transparent);
-  background: var(--k-accent-soft);
+  border-radius: 9px;
+  border: none;
+  background: color-mix(in srgb, var(--k-accent) 13%, var(--well));
   color: var(--k-accent);
   font-size: 0.92em;
   font-weight: 500;
-  line-height: 1.42;
+  line-height: 1.44;
   vertical-align: baseline;
   cursor: pointer;
   user-select: none;
-  transition: background-color 130ms var(--k-ease-out), border-color 130ms var(--k-ease-out), color 130ms var(--k-ease-out), scale 120ms var(--k-ease-out);
+  transition: background-color 140ms var(--k-ease-out), color 140ms var(--k-ease-out), scale 120ms var(--k-ease-out);
 }
 
 .k-prose .k-wiki-link:hover {
-  background: color-mix(in srgb, var(--k-accent) 22%, transparent);
-  border-color: color-mix(in srgb, var(--k-accent) 55%, transparent);
+  background: color-mix(in srgb, var(--k-accent) 22%, var(--well));
 }
 
 .k-prose .k-wiki-link:active {
@@ -684,7 +707,7 @@
 .k-prose-hud ul[data-type="taskList"] li > label input[type="checkbox"] {
   width: 15px;
   height: 15px;
-  border-radius: 4px;
+  border-radius: 5px;
 }
 
 .k-prose-hud pre {
@@ -723,10 +746,8 @@
   animation: k-bubble-in 130ms var(--k-ease-out);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  :root[data-reduced-motion="true"] .k-bubble-menu {
-    animation: none;
-  }
+:root[data-motion="reduced"] .k-bubble-menu {
+  animation: none;
 }
 
 /* Custom optical-breathing ProseMirror caret overlay (Craft / Linear / Obsidian grade) */

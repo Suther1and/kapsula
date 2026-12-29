@@ -157,7 +157,7 @@ export const UnlockPinDialog: React.FC<UnlockPinDialogProps> = ({
         onSubmit={handleSubmit}
         className="p-5 flex flex-col gap-3"
       >
-        <div className="flex items-center gap-2 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-3 h-10 focus-within:border-[var(--k-border-focus)]">
+        <div className="k-well flex items-center gap-2.5 rounded-[14px] px-3.5 h-11">
           <Lock className="w-4 h-4 text-[var(--k-accent)] shrink-0" />
           <input
             autoFocus
@@ -174,20 +174,20 @@ export const UnlockPinDialog: React.FC<UnlockPinDialogProps> = ({
         {lockoutSec > 0 ? (
           <div
             data-testid="unlock-pin-lockout"
-            className="flex items-center gap-2 rounded-xl border border-[var(--k-amber)]/35 bg-[var(--k-amber-soft)] px-3 py-2 text-[12px] text-[var(--k-amber)] k-tabular"
+            className="k-well flex items-center gap-2 rounded-[13px] bg-[var(--k-amber-soft)] px-3.5 py-2.5 text-[12px] text-[var(--k-amber)] k-tabular"
           >
             <Timer weight="bold" className="w-4 h-4 shrink-0" />
             <span>{t('pin.lockoutMsg', { sec: lockoutSec })}</span>
           </div>
         ) : error ? (
-          <div className="text-[12px] text-[var(--k-danger)]">{error}</div>
+          <div className="text-[12px] text-[var(--k-danger)] px-1">{error}</div>
         ) : null}
 
         <button
           type="submit"
           data-testid="unlock-pin-submit"
           disabled={checking || lockoutSec > 0 || !pin.trim()}
-          className="k-interactive h-9 rounded-xl bg-[var(--k-accent)] hover:bg-[var(--k-accent-hover)] text-[var(--k-ink-on-accent)] text-[13px] font-medium cursor-pointer disabled:bg-[var(--k-bg-surface-3)] disabled:text-[var(--k-ink-muted)] disabled:opacity-100 disabled:cursor-default"
+          className="k-cta-primary k-tabular h-10 text-[13px] font-semibold cursor-pointer disabled:opacity-45 disabled:shadow-none disabled:cursor-default"
         >
           {lockoutSec > 0
             ? t('pin.waitBtn', { sec: lockoutSec })
@@ -202,7 +202,7 @@ export const UnlockPinDialog: React.FC<UnlockPinDialogProps> = ({
             data-testid="unlock-biometric-btn"
             disabled={biometricBusy || checking}
             onClick={() => void handleBiometricUnlock()}
-            className="k-interactive h-9 rounded-xl border border-[var(--k-border-strong)] bg-[var(--k-bg-surface-2)] hover:bg-[var(--k-bg-surface-3)] text-[var(--k-ink-primary)] text-[13px] font-medium inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+            className="k-pill-raised h-10 rounded-full text-[13px] font-medium text-[var(--k-ink-primary)] inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
           >
             <Fingerprint className="w-4 h-4 text-[var(--k-accent)]" />
             <span>

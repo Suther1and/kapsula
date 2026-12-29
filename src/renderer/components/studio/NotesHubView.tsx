@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { SPRING_SONA, SLIDE_SONA, TAP_SONA } from '../motion-primitives/sona';
 import NumberFlow from '@number-flow/react';
 import {
   CheckSquare,
@@ -27,6 +28,7 @@ import {
   stripMarkdownPreview,
 } from '../../lib/format';
 import { ContextMenuSurface, type ContextMenuEntry } from '../ui/ContextMenuSurface';
+import { SectionIcon } from '../ui/SectionIcon';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { SelectMenu } from '../ui/SelectMenu';
 import { TooltipHint } from '../ui/TooltipHint';
@@ -148,7 +150,22 @@ export const NotesHubView: React.FC<NotesHubViewProps> = ({
   const [sortBy, setSortBy] = useState<NoteSortMode>('updated_desc');
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
   const [draftItem, setDraftItem] = useState<VaultItem | null>(null);
-  const [listVisible, setListVisible] = useState(true);
+  const hubRef = useRef<HTMLDivElement>(null);
+  const [listPinned, setListPinned] = useState(true);
+  const [compact, setCompact] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
+
+  // Keep the editor mounted while the assistant takes space. On narrow panes
+  // the list slides over the document rather than crushing the editing area.
+  React.useLayoutEffect(() => {
+    const hub = hubRef.current;
+    if (!hub || typeof ResizeObserver === 'undefined') return;
+    const measure = () => setCompact(hub.clientWidth > 0 && hub.clientWidth < 780);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(hub);
+    return () => observer.disconnect();
+  }, []);
 
   const orbitMap = useMemo(() => {
     const map = new Map<string, OrbitDef>();
@@ -195,6 +212,7 @@ export const NotesHubView: React.FC<NotesHubViewProps> = ({
       lastHandledDraftTriggerRef.current = createDraftTrigger;
       setDraftItem(makeInlineDraftItem(defaultOrbitId, defaultFocusBoardId));
       setSelectedNoteId(null);
+      setListOpen(false);
     }
   }, [createDraftTrigger, defaultOrbitId, defaultFocusBoardId]);
 
@@ -212,12 +230,18 @@ export const NotesHubView: React.FC<NotesHubViewProps> = ({
     return filteredNotes[0] ?? null;
   }, [draftItem, selectedNoteId, filteredNotes, items]);
 
+  const listVisible = !activeNote || (compact ? listOpen : listPinned);
+  useEffect(() => {
+    if (!compact) setListOpen(false);
+  }, [compact]);
   const handleStartNewDraft = () => {
+    setListOpen(false);
     setDraftItem(makeInlineDraftItem(defaultOrbitId, defaultFocusBoardId));
     setSelectedNoteId(null);
   };
 
   const handleSelectRow = (note: VaultItem) => {
+    setListOpen(false);
     setDraftItem(null);
     setSelectedNoteId(note.id);
   };
@@ -351,25 +375,12 @@ export const NotesHubView: React.FC<NotesHubViewProps> = ({
           data-testid={`notes-list-item-${note.id}`}
           data-muted={note.isMuted ? 'true' : undefined}
           onClick={() => handleSelectRow(note)}
-          className={`group relative w-full text-left rounded-[12px] px-3 py-2.5 cursor-pointer transition-[color,background-color,opacity] duration-140 ${
+          className={`group relative w-full text-left rounded-[14px] px-3.5 py-2.5 cursor-pointer transition-[color,background-color,opacity] duration-150 ${
             isActive
-              ? 'text-[var(--k-ink-primary)]'
-              : 'text-[var(--k-ink-secondary)] hover:bg-[var(--k-bg-surface-2)]/75 hover:text-[var(--k-ink-primary)]'
+              ? 'k-well text-[var(--k-ink-primary)]'
+              : 'text-[var(--k-ink-secondary)] hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)] hover:text-[var(--k-ink-primary)]'
           } ${note.isMuted && !isActive ? 'opacity-[0.54] hover:opacity-[0.9]' : ''}`}
         >
-          {isActive ? (
-            <motion.span
-              layoutId="notes-active-row"
-              transition={
-                prefersReduced
-                  ? { duration: 0.08 }
-                  : { type: 'spring', stiffness: 520, damping: 38, mass: 0.7 }
-              }
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 rounded-[12px] bg-[var(--k-bg-surface-1)] border border-[var(--k-border-strong)] shadow-[var(--k-shadow-card)]"
-            />
-          ) : null}
-
           <div className="relative z-10 flex flex-col gap-1 min-w-0">
             <div className="flex items-center gap-1.5 min-w-0">
               {note.isMuted ? (
@@ -385,7 +396,7 @@ export const NotesHubView: React.FC<NotesHubViewProps> = ({
                 />
               ) : null}
               <span
-                className={`text-[13px] leading-snug truncate ${
+                className={`text-[14px] leading-snug truncate ${
                   isActive ? 'font-semibold text-[var(--k-ink-primary)]' : 'font-medium text-[var(--k-ink-primary)]'
                 }`}
               >
@@ -394,27 +405,24 @@ export const NotesHubView: React.FC<NotesHubViewProps> = ({
             </div>
 
             {preview ? (
-              <div className="text-[11.5px] leading-[1.45] text-[var(--k-ink-secondary)] line-clamp-2 break-words">
+              <div className="text-[12px] leading-[1.46] text-[var(--k-ink-secondary)] line-clamp-2 break-words">
                 {preview}
               </div>
             ) : trulyEmpty ? (
-              <div className="text-[11.5px] text-[var(--k-ink-muted)] italic">{t('notes.hub.emptyNote')}</div>
+              <div className="text-[12px] text-[var(--k-ink-muted)] italic">{t('notes.hub.emptyNote')}</div>
             ) : null}
 
-            <div className="flex items-center justify-between gap-2 pt-0.5 text-[10.5px] text-[var(--k-ink-muted)]">
+            <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px] text-[var(--k-ink-muted)]">
               <div className="flex items-center gap-1.5 min-w-0">
                 {!defaultOrbitId && orbit ? (
-                  <span className="inline-flex items-center gap-1 max-w-[116px] truncate">
-                    <span
-                      className="w-1.5 h-1.5 rounded-full shrink-0"
-                      style={{ backgroundColor: orbit.color }}
-                    />
+                  <span className="inline-flex items-center gap-1 max-w-[120px] truncate">
+                    <SectionIcon name={orbit.icon} color={orbit.color} className="size-3 shrink-0" />
                     <span className="truncate">{orbit.name}</span>
                   </span>
                 ) : null}
 
                 {checklist.total > 0 ? (
-                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.25 rounded-md bg-[var(--k-bg-surface-2)] text-[10px] k-tabular shrink-0">
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] text-[10.5px] k-tabular shrink-0">
                     <CheckSquare className="w-2.5 h-2.5 text-[var(--k-accent)]" />
                     <span>
                       {checklist.done}/{checklist.total}
@@ -435,53 +443,80 @@ export const NotesHubView: React.FC<NotesHubViewProps> = ({
 
   return (
     <div
+      ref={hubRef}
       data-testid="notes-hub-view"
-      className="h-full w-full min-h-0 flex overflow-hidden bg-[var(--k-bg-canvas)]"
+      className="relative h-full w-full min-h-0 flex overflow-hidden bg-transparent px-3 pt-2 pb-4"
     >
-      {/* Left Document List Pane (smoothly animates width into distraction-free writing mode) */}
+      <motion.div
+        aria-hidden="true"
+        initial={false}
+        animate={{ width: !compact && listVisible ? 312 : 0 }}
+        transition={prefersReduced ? { duration: 0.08 } : SLIDE_SONA}
+        className="shrink-0"
+      />
+      <AnimatePresence initial={false}>
+        {compact && listVisible && activeNote ? (
+          <motion.button
+            type="button"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1, pointerEvents: 'auto' }}
+            exit={{ opacity: 0, pointerEvents: 'none' }}
+            transition={{ duration: 0.16 }}
+            aria-label={t('notes.hub.hideList')}
+            onClick={() => setListOpen(false)}
+            className="absolute inset-0 z-20 bg-black/25"
+          />
+        ) : null}
+      </AnimatePresence>
+      {/* Left Document List Pane — quiet transparent column on canvas; active note carves in like Sona nav */}
       <motion.aside
         data-testid="notes-list-pane"
         initial={false}
         animate={
           listVisible
-            ? { width: 304, opacity: 1 }
+            ? { width: 300, opacity: 1 }
             : { width: 0, opacity: 0 }
         }
-        transition={
-          prefersReduced
-            ? { duration: 0.08 }
-            : { duration: 0.22, ease: [0.32, 0.72, 0, 1] }
-        }
-        style={{ pointerEvents: listVisible ? 'auto' : 'none' }}
-        className={`shrink-0 h-full min-h-0 bg-[var(--k-bg-rail)]/55 flex flex-col overflow-hidden ${
-          listVisible ? 'border-r border-[var(--k-border-hairline)]' : ''
-        }`}
+        transition={prefersReduced ? { duration: 0.08 } : SLIDE_SONA}
+        inert={!listVisible}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && compact && listOpen && !event.defaultPrevented) {
+            event.stopPropagation();
+            setListOpen(false);
+          }
+        }}
+        className={`absolute top-2 bottom-4 left-3 min-h-0 flex flex-col overflow-hidden ${compact && listVisible
+          ? 'z-30 rounded-[18px] bg-[var(--k-bg-rail)] shadow-[var(--k-shadow-sheet)]'
+          : ''}`}
       >
-        <div className="w-[304px] h-full min-h-0 flex flex-col overflow-hidden">
+        <div className="w-[300px] h-full min-h-0 flex flex-col overflow-hidden">
           {/* Header + Create */}
-          <div className="px-3.5 pt-3 pb-2.5 border-b border-[var(--k-border-hairline)] space-y-2.5 shrink-0">
-            <div className="flex items-center justify-between gap-2">
+          <div className="px-2 pt-1.5 pb-2 space-y-2 shrink-0">
+            <div className="flex items-center justify-between gap-2 px-1">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="text-[12.5px] font-semibold text-[var(--k-ink-secondary)] truncate">
+                <span className="text-[16px] tracking-[-0.025em] font-bold text-[var(--k-ink-primary)] truncate">
                   {t('notes.hub.title')}
                 </span>
-                <span className="inline-flex items-center justify-center min-w-[22px] h-5 px-1.5 rounded-full bg-[var(--k-bg-surface-2)] text-[11px] font-medium text-[var(--k-ink-muted)] k-tabular">
+                <span className="inline-flex items-center justify-center min-w-[22px] h-5 px-1.5 rounded-full bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] text-[11px] font-medium text-[var(--k-ink-muted)] k-tabular">
                   <NumberFlow value={filteredNotes.length} />
                 </span>
               </div>
 
-              <button
+              <motion.button
                 type="button"
                 data-testid="notes-new-btn"
+                data-no-press-scale="true"
+                whileTap={TAP_SONA}
+                transition={SPRING_SONA}
                 onClick={handleStartNewDraft}
-                className="k-interactive k-focus-ring inline-flex items-center gap-1 h-7.5 px-2.5 rounded-[9px] bg-[var(--k-accent)] hover:bg-[var(--k-accent-hover)] text-[var(--k-ink-on-accent)] text-[12px] font-medium cursor-pointer shrink-0"
+                className={`${activeNote || compact ? 'k-cta-primary' : 'k-pill-raised'} k-focus-ring inline-flex items-center gap-1.5 h-8.5 px-3 text-[13px] font-semibold cursor-pointer shrink-0`}
               >
                 <Plus weight="bold" className="w-3.5 h-3.5" />
                 <span>{t('notes.hub.newBtn')}</span>
-              </button>
+              </motion.button>
             </div>
 
-            {/* Scope switch: clean authored/structured notes vs all text including short Telegram scraps */}
+            {/* Scope switch: clean authored/structured notes vs all text including short scraps */}
             <SegmentedControl<NoteScope>
               size="sm"
               fullWidth
@@ -496,9 +531,9 @@ export const NotesHubView: React.FC<NotesHubViewProps> = ({
               ]}
             />
 
-            {/* Compact filter + sort */}
+            {/* Carved search well + clean sort selector */}
             <div className="flex items-center gap-1.5">
-              <div className="flex-1 min-w-0 flex items-center gap-1.5 h-7.5 px-2.5 rounded-[9px] border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] focus-within:border-[var(--k-border-focus)] transition-colors">
+              <div className="k-well flex-1 min-w-0 flex items-center gap-2 h-8.5 px-3 rounded-full">
                 <MagnifyingGlass className="w-3.5 h-3.5 text-[var(--k-ink-muted)] shrink-0" />
                 <input
                   type="text"
@@ -525,7 +560,7 @@ export const NotesHubView: React.FC<NotesHubViewProps> = ({
                 align="end"
                 value={sortBy}
                 onChange={(v) => setSortBy(v as NoteSortMode)}
-                className="w-[108px] shrink-0"
+                className="w-[106px] shrink-0 !rounded-full"
                 options={[
                   { value: 'updated_desc', label: t('notes.hub.sortRecent') },
                   { value: 'created_desc', label: t('notes.hub.sortNew') },
@@ -536,57 +571,46 @@ export const NotesHubView: React.FC<NotesHubViewProps> = ({
             </div>
           </div>
 
-          {/* Scrollable Notes List */}
-          <div className="flex-1 min-h-0 overflow-y-auto k-scroll-stable p-2 space-y-1">
+          {/* Scrollable Notes List with soft fade */}
+          <div className="flex-1 min-h-0 overflow-y-auto k-scroll-stable k-scroll-fade pl-2 pr-2 pb-6 pt-1.5 space-y-1">
             {draftItem ? (
               <div
                 data-testid="notes-draft-row"
-                className="rounded-[12px] px-3 py-2.5 bg-[var(--k-accent-soft)] border border-[var(--k-accent)]/35"
+                className="k-well rounded-[14px] px-3.5 py-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[13px] font-semibold text-[var(--k-accent)] truncate">
+                  <span className="text-[13.5px] font-semibold text-[var(--k-accent)] truncate">
                     {t('notes.hub.draftTitle')}
                   </span>
-                  <span className="text-[10.5px] text-[var(--k-accent)]/80 shrink-0">{t('notes.hub.draftBadge')}</span>
+                  <span className="text-[10.5px] font-medium text-[var(--k-accent)]/85 shrink-0">{t('notes.hub.draftBadge')}</span>
                 </div>
-                <div className="text-[11px] text-[var(--k-ink-secondary)] mt-0.5">
+                <div className="text-[11.5px] text-[var(--k-ink-secondary)] mt-0.5">
                   {t('notes.hub.draftHint')}
                 </div>
               </div>
             ) : null}
 
             {filteredNotes.length === 0 && !draftItem ? (
-              <div className="px-3 py-10 text-center space-y-2.5">
-                <div className="w-9 h-9 mx-auto rounded-xl bg-[var(--k-bg-surface-2)] text-[var(--k-ink-muted)] flex items-center justify-center">
-                  <NotePencil className="w-4.5 h-4.5" />
-                </div>
-                <div className="text-[12.5px] font-medium text-[var(--k-ink-primary)]">
+              <div className="px-3 py-10 text-center space-y-3">
+                <div className="text-[13px] font-medium text-[var(--k-ink-primary)]">
                   {localFilter.trim() || globalSearchQuery.trim()
                     ? t('notes.hub.emptySearch')
                     : scope === 'dedicated'
                       ? t('notes.hub.emptyMy')
                       : t('notes.hub.emptyAll')}
                 </div>
-                <p className="m-0 text-[11.5px] leading-relaxed text-[var(--k-ink-muted)]">
+                <p className="m-0 text-[12px] leading-relaxed text-[var(--k-ink-muted)]">
                   {scope === 'dedicated' && allTextNotes.length > 0 && !localFilter.trim()
                     ? t('notes.hub.emptyHintMy')
                     : t('notes.hub.emptyHintAll')}
                 </p>
-                <div className="flex flex-wrap items-center justify-center gap-1.5 pt-0.5">
-                  <button
-                    type="button"
-                    onClick={handleStartNewDraft}
-                    className="k-interactive inline-flex items-center justify-center gap-1 h-7.5 px-3 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[11.5px] font-medium cursor-pointer"
-                  >
-                    <Plus weight="bold" className="w-3 h-3" />
-                    <span>{t('workspace.createNote')}</span>
-                  </button>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
                   {scope === 'dedicated' && allTextNotes.length > 0 && !localFilter.trim() ? (
                     <button
                       type="button"
                       data-testid="notes-switch-all-text"
                       onClick={() => setScope('all_text')}
-                      className="k-interactive inline-flex items-center justify-center h-7.5 px-3 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[11.5px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:border-[var(--k-border-strong)] cursor-pointer"
+                      className="k-pill-raised inline-flex items-center justify-center h-8 px-3 text-[12px] font-medium cursor-pointer"
                     >
                       {t('notes.hub.allTextHeading', { count: allTextNotes.length })}
                     </button>
@@ -596,8 +620,8 @@ export const NotesHubView: React.FC<NotesHubViewProps> = ({
             ) : (
               <>
                 {pinnedNotes.length > 0 ? (
-                  <div className="space-y-1">
-                    <div className="px-2.5 pt-1 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
+                  <div className="space-y-0.5">
+                    <div className="px-3 pt-1.5 pb-1 text-[11px] font-medium text-[var(--k-ink-muted)]">
                       {t('notes.hub.pinnedGroup')}
                     </div>
                     {pinnedNotes.map(renderNoteRow)}
@@ -605,9 +629,9 @@ export const NotesHubView: React.FC<NotesHubViewProps> = ({
                 ) : null}
 
                 {regularNotes.length > 0 ? (
-                  <div className="space-y-1">
+                  <div className="space-y-0.5">
                     {pinnedNotes.length > 0 ? (
-                      <div className="px-2.5 pt-2 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
+                      <div className="px-3 pt-2.5 pb-1 text-[11px] font-medium text-[var(--k-ink-muted)]">
                         {t('notes.hub.otherGroup')}
                       </div>
                     ) : null}
@@ -620,8 +644,12 @@ export const NotesHubView: React.FC<NotesHubViewProps> = ({
         </div>
       </motion.aside>
 
-      {/* Right Full-Height Inline Document Editor */}
-      <div data-testid="notes-editor-pane" className="flex-1 min-w-0 h-full min-h-0 flex flex-col">
+      {/* Right Full-Height Sculptural Document Sheet */}
+      <div
+        data-testid="notes-editor-pane"
+        inert={compact && listVisible}
+        className={`k-sheet-surface flex-1 min-w-0 h-full min-h-0 flex flex-col overflow-hidden ${compact && !activeNote ? 'invisible' : ''}`}
+      >
         {activeNote ? (
           <NoteStudio
             item={activeNote}
@@ -637,15 +665,12 @@ export const NotesHubView: React.FC<NotesHubViewProps> = ({
                 <button
                   type="button"
                   data-testid="notes-toggle-list-btn"
-                  onClick={() => setListVisible((v) => !v)}
+                  aria-pressed={!listVisible}
+                  onClick={() => compact ? setListOpen(true) : setListPinned((v) => !v)}
                   aria-label={listVisible ? t('notes.hub.hideList') : t('notes.hub.showList')}
-                  className={`k-interactive inline-flex items-center justify-center w-7.5 h-7.5 rounded-lg border cursor-pointer shrink-0 ${
-                    listVisible
-                      ? 'border-transparent text-[var(--k-ink-secondary)] hover:bg-[var(--k-bg-surface-2)] hover:text-[var(--k-ink-primary)]'
-                      : 'border-[var(--k-accent)]/35 bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
-                  }`}
+                  className="k-pill-raised inline-flex items-center justify-center w-8 h-8 rounded-[12px] cursor-pointer shrink-0"
                 >
-                  <SidebarSimple className="w-4 h-4" />
+                  <SidebarSimple weight={listVisible ? 'regular' : 'duotone'} className="w-4 h-4" />
                 </button>
               </TooltipHint>
             }
@@ -674,35 +699,26 @@ export const NotesHubView: React.FC<NotesHubViewProps> = ({
             onOpenShotLightbox={onOpenShotLightbox}
           />
         ) : (
-          <div className="h-full flex flex-col items-center justify-center p-8 text-center bg-[var(--k-bg-surface-1)]/40">
-            <div className="w-13 h-13 rounded-2xl bg-[var(--k-accent-soft)] text-[var(--k-accent)] flex items-center justify-center mb-3.5">
+          <div className="h-full flex flex-col items-center justify-center p-8 text-center">
+            <div className="k-well w-14 h-14 rounded-[18px] text-[var(--k-accent)] flex items-center justify-center mb-4">
               <NotePencil weight="duotone" className="w-7 h-7" />
             </div>
-            <h2 className="m-0 text-[17px] font-semibold tracking-[-0.015em] text-[var(--k-ink-primary)]">
+            <h2 className="m-0 text-[26px] font-bold tracking-[-0.035em] text-[var(--k-ink-primary)]">
               {t('notes.hub.stageTitle')}
             </h2>
             <p className="mt-1.5 mb-5 text-[13px] text-[var(--k-ink-secondary)] max-w-[380px] leading-relaxed">
               {t('notes.hub.stageDesc')}
             </p>
-            <div className="flex flex-wrap items-center justify-center gap-2">
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
               <button
                 type="button"
                 data-testid="notes-empty-create-btn"
                 onClick={handleStartNewDraft}
-                className="k-interactive k-focus-ring inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-[var(--k-accent)] hover:bg-[var(--k-accent-hover)] text-[var(--k-ink-on-accent)] text-[13px] font-medium cursor-pointer"
+                className="k-cta-primary k-focus-ring inline-flex items-center gap-1.5 h-11 px-5 text-[14px] font-semibold cursor-pointer"
               >
                 <Plus weight="bold" className="w-4 h-4" />
                 <span>{t('workspace.createNote')}</span>
               </button>
-              {scope === 'dedicated' && allTextNotes.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => setScope('all_text')}
-                  className="k-interactive inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[13px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:border-[var(--k-border-strong)] cursor-pointer"
-                >
-                  <span>{t('notes.hub.openImports', { count: allTextNotes.length })}</span>
-                </button>
-              ) : null}
             </div>
           </div>
         )}

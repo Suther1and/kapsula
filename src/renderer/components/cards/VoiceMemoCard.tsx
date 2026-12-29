@@ -93,7 +93,7 @@ export const VoiceMemoCard: React.FC<VoiceMemoCardProps> = React.memo(({
               data-testid="voice-card-transcribe-btn"
               disabled={transcribing}
               onClick={(e) => void handleTranscribe(e)}
-              className={`relative k-interactive shrink-0 inline-flex items-center gap-1 h-6.5 px-2.5 rounded-full border border-[var(--k-accent)]/35 bg-[var(--k-accent-soft)] text-[11px] font-medium text-[var(--k-accent)] hover:bg-[var(--k-accent)] hover:text-[var(--k-ink-on-accent)] cursor-pointer disabled:opacity-75 ${
+              className={`relative k-interactive shrink-0 inline-flex items-center gap-1 h-6.5 px-2.5 rounded-full bg-[var(--k-accent-soft)] text-[11px] font-medium text-[var(--k-accent)] hover:bg-[var(--k-accent)] hover:text-[var(--k-ink-on-accent)] cursor-pointer disabled:opacity-75 ${
                 transcribing ? 'k-beautify-shimmer' : ''
               }`}
             >
@@ -160,7 +160,7 @@ export const VoiceMemoCard: React.FC<VoiceMemoCardProps> = React.memo(({
             data-testid="voice-card-transcribe-btn"
             disabled={transcribing}
             onClick={(e) => void handleTranscribe(e)}
-            className={`relative k-interactive inline-flex items-center gap-1.5 h-7.5 px-3 rounded-full border border-[var(--k-accent)]/35 bg-[var(--k-accent-soft)] text-[12px] font-medium text-[var(--k-accent)] hover:bg-[var(--k-accent)] hover:text-[var(--k-ink-on-accent)] cursor-pointer disabled:opacity-75 ${
+            className={`relative k-interactive inline-flex items-center gap-1.5 h-7.5 px-3 rounded-full bg-[var(--k-accent-soft)] text-[12px] font-medium text-[var(--k-accent)] hover:bg-[var(--k-accent)] hover:text-[var(--k-ink-on-accent)] cursor-pointer disabled:opacity-75 ${
               transcribing ? 'k-beautify-shimmer' : ''
             }`}
           >
@@ -191,7 +191,7 @@ export const VoiceMemoCard: React.FC<VoiceMemoCardProps> = React.memo(({
       ) : null}
 
       {previewText && previewText !== item.title ? (
-        <p className="m-0 text-[12.5px] text-[var(--k-ink-secondary)] leading-relaxed line-clamp-3">
+        <p className="m-0 text-[13px] text-[var(--k-ink-secondary)] leading-relaxed line-clamp-3">
           {previewText}
         </p>
       ) : null}

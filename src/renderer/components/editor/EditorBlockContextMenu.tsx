@@ -1084,7 +1084,7 @@ export const EditorBlockContextMenu: React.FC<EditorBlockContextMenuProps> = ({
             return (
               <div
                 key={entry.id}
-                className="relative z-[1] px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--k-ink-muted)] select-none"
+                className="relative z-[1] px-2.5 py-1 text-[11px] font-medium text-[var(--k-ink-muted)] select-none"
               >
                 {entry.label}
               </div>
@@ -1121,7 +1121,7 @@ export const EditorBlockContextMenu: React.FC<EditorBlockContextMenuProps> = ({
                   </span>
                 </button>
                 {expanded ? (
-                  <div className="mt-1 mb-0.5 ml-2 pl-1.5 border-l border-[var(--k-border-hairline)] max-h-[210px] overflow-y-auto flex flex-col gap-0.5">
+                  <div className="k-well mt-1 mb-0.5 ml-2 p-1 rounded-[12px] max-h-[210px] overflow-y-auto k-scroll-fade flex flex-col gap-0.5">
                     {entry.items.map((sub) => (
                       <button
                         key={sub.id}

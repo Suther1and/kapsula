@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   Check,
   CreditCard,
@@ -301,17 +301,17 @@ export const SecretStudioSheet: React.FC<SecretStudioSheetProps> = ({
   return (
     <div
       data-testid="secret-studio-sheet"
-      className="flex flex-col h-full min-h-0 bg-[var(--k-bg-surface-1)] text-[var(--k-ink-primary)]"
+      className="k-sheet-surface !rounded-none flex flex-col h-full min-h-0 text-[var(--k-ink-primary)]"
     >
       {/* Header */}
-      <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-[var(--k-border-hairline)] shrink-0">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[var(--k-accent-soft)] text-[var(--k-accent)] shrink-0">
-            <Icon weight="duotone" className="w-4 h-4" />
+      <div className="flex items-center justify-between gap-3 px-5 py-4 shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="k-well inline-flex items-center justify-center w-9 h-9 rounded-[12px] text-[var(--k-accent)] shrink-0">
+            <Icon weight="duotone" className="w-4.5 h-4.5" />
           </span>
           <div className="min-w-0">
             <div className="text-[14.5px] font-semibold truncate">{title || item.title}</div>
-            <div className="text-[11.5px] text-[var(--k-ink-muted)] inline-flex items-center gap-1">
+            <div className="text-[11.5px] text-[var(--k-ink-muted)] inline-flex items-center gap-1.5 mt-0.5">
               {vaultLocked ? (
                 <>
                   <Lock className="w-3 h-3 text-[var(--k-amber)]" />
@@ -335,7 +335,7 @@ export const SecretStudioSheet: React.FC<SecretStudioSheetProps> = ({
                 data-testid="secret-edit-mode-btn"
                 disabled={loading || !payload || revealFailed}
                 onClick={() => setMode('edit')}
-                className="k-interactive h-8 px-3 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] hover:border-[var(--k-border-strong)] text-[12px] font-medium text-[var(--k-ink-primary)] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-default"
+                className="k-pill-raised h-8 px-3 rounded-[11px] text-[12px] font-medium text-[var(--k-ink-primary)] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-default"
               >
                 <PencilSimple className="w-3.5 h-3.5 text-[var(--k-accent)]" />
                 <span>{t('common.edit')}</span>
@@ -344,7 +344,7 @@ export const SecretStudioSheet: React.FC<SecretStudioSheetProps> = ({
               <button
                 type="button"
                 onClick={() => setMode('view')}
-                className="k-interactive h-8 px-3 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[12px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
+                className="k-pill-raised h-8 px-3 rounded-[11px] text-[12px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
               >
                 {t('secret.sheet.view')}
               </button>
@@ -355,7 +355,7 @@ export const SecretStudioSheet: React.FC<SecretStudioSheetProps> = ({
             type="button"
             onClick={() => onDelete(item.id)}
             aria-label={t('secret.sheet.deleteAria')}
-            className="k-interactive w-8 h-8 rounded-lg inline-flex items-center justify-center text-[var(--k-ink-secondary)] hover:bg-[var(--k-danger-soft)] hover:text-[var(--k-danger)] cursor-pointer"
+            className="k-interactive w-8 h-8 rounded-[10px] inline-flex items-center justify-center text-[var(--k-ink-secondary)] hover:bg-[var(--k-danger-soft)] hover:text-[var(--k-danger)] cursor-pointer"
           >
             <Trash className="w-4 h-4" />
           </button>
@@ -363,7 +363,7 @@ export const SecretStudioSheet: React.FC<SecretStudioSheetProps> = ({
             type="button"
             onClick={onClose}
             aria-label={t('secret.sheet.closeAria')}
-            className="k-interactive w-8 h-8 rounded-lg inline-flex items-center justify-center text-[var(--k-ink-secondary)] hover:bg-[var(--k-bg-surface-2)] hover:text-[var(--k-ink-primary)] cursor-pointer"
+            className="k-interactive w-8 h-8 rounded-[10px] inline-flex items-center justify-center text-[var(--k-ink-secondary)] hover:bg-[var(--k-bg-surface-3)]/70 hover:text-[var(--k-ink-primary)] cursor-pointer"
           >
             <X weight="bold" className="w-4 h-4" />
           </button>
@@ -371,54 +371,57 @@ export const SecretStudioSheet: React.FC<SecretStudioSheetProps> = ({
       </div>
 
       {/* Body */}
-      <div className="flex-1 min-h-0 overflow-y-auto p-5">
+      <div className="k-scroll-fade flex-1 min-h-0 overflow-y-auto p-5">
         {vaultLocked ? (
-          <div className="rounded-2xl border border-[var(--k-border-strong)] bg-[var(--k-bg-surface-2)] p-6 text-center flex flex-col items-center gap-3">
-            <Lock className="w-8 h-8 text-[var(--k-amber)]" />
-            <div className="text-[14px] font-semibold">{t('vault.lockedTitle')}</div>
-            <div className="text-[12.5px] text-[var(--k-ink-secondary)]">
+          <div className="rounded-[20px] bg-[image:var(--face)] shadow-[var(--rise)] p-7 text-center flex flex-col items-center gap-3.5">
+            <div className="k-well w-12 h-12 rounded-2xl flex items-center justify-center">
+              <Lock weight="duotone" className="w-6 h-6 text-[var(--k-amber)]" />
+            </div>
+            <div className="text-[14.5px] font-semibold">{t('vault.lockedTitle')}</div>
+            <div className="text-[12.5px] text-[var(--k-ink-secondary)] max-w-[300px] leading-relaxed">
               {t('vault.lockedHint')}
             </div>
             <button
               type="button"
               onClick={onUnlockRequest}
-              className="k-interactive h-9 px-4 rounded-xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[13px] font-medium cursor-pointer"
+              className="k-cta-primary h-9.5 px-5 text-[13px] font-semibold cursor-pointer mt-1"
             >
               {t('secret.sheet.enterPin')}
             </button>
           </div>
-        ) : (
-          <AnimatePresence mode="wait" initial={false}>
-            {mode === 'view' ? (
+        ) : mode === 'view' ? (
               <motion.div
                 key="secret-view"
                 data-testid="secret-view-mode"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.12, ease: [0.23, 1, 0.32, 1] }}
+                initial={prefersReduced ? { opacity: 1 } : { opacity: 0.78, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={
+                  prefersReduced
+                    ? { duration: 0.01 }
+                    : { duration: 0.14, ease: [0.23, 1, 0.32, 1] }
+                }
                 className="flex flex-col gap-4"
               >
                 {isCard ? (
-                  /* Interactive Visual Bank Card Preview — theme-aware porcelain on Light, obsidian on Dark */
+                  /* Interactive Sculptural Bank Card Preview — anodized dark metal on Dark, porcelain on Light */
                   <div
                     style={{
-                      background: 'linear-gradient(155deg, var(--k-bg-surface-1) 0%, var(--k-bg-surface-2) 100%)',
+                      background: 'var(--k-secret-bg)',
                     }}
-                    className="relative rounded-2xl border border-[var(--k-border-hairline)] p-5 text-[var(--k-ink-primary)] shadow-[var(--k-shadow-card)] overflow-hidden space-y-5"
+                    className="relative rounded-[20px] p-5 text-[var(--k-ink-primary)] shadow-[var(--rise)] overflow-hidden space-y-5"
                   >
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute -right-12 -top-12 w-44 h-44 rounded-full blur-2xl opacity-75"
-                      style={{ background: 'var(--k-accent-soft)' }}
+                      className="pointer-events-none absolute -right-12 -top-12 w-48 h-48 rounded-full blur-3xl opacity-80"
+                      style={{ background: 'var(--k-secret-sheen)' }}
                     />
 
                     <div className="relative flex items-center justify-between gap-2">
                       <div>
-                        <div className="text-[11px] uppercase tracking-[0.12em] text-[var(--k-ink-muted)] font-semibold">
+                        <div className="text-[10.5px] uppercase tracking-[0.14em] text-[var(--k-ink-muted)] font-semibold">
                           {brandName}
                         </div>
-                        <div className="text-[16px] font-semibold text-[var(--k-ink-primary)] mt-0.5">
+                        <div className="text-[16.5px] font-semibold text-[var(--k-ink-primary)] mt-0.5">
                           {title || item.title || t('vault.type.bank_card')}
                         </div>
                       </div>
@@ -430,7 +433,7 @@ export const SecretStudioSheet: React.FC<SecretStudioSheetProps> = ({
                             setShowSecret(next);
                             setShowCvv(next);
                           }}
-                          className="k-interactive h-8 px-2.5 rounded-lg bg-[var(--k-bg-surface-1)]/85 border border-[var(--k-border-hairline)] hover:border-[var(--k-border-strong)] hover:bg-[var(--k-bg-surface-2)] text-[12px] text-[var(--k-ink-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+                          className="k-pill-raised h-8 px-3 rounded-[10px] text-[12px] font-medium text-[var(--k-ink-primary)] inline-flex items-center gap-1.5 cursor-pointer"
                         >
                           {showSecret ? <EyeSlash className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                           <span>{showSecret ? t('common.hide') : t('common.show')}</span>
@@ -438,35 +441,35 @@ export const SecretStudioSheet: React.FC<SecretStudioSheetProps> = ({
                       </div>
                     </div>
 
-                    <div className="relative k-mono text-[20px] tracking-[0.09em] font-medium text-[var(--k-ink-primary)] k-selectable">
+                    <div className="relative k-mono k-tabular text-[20px] tracking-[0.09em] font-medium text-[var(--k-ink-primary)] k-selectable min-h-[28px]">
                       {loading ? t('vault.decrypting') : showSecret ? revealedPan : maskedPan}
                     </div>
 
                     <div className="relative flex items-end justify-between gap-4 pt-1">
                       <div>
                         <div className="text-[10px] uppercase tracking-wider text-[var(--k-ink-muted)]">{t('vault.cardExpiryShort')}</div>
-                        <div className="k-mono text-[14px] text-[var(--k-ink-primary)] mt-0.5 k-selectable">
+                        <div className="k-mono k-tabular text-[14px] text-[var(--k-ink-primary)] mt-0.5 k-selectable">
                           {expiry || item.secretMeta?.expiry || '—'}
                         </div>
                       </div>
                       {item.secretMeta?.hasCvv || cvv ? (
                         <div>
                           <div className="text-[10px] uppercase tracking-wider text-[var(--k-ink-muted)]">CVV</div>
-                          <div className="k-mono text-[14px] text-[var(--k-ink-primary)] mt-0.5 k-selectable">
+                          <div className="k-mono k-tabular text-[14px] text-[var(--k-ink-primary)] mt-0.5 k-selectable">
                             {showCvv && cvv ? cvv : '•••'}
                           </div>
                         </div>
                       ) : null}
-                      <div className="text-[11px] text-[var(--k-ink-muted)] text-right">
+                      <div className="k-tabular text-[11px] text-[var(--k-ink-muted)] text-right">
                         {wipeSeconds > 0 ? t('vault.wipePillHud', { seconds: wipeSeconds }) : t('vault.wipeLocalPillShort')}
                       </div>
                     </div>
                   </div>
                 ) : (
                   /* Clean Read-Only Access Card */
-                  <div className="rounded-2xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/65 divide-y divide-[var(--k-border-hairline)] overflow-hidden">
+                  <div className="rounded-[19px] bg-[image:var(--face)] shadow-[var(--rise)] divide-y divide-[var(--k-border-hairline)]/60 overflow-hidden">
                     {service ? (
-                      <div className="px-4 py-3 flex items-center justify-between gap-3">
+                      <div className="px-4 py-3.5 flex items-center justify-between gap-3">
                         <div className="min-w-0">
                           <div className="text-[11px] text-[var(--k-ink-muted)]">{t('secret.sheet.serviceLabel')}</div>
                           <div className="text-[14px] font-medium text-[var(--k-ink-primary)] truncate k-selectable mt-0.5">
@@ -477,7 +480,7 @@ export const SecretStudioSheet: React.FC<SecretStudioSheetProps> = ({
                     ) : null}
 
                     {login || item.secretMeta?.hasLogin ? (
-                      <div className="px-4 py-3 flex items-center justify-between gap-3">
+                      <div className="px-4 py-3.5 flex items-center justify-between gap-3">
                         <div className="min-w-0">
                           <div className="text-[11px] text-[var(--k-ink-muted)]">{t('vault.login')}</div>
                           <div className="text-[14px] font-medium text-[var(--k-ink-primary)] truncate k-selectable mt-0.5">
@@ -497,7 +500,7 @@ export const SecretStudioSheet: React.FC<SecretStudioSheetProps> = ({
                       </div>
                     ) : null}
 
-                    <div className="px-4 py-3 flex items-center justify-between gap-3">
+                    <div className="px-4 py-3.5 flex items-center justify-between gap-3">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 text-[11px] text-[var(--k-ink-muted)]">
                           <span>
@@ -510,7 +513,7 @@ export const SecretStudioSheet: React.FC<SecretStudioSheetProps> = ({
                                   : t('vault.passwordLabel')}
                           </span>
                         </div>
-                        <div className="k-mono text-[13.5px] text-[var(--k-ink-primary)] break-all k-selectable mt-0.5">
+                        <div className="k-mono k-tabular text-[13.5px] text-[var(--k-ink-primary)] break-all k-selectable mt-0.5 min-h-[20px]">
                           {loading
                             ? t('vault.decrypting')
                             : showSecret
@@ -522,7 +525,7 @@ export const SecretStudioSheet: React.FC<SecretStudioSheetProps> = ({
                         type="button"
                         onClick={() => setShowSecret((v) => !v)}
                         aria-label={showSecret ? t('common.hide') : t('common.show')}
-                        className="k-interactive w-8 h-8 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] inline-flex items-center justify-center cursor-pointer shrink-0"
+                        className="k-well w-8.5 h-8.5 rounded-[10px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] inline-flex items-center justify-center cursor-pointer shrink-0"
                       >
                         {showSecret ? <EyeSlash className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
@@ -534,17 +537,17 @@ export const SecretStudioSheet: React.FC<SecretStudioSheetProps> = ({
                 {hasTotp && totpSnap ? (
                   <div
                     data-testid="secret-sheet-totp-card"
-                    className="rounded-2xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/80 px-4 py-3 flex items-center justify-between gap-3"
+                    className="k-well rounded-[16px] px-4 py-3.5 flex items-center justify-between gap-3"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <SheetTotpRing remainingSec={totpSnap.remainingSec} period={totpSnap.period} size={32} />
+                      <SheetTotpRing remainingSec={totpSnap.remainingSec} period={totpSnap.period} size={34} />
                       <div className="min-w-0">
                         <div className="text-[11px] text-[var(--k-ink-muted)]">
                           {t('secret.modal.totpToggle')}
                         </div>
                         <div
                           data-testid="secret-sheet-totp-code"
-                          className={`k-mono text-[20px] font-semibold tracking-[0.14em] leading-tight mt-0.5 k-selectable ${
+                          className={`k-mono k-tabular text-[20px] font-semibold tracking-[0.14em] leading-tight mt-0.5 h-[26px] k-selectable ${
                             totpSnap.remainingSec <= 5
                               ? 'text-[var(--k-amber)]'
                               : 'text-[var(--k-ink-primary)]'
@@ -624,7 +627,7 @@ export const SecretStudioSheet: React.FC<SecretStudioSheetProps> = ({
 
                 {/* Comment & Orbit meta in clean View presentation */}
                 {notes ? (
-                  <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/50 p-3.5 space-y-1">
+                  <div className="k-well rounded-[14px] p-3.5 space-y-1">
                     <div className="flex items-center justify-between gap-2">
                       <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--k-ink-muted)]">
                         {t('secret.sheet.commentLabel')}
@@ -652,7 +655,7 @@ export const SecretStudioSheet: React.FC<SecretStudioSheetProps> = ({
                       focusNotesOnEditRef.current = true;
                       setMode('edit');
                     }}
-                    className="k-interactive self-start inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-dashed border-[var(--k-border-hairline)] hover:border-[var(--k-border-strong)] text-[12px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
+                    className="k-pill-raised self-start inline-flex items-center gap-1.5 h-8 px-3 rounded-[11px] text-[12px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
                   >
                     <PencilSimple className="w-3.5 h-3.5 text-[var(--k-accent)]" />
                     <span>{t('secret.sheet.addComment')}</span>
@@ -660,7 +663,7 @@ export const SecretStudioSheet: React.FC<SecretStudioSheetProps> = ({
                 )}
 
                 {orbitObj ? (
-                  <div className="inline-flex items-center gap-1.5 self-start px-2.5 py-1 rounded-full bg-[var(--k-bg-surface-2)] text-[12px] text-[var(--k-ink-secondary)]">
+                  <div className="k-well inline-flex items-center gap-1.5 self-start px-3 py-1 rounded-full text-[12px] text-[var(--k-ink-secondary)]">
                     <span
                       className="w-2 h-2 rounded-full"
                       style={{ backgroundColor: orbitObj.color }}
@@ -673,17 +676,20 @@ export const SecretStudioSheet: React.FC<SecretStudioSheetProps> = ({
               <motion.form
                 key="secret-edit"
                 data-testid="secret-edit-mode"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.12, ease: [0.23, 1, 0.32, 1] }}
+                initial={prefersReduced ? { opacity: 1 } : { opacity: 0.78, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={
+                  prefersReduced
+                    ? { duration: 0.01 }
+                    : { duration: 0.14, ease: [0.23, 1, 0.32, 1] }
+                }
                 onSubmit={handleSave}
                 className="flex flex-col gap-4"
               >
                 {loading ? (
                   <div className="text-[12.5px] text-[var(--k-ink-muted)]">{t('vault.decryptingFields')}</div>
                 ) : revealFailed || !payload ? (
-                  <div className="rounded-xl border border-[var(--k-danger)]/35 bg-[var(--k-danger-soft)] p-3.5 text-[12.5px] text-[var(--k-danger)]">
+                  <div className="rounded-[14px] bg-[var(--k-danger-soft)] p-3.5 text-[12.5px] text-[var(--k-danger)]">
                     {t('secret.sheet.revealFailed')}
                   </div>
                 ) : (
@@ -695,7 +701,7 @@ export const SecretStudioSheet: React.FC<SecretStudioSheetProps> = ({
                       <input
                         value={title}
                         onChange={(e) => setTitle(e.target.value)}
-                        className="h-9 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-3 text-[13px] outline-none focus:border-[var(--k-border-focus)]"
+                        className="k-well h-9.5 rounded-[12px] px-3.5 text-[13px] outline-none"
                       />
                     </div>
 
@@ -708,7 +714,7 @@ export const SecretStudioSheet: React.FC<SecretStudioSheetProps> = ({
                           <input
                             value={service}
                             onChange={(e) => setService(e.target.value)}
-                            className="h-9 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-3 text-[13px] outline-none focus:border-[var(--k-border-focus)]"
+                            className="k-well h-9.5 rounded-[12px] px-3.5 text-[13px] outline-none"
                           />
                         </div>
                         <div className="flex flex-col gap-1.5">
@@ -718,7 +724,7 @@ export const SecretStudioSheet: React.FC<SecretStudioSheetProps> = ({
                           <input
                             value={login}
                             onChange={(e) => setLogin(e.target.value)}
-                            className="h-9 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-3 text-[13px] k-selectable outline-none focus:border-[var(--k-border-focus)]"
+                            className="k-well h-9.5 rounded-[12px] px-3.5 text-[13px] k-selectable outline-none"
                           />
                         </div>
                       </>
@@ -736,7 +742,7 @@ export const SecretStudioSheet: React.FC<SecretStudioSheetProps> = ({
                                 ? t('secret.sheet.secretTextLabel')
                                 : t('vault.passwordLabel')}
                       </label>
-                      <div className="flex items-center gap-1.5 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-3 h-9 focus-within:border-[var(--k-border-focus)]">
+                      <div className="k-well flex items-center gap-1.5 rounded-[12px] px-3.5 h-9.5">
                         <input
                           type={showSecret ? 'text' : 'password'}
                           value={
@@ -796,19 +802,19 @@ export const SecretStudioSheet: React.FC<SecretStudioSheetProps> = ({
                             maxLength={5}
                             placeholder="MM/YY"
                             onChange={(e) => setExpiry(formatCardExpiryDraft(e.target.value))}
-                            className="h-9 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-3 k-mono text-[13px] outline-none focus:border-[var(--k-border-focus)]"
+                            className="k-well h-9.5 rounded-[12px] px-3.5 k-mono k-tabular text-[13px] outline-none"
                           />
                         </div>
                         <div className="flex flex-col gap-1.5">
                           <label className="text-[11.5px] font-medium text-[var(--k-ink-secondary)]">
                             CVV / CVC
                           </label>
-                          <div className="flex items-center gap-1.5 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-3 h-9 focus-within:border-[var(--k-border-focus)]">
+                          <div className="k-well flex items-center gap-1.5 rounded-[12px] px-3.5 h-9.5">
                             <input
                               type={showCvv ? 'text' : 'password'}
                               value={cvv}
                               onChange={(e) => setCvv(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                              className="flex-1 bg-transparent border-none outline-none k-mono text-[13px]"
+                              className="flex-1 bg-transparent border-none outline-none k-mono k-tabular text-[13px]"
                             />
                             <button
                               type="button"
@@ -828,7 +834,7 @@ export const SecretStudioSheet: React.FC<SecretStudioSheetProps> = ({
                         <ShieldPlus className="w-3.5 h-3.5 text-[var(--k-accent)]" />
                         <span>{t('secret.modal.totpToggle')}</span>
                       </label>
-                      <div className="flex items-center gap-1.5 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-3 h-9 focus-within:border-[var(--k-border-focus)]">
+                      <div className="k-well flex items-center gap-1.5 rounded-[12px] px-3.5 h-9.5">
                         <input
                           type={showTotpSeed ? 'text' : 'password'}
                           data-testid="secret-edit-totp-input"
@@ -848,9 +854,9 @@ export const SecretStudioSheet: React.FC<SecretStudioSheetProps> = ({
                       </div>
                       {trimmedTotp ? (
                         editTotpPreview ? (
-                          <div className="flex items-center justify-between gap-2 rounded-lg bg-[var(--k-bg-surface-2)]/70 border border-[var(--k-emerald)]/35 px-3 py-1.5 text-[12px]">
+                          <div className="k-well flex items-center justify-between gap-2 rounded-[11px] bg-[var(--k-emerald-soft)] px-3 py-2 text-[12px]">
                             <span className="text-[var(--k-ink-secondary)]">{t('secret.sheet.codePreview')}</span>
-                            <span className="k-mono font-semibold text-[var(--k-ink-primary)] tracking-[0.1em]">
+                            <span className="k-mono k-tabular font-semibold text-[var(--k-ink-primary)] tracking-[0.1em]">
                               {formatTotpDisplay(editTotpPreview.code)}{' '}
                               <span className="font-normal text-[var(--k-ink-muted)]">
                                 ({editTotpPreview.remainingSec} {t('common.secUnit')})
@@ -894,15 +900,15 @@ export const SecretStudioSheet: React.FC<SecretStudioSheetProps> = ({
                             ? t('secret.sheet.commentCardPh')
                             : t('secret.sheet.commentOtherPh')
                         }
-                        className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-3 text-[13px] resize-none outline-none focus:border-[var(--k-border-focus)] k-selectable"
+                        className="k-well rounded-[12px] p-3.5 text-[13px] resize-none outline-none k-selectable"
                       />
                     </div>
 
-                    <div className="pt-2 flex justify-end gap-2">
+                    <div className="pt-2 flex justify-end gap-2.5">
                       <button
                         type="button"
                         onClick={() => setMode('view')}
-                        className="k-interactive h-9 px-3.5 rounded-xl border border-[var(--k-border-hairline)] text-[13px] text-[var(--k-ink-secondary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer"
+                        className="k-pill-raised h-9 px-4 rounded-full text-[13px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
                       >
                         {t('common.cancel')}
                       </button>
@@ -915,7 +921,7 @@ export const SecretStudioSheet: React.FC<SecretStudioSheetProps> = ({
                           revealFailed ||
                           (Boolean(trimmedTotp) && !editTotpValid)
                         }
-                        className="k-interactive inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-[var(--k-accent)] hover:bg-[var(--k-accent-hover)] text-[var(--k-ink-on-accent)] text-[13px] font-medium cursor-pointer disabled:bg-[var(--k-bg-surface-3)] disabled:text-[var(--k-ink-muted)] disabled:hover:bg-[var(--k-bg-surface-3)] disabled:opacity-100 disabled:cursor-default"
+                        className="k-cta-primary inline-flex items-center gap-1.5 h-9 px-4.5 text-[13px] font-semibold cursor-pointer disabled:opacity-45 disabled:shadow-none disabled:cursor-default"
                       >
                         <Check weight="bold" className="w-4 h-4" />
                         <span>{saving ? t('common.saving') : t('common.save')}</span>
@@ -924,8 +930,6 @@ export const SecretStudioSheet: React.FC<SecretStudioSheetProps> = ({
                   </>
                 )}
               </motion.form>
-            )}
-          </AnimatePresence>
         )}
       </div>
     </div>

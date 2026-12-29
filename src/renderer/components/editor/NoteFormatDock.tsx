@@ -105,41 +105,41 @@ export const NoteFormatDock: React.FC<NoteFormatDockProps> = ({
   const activeBgSwatch = HIGHLIGHT_SWATCHES.find((s) => s.key === state?.highlightColor);
 
   const btnClass = (active?: boolean) =>
-    `k-interactive inline-flex items-center justify-center h-7 w-7 rounded-lg cursor-pointer shrink-0 transition-colors ${
+    `k-interactive inline-flex items-center justify-center h-7.5 w-7.5 rounded-[11px] cursor-pointer shrink-0 transition-[color,background-color,box-shadow] ${
       active
-        ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
-        : 'text-[var(--k-ink-secondary)] hover:bg-[var(--k-bg-surface-2)] hover:text-[var(--k-ink-primary)]'
+        ? 'bg-[var(--well)] shadow-[var(--carve)] text-[var(--k-accent)]'
+        : 'text-[var(--k-ink-secondary)] hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] hover:text-[var(--k-ink-primary)]'
     }`;
 
   return (
     <div
       data-testid="studio-format-dock"
-      className="shrink-0 border-t border-[var(--k-border-hairline)]/80 bg-[var(--k-bg-surface-1)]/96 backdrop-blur-md px-3 sm:px-4 py-1.5 flex items-center justify-between gap-2"
+      className="pointer-events-none absolute bottom-0 inset-x-0 z-20 px-3 sm:px-5 pb-3.5 pt-2 flex items-center justify-center"
     >
-      <div className="flex items-center gap-0.5 min-w-0 overflow-x-auto k-scroll-hidden py-0.5">
-        {/* Quick Insert Popover (always reachable from bottom as well as Notion left gutter) */}
+      <div className="pointer-events-auto k-dock inline-flex items-center justify-between gap-2 max-w-full overflow-hidden px-2 py-1.5 rounded-[20px]">
+      <div className="flex flex-nowrap items-center gap-0.5 min-w-0 overflow-x-auto k-scroll-hidden py-0.5">
+        {/* Tactile Quick Insert Popover */}
         <PopoverSurface
           open={insertOpen}
           onOpenChange={setInsertOpen}
           side="top"
           align="start"
           preserveFocus
-          widthClass="w-[242px] !p-2"
+          widthClass="w-[248px] !p-2"
           trigger={
             <button
               type="button"
-              data-no-press-scale="true"
               data-testid="studio-insert-menu-btn"
               title={t('note.studio.insertTitle')}
               onMouseDown={(e) => e.preventDefault()}
-              className="k-interactive inline-flex items-center gap-1 h-7 px-2 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/75 hover:bg-[var(--k-bg-surface-2)] hover:border-[var(--k-border-strong)] text-[12px] font-medium text-[var(--k-ink-primary)] cursor-pointer shrink-0 mr-1"
+              className="k-interactive inline-flex items-center justify-center gap-0 @[728px]:gap-1.5 h-8 min-w-8 px-2 @[728px]:px-3 rounded-full bg-[color-mix(in_srgb,var(--ink)_10%,transparent)] hover:bg-[color-mix(in_srgb,var(--ink)_15%,transparent)] text-[var(--k-ink-primary)] text-[12.5px] font-semibold cursor-pointer shrink-0 mr-1 whitespace-nowrap"
             >
               {insertingImage ? (
                 <CircleNotch weight="bold" className="w-3.5 h-3.5 animate-spin text-[var(--k-accent)]" />
               ) : (
-                <Plus weight="bold" className="w-3.5 h-3.5 text-[var(--k-accent)]" />
+                <Plus weight="bold" className="w-3.5 h-3.5" />
               )}
-              <span className="hidden @[560px]:inline whitespace-nowrap">{t('note.studio.insertShort')}</span>
+              <span className="hidden @[728px]:inline whitespace-nowrap">{t('note.studio.insertShort')}</span>
             </button>
           }
         >
@@ -162,7 +162,7 @@ export const NoteFormatDock: React.FC<NoteFormatDockProps> = ({
           side="top"
           align="start"
           preserveFocus
-          widthClass="w-[196px] !p-1.5"
+          widthClass="w-[198px] !p-1.5"
           trigger={
             <button
               type="button"
@@ -170,14 +170,14 @@ export const NoteFormatDock: React.FC<NoteFormatDockProps> = ({
               data-testid="format-size-btn"
               title={t('note.studio.toolbar.textSize')}
               onMouseDown={(e) => e.preventDefault()}
-              className={`k-interactive inline-flex items-center gap-1 h-7 px-2 rounded-lg text-[12px] font-medium cursor-pointer shrink-0 whitespace-nowrap ${
+              className={`k-interactive inline-flex items-center gap-1 h-7.5 px-2.5 rounded-[11px] text-[12px] font-medium cursor-pointer shrink-0 whitespace-nowrap ${
                 sizeOpen || state?.h1 || state?.h2 || state?.h3 || state?.textSize
-                  ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
-                  : 'text-[var(--k-ink-secondary)] hover:bg-[var(--k-bg-surface-2)] hover:text-[var(--k-ink-primary)]'
+                  ? 'bg-[var(--well)] shadow-[var(--carve)] text-[var(--k-accent)]'
+                  : 'text-[var(--k-ink-secondary)] hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] hover:text-[var(--k-ink-primary)]'
               }`}
             >
               <TextAa weight="bold" className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden @[480px]:inline max-w-[78px] truncate">{activeSizeLabel}</span>
+              <span className="hidden @[658px]:inline max-w-[78px] truncate">{activeSizeLabel}</span>
               <CaretDown
                 weight="bold"
                 className={`w-2.5 h-2.5 opacity-70 shrink-0 transition-transform duration-150 ${
@@ -231,7 +231,7 @@ export const NoteFormatDock: React.FC<NoteFormatDockProps> = ({
               ) : null}
             </button>
 
-            <div className="h-px bg-[var(--k-border-hairline)] my-1" />
+            <div className="my-1 mx-2 h-px bg-[var(--k-border-hairline)]/65" />
 
             <button
               type="button"
@@ -272,7 +272,7 @@ export const NoteFormatDock: React.FC<NoteFormatDockProps> = ({
           </div>
         </PopoverSurface>
 
-        <span className="w-px h-4 bg-[var(--k-border-hairline)] mx-1 shrink-0" />
+        <span className="w-px h-4 bg-[var(--k-border-hairline)]/70 mx-1 shrink-0" />
 
         {/* Core Inline Marks */}
         <button
@@ -331,7 +331,7 @@ export const NoteFormatDock: React.FC<NoteFormatDockProps> = ({
           <Code weight="bold" className="w-3.5 h-3.5" />
         </button>
 
-        <span className="w-px h-4 bg-[var(--k-border-hairline)] mx-1 shrink-0" />
+        <span className="w-px h-4 bg-[var(--k-border-hairline)]/70 mx-1 shrink-0" />
 
         {/* Text Color Picker */}
         <PopoverSurface
@@ -349,10 +349,10 @@ export const NoteFormatDock: React.FC<NoteFormatDockProps> = ({
               title={t('note.studio.toolbar.textColor')}
               aria-label={t('note.studio.toolbar.textColor')}
               onMouseDown={(e) => e.preventDefault()}
-              className={`k-interactive relative inline-flex flex-col items-center justify-center h-7 w-7 rounded-lg cursor-pointer shrink-0 ${
+              className={`k-interactive relative inline-flex flex-col items-center justify-center h-7.5 w-7.5 rounded-[11px] cursor-pointer shrink-0 ${
                 colorOpen || state?.textColor
-                  ? 'bg-[var(--k-bg-surface-2)] text-[var(--k-ink-primary)]'
-                  : 'text-[var(--k-ink-secondary)] hover:bg-[var(--k-bg-surface-2)] hover:text-[var(--k-ink-primary)]'
+                  ? 'bg-[var(--well)] shadow-[var(--carve)] text-[var(--k-ink-primary)]'
+                  : 'text-[var(--k-ink-secondary)] hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] hover:text-[var(--k-ink-primary)]'
               }`}
             >
               <span
@@ -374,7 +374,7 @@ export const NoteFormatDock: React.FC<NoteFormatDockProps> = ({
         >
           <div className="space-y-2">
             <div className="flex items-center justify-between px-0.5">
-              <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
+              <span className="text-[11px] font-medium text-[var(--k-ink-muted)]">
                 {t('note.studio.toolbar.textColor')}
               </span>
               {state?.textColor ? (
@@ -409,10 +409,10 @@ export const NoteFormatDock: React.FC<NoteFormatDockProps> = ({
                         editor.chain().focus().setTextColor(swatch.key).run();
                       }
                     }}
-                    className={`k-interactive h-7 rounded-lg flex items-center justify-center border cursor-pointer ${
+                    className={`k-interactive h-7.5 rounded-[10px] flex items-center justify-center cursor-pointer ${
                       active
-                        ? 'border-[var(--k-ink-primary)] bg-[var(--k-bg-surface-2)]'
-                        : 'border-transparent hover:bg-[var(--k-bg-surface-2)]'
+                        ? 'bg-[var(--well)] shadow-[var(--carve)]'
+                        : 'hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)]'
                     }`}
                   >
                     <span
@@ -442,10 +442,10 @@ export const NoteFormatDock: React.FC<NoteFormatDockProps> = ({
               title={t('note.studio.toolbar.highlight')}
               aria-label={t('note.studio.toolbar.highlight')}
               onMouseDown={(e) => e.preventDefault()}
-              className={`k-interactive relative inline-flex flex-col items-center justify-center h-7 w-7 rounded-lg cursor-pointer shrink-0 ${
+              className={`k-interactive relative inline-flex flex-col items-center justify-center h-7.5 w-7.5 rounded-[11px] cursor-pointer shrink-0 ${
                 bgOpen || state?.highlight
-                  ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
-                  : 'text-[var(--k-ink-secondary)] hover:bg-[var(--k-bg-surface-2)] hover:text-[var(--k-ink-primary)]'
+                  ? 'bg-[var(--well)] shadow-[var(--carve)] text-[var(--k-accent)]'
+                  : 'text-[var(--k-ink-secondary)] hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] hover:text-[var(--k-ink-primary)]'
               }`}
             >
               <Highlighter weight="bold" className="w-3.5 h-3.5" />
@@ -460,7 +460,7 @@ export const NoteFormatDock: React.FC<NoteFormatDockProps> = ({
         >
           <div className="space-y-2">
             <div className="flex items-center justify-between px-0.5">
-              <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
+              <span className="text-[11px] font-medium text-[var(--k-ink-muted)]">
                 {t('note.studio.toolbar.highlight')}
               </span>
               {state?.highlight ? (
@@ -495,10 +495,10 @@ export const NoteFormatDock: React.FC<NoteFormatDockProps> = ({
                         editor.chain().focus().setHighlight({ color: swatch.key }).run();
                       }
                     }}
-                    className={`k-interactive h-7 rounded-lg flex items-center justify-center border cursor-pointer ${
+                    className={`k-interactive h-7.5 rounded-[10px] flex items-center justify-center cursor-pointer ${
                       active
-                        ? 'border-[var(--k-ink-primary)] bg-[var(--k-bg-surface-2)]'
-                        : 'border-transparent hover:bg-[var(--k-bg-surface-2)]'
+                        ? 'bg-[var(--well)] shadow-[var(--carve)]'
+                        : 'hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)]'
                     }`}
                   >
                     <span
@@ -512,7 +512,7 @@ export const NoteFormatDock: React.FC<NoteFormatDockProps> = ({
           </div>
         </PopoverSurface>
 
-        <span className="w-px h-4 bg-[var(--k-border-hairline)] mx-1 shrink-0" />
+        <span className="w-px h-4 bg-[var(--k-border-hairline)]/70 mx-1 shrink-0" />
 
         {/* Block & List Quick Toggles */}
         <button
@@ -611,12 +611,12 @@ export const NoteFormatDock: React.FC<NoteFormatDockProps> = ({
               value={linkUrl}
               onChange={(e) => setLinkUrl(e.target.value)}
               placeholder="https://example.com"
-              className="flex-1 min-w-0 h-7.5 px-2 rounded-lg bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] text-[12px] text-[var(--k-ink-primary)] outline-none select-text"
+              className="k-well flex-1 min-w-0 h-8 px-2.5 rounded-[11px] text-[12px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] outline-none select-text"
             />
             <button
               type="submit"
               aria-label={t('note.studio.applyLink')}
-              className="k-interactive inline-flex items-center justify-center w-7.5 h-7.5 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] cursor-pointer shrink-0"
+              className="k-cta-primary inline-flex items-center justify-center w-8 h-8 rounded-[11px] cursor-pointer shrink-0"
             >
               <Check weight="bold" className="w-3.5 h-3.5" />
             </button>
@@ -636,7 +636,7 @@ export const NoteFormatDock: React.FC<NoteFormatDockProps> = ({
       </div>
 
       {/* Quiet Live Word & Char Counter */}
-      <div className="hidden @[600px]:flex items-center gap-1.5 shrink-0 text-[11px] text-[var(--k-ink-muted)] k-tabular select-none">
+      <div className="hidden @[850px]:flex items-center gap-1.5 shrink-0 pl-2 pr-1.5 text-[11px] text-[var(--k-ink-muted)] k-tabular select-none border-l border-[var(--k-border-hairline)]/60">
         {wordCount > 0 ? (
           <>
             <span>{t('note.studio.wordsCount', { count: wordCount })}</span>
@@ -646,6 +646,7 @@ export const NoteFormatDock: React.FC<NoteFormatDockProps> = ({
         ) : (
           <span className="opacity-70">/</span>
         )}
+      </div>
       </div>
     </div>
   );

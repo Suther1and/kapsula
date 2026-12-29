@@ -1,5 +1,6 @@
+import { SPRING_SONA, QUICK_SONA, SLIDE_SONA, TAP_SONA } from '../motion-primitives/sona';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -83,7 +84,6 @@ import { playTactileSound } from '../../lib/tactileSound';
 import { AnimatedCheckbox } from '../ui/AnimatedCheckbox';
 import { ContextMenuSurface, type ContextMenuEntry } from '../ui/ContextMenuSurface';
 import { PopoverSurface } from '../ui/PopoverSurface';
-import { SegmentedControl } from '../ui/SegmentedControl';
 import { SelectMenu } from '../ui/SelectMenu';
 import { TaskDetailSheet, type TaskMetaUpdatePatch } from './TaskDetailSheet';
 import { TaskExpandedCard } from './TaskExpandedCard';
@@ -377,6 +377,7 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
   const [quickPriority, setQuickPriority] = useState<TaskPriority>('none');
   const [quickDueAt, setQuickDueAt] = useState<number | null>(null);
   const [quickColumnId, setQuickColumnId] = useState<string | null>(null);
+  const [quickOptionsOpen, setQuickOptionsOpen] = useState(false);
   const [quickDatePopoverOpen, setQuickDatePopoverOpen] = useState(false);
   const [quickDateStr, setQuickDateStr] = useState('');
   const [quickTimeStr, setQuickTimeStr] = useState('');
@@ -401,6 +402,7 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
   const [quickFolderOverride, setQuickFolderOverride] = useState<string | null>(null);
   const [activeLabelFilterId, setActiveLabelFilterId] = useState<string | null>(null);
   const [activeTagFilter, setActiveTagFilter] = useState<string | null>(null);
+  const filterCount = [priorityFilter !== 'all', orbitFilter !== 'all', activeLabelFilterId, activeTagFilter, !showDone].filter(Boolean).length;
   const [quickLabelPopoverOpen, setQuickLabelPopoverOpen] = useState(false);
   const [quickLabelName, setQuickLabelName] = useState('');
   const [quickLabelColor, setQuickLabelColor] = useState<string>(TASK_LABEL_COLOR_SWATCHES[5]!);
@@ -432,6 +434,19 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
   // Inline task rename state
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [editingTaskDraft, setEditingTaskDraft] = useState('');
+
+  // Brief tactile completion hold (140ms) in list mode so checkmark & strikethrough
+  // visibly register in-place before the row smoothly collapses and siblings glide up.
+  const [completingHoldIds, setCompletingHoldIds] = useState<string[]>([]);
+  const completingHoldOrderRef = useRef<Map<string, number>>(new Map());
+  const completingHoldTimersRef = useRef<Map<string, number>>(new Map());
+  useEffect(() => {
+    const timers = completingHoldTimersRef.current;
+    return () => {
+      for (const timer of timers.values()) window.clearTimeout(timer);
+      timers.clear();
+    };
+  }, []);
 
   // Optimistic patch map (keyed by task.id), reconciled per-task when parent `tasks` catches up
   const [optimisticMap, setOptimisticMap] = useState<
@@ -875,6 +890,7 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
 
   const handleToggleWithUndo = useCallback(
     async (task: VaultTaskEntry) => {
+      toast.dismiss('task-completion');
       const wasDone = task.done;
       const nextDone = !wasDone;
       if (!wasDone && task.columnId && !isDoneColumn(task.columnId, sortedColumns)) {
@@ -888,6 +904,27 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
       const seq = ++mutationSeqCounterRef.current;
 
       inFlightMutationSeqRef.current.set(task.id, seq);
+      if (nextDone && viewMode === 'list' && !prefersReduced) {
+        const prevTimer = completingHoldTimersRef.current.get(task.id);
+        if (prevTimer) window.clearTimeout(prevTimer);
+        const currentIdx = filteredBaseTasks.findIndex((row) => row.id === task.id);
+        if (currentIdx >= 0) completingHoldOrderRef.current.set(task.id, currentIdx);
+        setCompletingHoldIds((prev) => (prev.includes(task.id) ? prev : [...prev, task.id]));
+        const timer = window.setTimeout(() => {
+          completingHoldTimersRef.current.delete(task.id);
+          completingHoldOrderRef.current.delete(task.id);
+          setCompletingHoldIds((prev) => prev.filter((id) => id !== task.id));
+        }, 140);
+        completingHoldTimersRef.current.set(task.id, timer);
+      } else {
+        const prevTimer = completingHoldTimersRef.current.get(task.id);
+        if (prevTimer) {
+          window.clearTimeout(prevTimer);
+          completingHoldTimersRef.current.delete(task.id);
+        }
+        completingHoldOrderRef.current.delete(task.id);
+        setCompletingHoldIds((prev) => (prev.includes(task.id) ? prev.filter((id) => id !== task.id) : prev));
+      }
       setOptimisticMap((prev) => ({
         ...prev,
         [task.id]: {
@@ -902,8 +939,9 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
         if (inFlightMutationSeqRef.current.get(task.id) === seq) {
           inFlightMutationSeqRef.current.delete(task.id);
         }
-        if (!wasDone) {
+        if (!wasDone && seq === mutationSeqCounterRef.current) {
           toast(t('tasks.toast.done'), {
+            id: 'task-completion',
             action: {
               label: t('common.undo'),
               onClick: () => {
@@ -1759,24 +1797,37 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
   // List view derived collections & filtered counters
   const activeFilteredTasks = useMemo(() => filteredBaseTasks.filter((t) => !t.done), [filteredBaseTasks]);
   const doneFilteredTasks = useMemo(() => filteredBaseTasks.filter((t) => t.done), [filteredBaseTasks]);
+  const activeListTasks = useMemo(() => {
+    if (completingHoldIds.length === 0) return activeFilteredTasks;
+    const holdSet = new Set(completingHoldIds);
+    const openOnly = filteredBaseTasks.filter((t) => !t.done);
+    const heldDone = filteredBaseTasks.filter((t) => t.done && holdSet.has(t.id));
+    if (heldDone.length === 0) return openOnly;
+    const merged = [...openOnly];
+    for (const item of heldDone) {
+      const targetIdx = Math.min(merged.length, completingHoldOrderRef.current.get(item.id) ?? 0);
+      merged.splice(targetIdx, 0, item);
+    }
+    return merged;
+  }, [filteredBaseTasks, activeFilteredTasks, completingHoldIds]);
 
   const { todayFilteredTasks, upcomingFilteredTasks } = useMemo(() => {
     const todayEnd = startOfTodayMs() + 86_400_000;
     const todayArr: VaultTaskEntry[] = [];
     const upcomingArr: VaultTaskEntry[] = [];
-    for (const task of activeFilteredTasks) {
+    for (const task of activeListTasks) {
       const due = getEffectiveDueAt(task);
       if (due === null) continue;
       if (due < todayEnd) todayArr.push(task);
       else upcomingArr.push(task);
     }
     return { todayFilteredTasks: todayArr, upcomingFilteredTasks: upcomingArr };
-  }, [activeFilteredTasks]);
+  }, [activeListTasks]);
 
   const listDisplayed = useMemo(() => {
     if (activeFolderKey === 'done') return doneFilteredTasks;
-    if (!showDone) return activeFilteredTasks;
-    if (listStatusFilter === 'active') return activeFilteredTasks;
+    if (!showDone) return activeListTasks;
+    if (listStatusFilter === 'active') return activeListTasks;
     if (listStatusFilter === 'today') return todayFilteredTasks;
     if (listStatusFilter === 'upcoming') return upcomingFilteredTasks;
     if (listStatusFilter === 'done') return doneFilteredTasks;
@@ -1784,6 +1835,7 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
   }, [
     activeFolderKey,
     activeFilteredTasks,
+    activeListTasks,
     todayFilteredTasks,
     upcomingFilteredTasks,
     doneFilteredTasks,
@@ -1805,7 +1857,11 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
   const handleCreateTopTask = async (e: React.FormEvent) => {
     e.preventDefault();
     const clean = newTaskText.trim();
-    if (!clean || creating) return;
+    if (creating) return;
+    if (!clean) {
+      e.currentTarget.querySelector('input')?.focus();
+      return;
+    }
     setCreating(true);
     try {
       const targetCol = quickColumnId ?? inboxColId;
@@ -2117,7 +2173,7 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
         : 'bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)]';
 
     return (
-      <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10.5px] font-medium k-tabular ${toneClass}`}>
+      <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium k-tabular ${toneClass}`}>
         <CalendarBlank weight={isOverdue || isToday ? 'fill' : 'regular'} className="w-3 h-3 shrink-0" />
         <span>{formatReminderStamp(due, locale)}</span>
       </span>
@@ -2129,10 +2185,10 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
     const meta = PRIORITY_META[priority];
     return (
       <span
-        style={{ backgroundColor: meta.bgColor, color: meta.textColor }}
-        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10.5px] font-medium shrink-0"
+        style={viewMode === 'board' ? { backgroundColor: meta.bgColor, color: meta.textColor } : { color: 'var(--ink-2)' }}
+        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium shrink-0"
       >
-        <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: meta.dotColor }} />
+        <Flag weight="fill" size={12} style={{ color: meta.dotColor }} />
         <span>{t(meta.labelKey)}</span>
       </span>
     );
@@ -2157,7 +2213,7 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
     return (
       <>
         {folder ? (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--k-bg-surface-2)] text-[10.5px] text-[var(--k-ink-secondary)] max-w-[130px] overflow-hidden">
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--k-bg-surface-2)] text-[11px] text-[var(--k-ink-secondary)] max-w-[130px] overflow-hidden">
             <TaskFolderIcon icon={folder.icon} color={folder.color} className="w-3 h-3 shrink-0" />
             <span className="truncate">{folder.name}</span>
           </span>
@@ -2196,7 +2252,7 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
         {attCount > 0 ? (
           <span
             title={t('tasks.attachments.countBadge', { count: attCount })}
-            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[var(--k-bg-surface-2)] text-[10.5px] text-[var(--k-ink-secondary)] k-tabular"
+            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[var(--k-bg-surface-2)] text-[11px] text-[var(--k-ink-secondary)] k-tabular"
           >
             <Paperclip className="w-3 h-3 text-[var(--k-accent)] shrink-0" />
             <span>{attCount}</span>
@@ -2206,7 +2262,7 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
         {linkCount > 0 ? (
           <span
             title={t('tasks.links.countBadge', { count: linkCount })}
-            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[var(--k-bg-surface-2)] text-[10.5px] text-[var(--k-ink-secondary)] k-tabular"
+            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[var(--k-bg-surface-2)] text-[11px] text-[var(--k-ink-secondary)] k-tabular"
           >
             <LinkSimple className="w-3 h-3 text-[var(--k-info)] shrink-0" />
             <span>{linkCount}</span>
@@ -2300,7 +2356,7 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
             {renderDueBadge(task)}
             {renderRichIndicators(task, true)}
             {orbit ? (
-              <span className="max-w-full min-w-0 inline-flex items-center gap-1 overflow-hidden px-1.5 py-0.5 rounded-md bg-[var(--k-bg-surface-2)] text-[10.5px] text-[var(--k-ink-secondary)]">
+              <span className="max-w-full min-w-0 inline-flex items-center gap-1 overflow-hidden px-1.5 py-0.5 rounded-md bg-[var(--k-bg-surface-2)] text-[11px] text-[var(--k-ink-secondary)]">
                 <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: orbit.color }} />
                 <span className="truncate min-w-0">{orbit.name}</span>
               </span>
@@ -2315,7 +2371,7 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                   e.stopPropagation();
                   onOpenItem(task.itemId);
                 }}
-                className="k-interactive max-w-full min-w-0 inline-flex items-center gap-1 overflow-hidden px-1.5 py-0.5 rounded-md bg-[var(--k-bg-surface-2)]/80 hover:bg-[var(--k-accent-soft)] text-[10.5px] text-[var(--k-ink-secondary)] hover:text-[var(--k-accent)] cursor-pointer"
+                className="k-interactive max-w-full min-w-0 inline-flex items-center gap-1 overflow-hidden px-1.5 py-0.5 rounded-md bg-[var(--k-bg-surface-2)]/80 hover:bg-[var(--k-accent-soft)] text-[11px] text-[var(--k-ink-secondary)] hover:text-[var(--k-accent)] cursor-pointer"
               >
                 {task.sourceType === 'voice_action' ? (
                   <Microphone className="w-2.5 h-2.5 shrink-0 text-[var(--k-accent)]" />
@@ -2344,9 +2400,163 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
     [effectiveTasks, handleMoveTaskToFolder]
   );
 
+  const hasLabelFilters = scopedLabelsForView.length > 0 || visibleTagsInScope.length > 0;
+  const labelControls = (
+    <div
+      data-testid="tasks-labels-filter-bar"
+      className="flex flex-wrap items-center gap-2 min-w-0"
+    >
+      <div className="empty:hidden flex items-center gap-1.5 flex-wrap min-w-0">
+        {hasLabelFilters ? (
+          <Tag className="w-3.5 h-3.5 text-[var(--k-ink-muted)] shrink-0" />
+        ) : null}
+        {hasLabelFilters ? (
+          <button
+            type="button"
+            onClick={() => {
+              setActiveLabelFilterId(null);
+              setActiveTagFilter(null);
+            }}
+            className={`k-interactive h-6.5 px-2 rounded-full text-[11px] font-medium whitespace-nowrap border shrink-0 cursor-pointer transition-colors ${
+              !activeLabelFilterId && !activeTagFilter
+                ? 'bg-[var(--k-accent-soft)] border-[var(--k-accent)]/40 text-[var(--k-accent)]'
+                : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
+            }`}
+          >
+            {t('tasks.labels.filterAll')}
+          </button>
+        ) : null}
+
+        {scopedLabelsForView.map((lbl) => {
+          const active = activeLabelFilterId === lbl.id;
+          return (
+            <button
+              key={lbl.id}
+              type="button"
+              data-testid={`task-label-filter-${lbl.id}`}
+              onClick={() => setActiveLabelFilterId((prev) => (prev === lbl.id ? null : lbl.id))}
+              style={
+                active
+                  ? {
+                      backgroundColor: `${lbl.color}24`,
+                      borderColor: lbl.color,
+                      color: lbl.color,
+                    }
+                  : undefined
+              }
+              className={`k-interactive h-6.5 px-2.5 rounded-full text-[11px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 border shrink-0 cursor-pointer transition-colors ${
+                active
+                  ? ''
+                  : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
+              }`}
+            >
+              <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: lbl.color }} />
+              <span>{lbl.name}</span>
+            </button>
+          );
+        })}
+
+        {visibleTagsInScope.map((tg) => {
+          const active = activeTagFilter === tg;
+          return (
+            <button
+              key={tg}
+              type="button"
+              data-testid={`task-tag-filter-${tg}`}
+              onClick={() => setActiveTagFilter((prev) => (prev === tg ? null : tg))}
+              className={`k-interactive h-6.5 px-2 rounded-full text-[11px] font-medium whitespace-nowrap inline-flex items-center gap-0.5 border shrink-0 cursor-pointer transition-colors ${
+                active
+                  ? 'bg-[var(--k-accent-soft)] border-[var(--k-accent)]/45 text-[var(--k-accent)]'
+                  : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
+              }`}
+            >
+              <Hash className="w-2.5 h-2.5 opacity-65 shrink-0" />
+              <span>{tg}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <PopoverSurface
+        open={quickLabelPopoverOpen}
+        onOpenChange={setQuickLabelPopoverOpen}
+        align="end"
+        widthClass="w-56 !p-2.5"
+        trigger={
+          <button
+            type="button"
+            data-testid="tasks-quick-label-add-btn"
+            className="k-interactive h-7 px-2.5 rounded-xl hover:bg-[var(--k-bg-surface-1)] text-[11px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Plus weight="bold" className="w-2.5 h-2.5 text-[var(--k-accent)]" />
+            <span>{t('tasks.labels.manageBtn')}</span>
+          </button>
+        }
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const clean = quickLabelName.trim();
+            if (!clean) return;
+            const created = await handleCreateLabel({
+              name: clean,
+              color: quickLabelColor,
+              scopeOrbitId:
+                scopedOrbitId ?? (orbitFilter !== 'all' && orbitFilter !== '__none__' ? orbitFilter : null),
+              scopeFolderId: activeCustomFolderId,
+            });
+            if (created) {
+              setQuickLabelName('');
+              setQuickLabelPopoverOpen(false);
+            }
+          }}
+          className="space-y-2"
+        >
+          <div className="text-[11px] font-semibold text-[var(--k-ink-primary)]">
+            {t('tasks.labels.createHeading')}
+          </div>
+          <input
+            autoFocus
+            type="text"
+            data-testid="tasks-quick-label-name-input"
+            value={quickLabelName}
+            onChange={(e) => setQuickLabelName(e.target.value)}
+            placeholder={t('tasks.labels.namePlaceholder')}
+            className="w-full h-7.5 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[12px] text-[var(--k-ink-primary)] outline-none focus:border-[var(--k-border-focus)]"
+          />
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {TASK_LABEL_COLOR_SWATCHES.map((hex) => (
+              <button
+                key={hex}
+                type="button"
+                onClick={() => setQuickLabelColor(hex)}
+                style={{ backgroundColor: hex }}
+                className={`w-4.5 h-4.5 rounded-full cursor-pointer inline-flex items-center justify-center ${
+                  quickLabelColor === hex
+                    ? 'ring-[1.5px] ring-[var(--k-ink-primary)] ring-offset-[1.5px] ring-offset-[var(--k-bg-elevated)]'
+                    : 'opacity-80 hover:opacity-100'
+                }`}
+              >
+                {quickLabelColor === hex ? <Check weight="bold" className="w-2.5 h-2.5 text-white" /> : null}
+              </button>
+            ))}
+          </div>
+          <button
+            type="submit"
+            data-testid="tasks-quick-label-submit-btn"
+            disabled={!quickLabelName.trim()}
+            className="k-interactive w-full h-7 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12px] font-medium cursor-pointer disabled:opacity-45"
+          >
+            {t('tasks.labels.createBtn')}
+          </button>
+        </form>
+      </PopoverSurface>
+    </div>
+  );
+
   return (
     <div data-testid="tasks-hub-view" className="w-full min-w-0 flex flex-col gap-3.5 @container">
-      <div className="flex flex-col @[840px]:flex-row items-stretch gap-4 min-w-0">
+      <div className="flex flex-col @[840px]:flex-row items-stretch gap-6 min-w-0">
         {/* Desktop Collapsible Task Folders Left Sidebar */}
         {foldersSidebarOpen ? (
           <div className="hidden @[840px]:block shrink-0">
@@ -2374,7 +2584,7 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
         ) : null}
 
         {/* Main Tasks Content Column */}
-        <div className="flex-1 min-w-0 flex flex-col gap-3">
+        <div className="flex-1 min-w-0 flex flex-col gap-4">
           {/* Compact Folder Strip (shown on narrower viewports or when desktop sidebar is collapsed) */}
           <div className={foldersSidebarOpen ? '@[840px]:hidden' : 'block'}>
             <TaskFoldersSidebar
@@ -2425,18 +2635,19 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
             </div>
           ) : null}
 
-      {/* Top Toolbar: compact single-row responsive layout (never wraps into 3 awkward rows at 1024px) */}
+      {/* One command line; secondary filters live together. */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
+        <div className="k-task-tools flex flex-wrap items-center gap-2 flex-1 min-w-0">
           <button
             type="button"
             data-testid="tasks-toggle-folders-sidebar"
+            aria-pressed={foldersSidebarOpen}
             title={t('tasks.folders.toggleSidebar')}
             aria-label={t('tasks.folders.toggleSidebar')}
             onClick={toggleFoldersSidebar}
-            className={`hidden @[840px]:inline-flex k-interactive items-center justify-center w-8 h-8 rounded-xl border cursor-pointer shrink-0 ${
+            className={`hidden @[840px]:inline-flex k-interactive items-center justify-center w-8 h-8 rounded-xl cursor-pointer shrink-0 ${
               foldersSidebarOpen
-                ? 'border-[var(--k-accent)]/30 bg-[var(--k-accent-soft)]/60 text-[var(--k-accent)]'
+                ? 'bg-[var(--k-bg-surface-2)] text-[var(--k-ink-primary)]'
                 : 'border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
             }`}
           >
@@ -2444,14 +2655,11 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
           </button>
 
           {/* Smooth layoutId pill for List | Board */}
+          <LayoutGroup id="tasks-view-mode">
           <div
             role="tablist"
             aria-label={t('tasks.viewModeAria')}
-            style={{
-              backgroundColor: 'var(--k-seg-track-bg, var(--k-bg-surface-2))',
-              borderColor: 'var(--k-seg-track-border, var(--k-border-hairline))',
-            }}
-            className="inline-flex items-center gap-0.5 rounded-xl border p-0.5 shrink-0"
+            className="inline-flex items-center gap-1 shrink-0"
           >
             {(
               [
@@ -2467,7 +2675,7 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setViewMode(opt.value)}
-                  className={`relative inline-flex items-center justify-center gap-1.5 h-7 px-2.5 rounded-[9px] text-[12px] whitespace-nowrap cursor-pointer select-none transition-[color,transform] duration-[140ms] ease-[var(--k-ease-out)] ${
+                  className={`relative inline-flex items-center justify-center gap-1.5 h-8 px-2.5 rounded-xl text-[13px] whitespace-nowrap cursor-pointer select-none transition-[color,transform] duration-[140ms] ease-[var(--k-ease-out)] ${
                     active
                       ? 'font-semibold text-[var(--k-ink-primary)]'
                       : 'font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] active:scale-[0.97]'
@@ -2476,17 +2684,8 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                   {active ? (
                     <motion.span
                       layoutId="tasks-view-mode-pill"
-                      transition={
-                        prefersReduced
-                          ? { duration: 0 }
-                          : { type: 'spring', stiffness: 520, damping: 36, mass: 0.7 }
-                      }
-                      style={{
-                        backgroundColor: 'var(--k-seg-thumb-bg, var(--k-bg-surface-1))',
-                        borderColor: 'var(--k-seg-thumb-border, var(--k-border-hairline))',
-                        boxShadow: 'var(--k-seg-thumb-shadow, var(--k-shadow-thumb))',
-                      }}
-                      className="pointer-events-none absolute inset-0 rounded-[9px] border"
+                      transition={SPRING_SONA}
+                      className="pointer-events-none absolute inset-0 rounded-xl k-raised-tab"
                     />
                   ) : null}
                   <span className={`relative z-10 shrink-0 ${active ? 'text-[var(--k-accent)]' : ''}`}>{opt.icon}</span>
@@ -2495,8 +2694,9 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
               );
             })}
           </div>
+          </LayoutGroup>
 
-          <div className="flex items-center gap-1.5 h-8 px-2.5 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] focus-within:border-[var(--k-border-focus)] flex-1 min-w-[116px] max-w-[196px] transition-colors">
+          <div className="k-well flex items-center gap-2 h-9 px-3 rounded-full flex-1 min-w-[140px]">
             <MagnifyingGlass className="w-3.5 h-3.5 text-[var(--k-ink-muted)] shrink-0" />
             <input
               type="text"
@@ -2518,54 +2718,38 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
             ) : null}
           </div>
 
-          <SelectMenu
-            size="sm"
-            value={priorityFilter}
-            onChange={(v) => setPriorityFilter(v as 'all' | TaskPriority)}
-            className="min-w-[120px] whitespace-nowrap shrink-0"
-            data-testid="tasks-priority-filter"
-            options={[
-              { value: 'all', label: t('tasks.priority.filterLabel') },
-              { value: 'urgent', label: t(PRIORITY_META.urgent.labelKey), dotColor: PRIORITY_META.urgent.dotColor },
-              { value: 'high', label: t(PRIORITY_META.high.labelKey), dotColor: PRIORITY_META.high.dotColor },
-              { value: 'medium', label: t(PRIORITY_META.medium.labelKey), dotColor: PRIORITY_META.medium.dotColor },
-              { value: 'low', label: t(PRIORITY_META.low.labelKey), dotColor: PRIORITY_META.low.dotColor },
-            ]}
-          />
-
-          {!scopedOrbitId && !scopedBoardId ? (
-            <SelectMenu
-              size="sm"
-              value={orbitFilter}
-              onChange={setOrbitFilter}
-              className="min-w-[124px] max-w-[175px] whitespace-nowrap shrink-0"
-              data-testid="tasks-orbit-filter"
-              options={[
-                { value: 'all', label: t('tasks.orbitFilterAll') },
-                { value: '__none__', label: t('nav.noSection') },
-                ...orbits.map((orb) => ({
-                  value: orb.id,
-                  label: orb.name,
-                  dotColor: orb.color,
-                })),
-              ]}
-            />
-          ) : null}
-
-          <button
-            type="button"
-            data-testid="tasks-toggle-done-visibility"
-            onClick={() => setShowDone((v) => !v)}
-            className={`k-interactive inline-flex items-center gap-1.5 h-8 px-2 rounded-xl border text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer ${
-              showDone
-                ? 'border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
-                : 'border-[var(--k-accent)]/35 bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
-            }`}
-          >
-            {showDone ? <Eye className="w-3.5 h-3.5 shrink-0" /> : <EyeSlash className="w-3.5 h-3.5 shrink-0" />}
-            <span>{showDone ? t('tasks.hideDone') : t('tasks.showDone')}</span>
-          </button>
-
+          {viewMode === 'list' ? (
+            <>
+              {showDone ? (
+                <SelectMenu size="sm"
+                  value={listStatusFilter}
+                  onChange={(value) => setListStatusFilter(value as typeof listStatusFilter)}
+                  options={[
+                    { value: 'active', label: t('tasks.list.tabActive', { count: activeFilteredTasks.length }) },
+                    { value: 'today', label: t('tasks.focus.today', { count: todayFilteredTasks.length }) },
+                    { value: 'upcoming', label: t('tasks.focus.upcoming', { count: upcomingFilteredTasks.length }) },
+                    { value: 'done', label: t('tasks.list.tabDone', { count: doneFilteredTasks.length }) },
+                    { value: 'all', label: t('common.all') },
+                  ]}
+                />
+              ) : null}
+              {listStatusFilter !== 'done' ? (
+                <SelectMenu size="sm"
+                  value={groupBy}
+                  onChange={(value) => setGroupBy(value as GroupMode)}
+                  options={[
+                    { value: 'due', label: t('tasks.list.groupByDue') },
+                    { value: 'orbit', label: t('tasks.list.groupBySection') },
+                    { value: 'note', label: t('tasks.list.groupByNote') },
+                  ]}
+                />
+              ) : null}
+            </>
+          ) : (
+            <span className="text-[12px] text-[var(--k-ink-muted)] k-tabular">
+              {t('tasks.openCountLabel')} <NumberFlow value={activeFilteredTasks.length} />
+            </span>
+          )}
           {viewMode === 'board' ? (
             <button
               type="button"
@@ -2583,203 +2767,84 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
               <span className="hidden @[720px]:inline">{t('tasks.iconsShort')}</span>
             </button>
           ) : null}
-        </div>
+          <PopoverSurface
+            align="end"
+            widthClass="w-[336px] max-w-[calc(100vw-24px)] max-h-[70vh] overflow-y-auto"
+            trigger={
+              <motion.button
+                type="button"
+                data-testid="tasks-filters"
+                data-no-press-scale="true"
+                whileTap={TAP_SONA}
+                transition={SPRING_SONA}
+                className={`k-interactive flex items-center h-8 px-2 gap-1.5 rounded-xl text-[12px] cursor-pointer ${
+                  filterCount ? 'text-[var(--k-accent)] bg-[var(--k-accent-soft)]' : 'text-[var(--k-ink-secondary)] hover:bg-[var(--k-bg-surface-2)]'
+                }`}
+              >
+                <SlidersHorizontal size={16} />
+                {t('tasks.filters')}
+                {filterCount ? <span className="k-tabular">{filterCount}</span> : null}
+              </motion.button>
+            }
+          >
+            <div className="flex flex-wrap gap-2">
+              <SelectMenu
+                size="sm"
+                value={priorityFilter}
+                onChange={(v) => setPriorityFilter(v as 'all' | TaskPriority)}
+                className="min-w-[120px] whitespace-nowrap shrink-0"
+                data-testid="tasks-priority-filter"
+                options={[
+                  { value: 'all', label: t('tasks.priority.filterLabel') },
+                  { value: 'urgent', label: t(PRIORITY_META.urgent.labelKey), dotColor: PRIORITY_META.urgent.dotColor },
+                  { value: 'high', label: t(PRIORITY_META.high.labelKey), dotColor: PRIORITY_META.high.dotColor },
+                  { value: 'medium', label: t(PRIORITY_META.medium.labelKey), dotColor: PRIORITY_META.medium.dotColor },
+                  { value: 'low', label: t(PRIORITY_META.low.labelKey), dotColor: PRIORITY_META.low.dotColor },
+                ]}
+              />
 
-        <div className="ml-auto text-[12px] text-[var(--k-ink-muted)] k-tabular whitespace-nowrap shrink-0">
-          {t('tasks.openCountLabel')}{' '}
-          <strong className="text-[var(--k-ink-primary)]">
-            <NumberFlow value={activeFilteredTasks.length} />
-          </strong>
+              {!scopedOrbitId && !scopedBoardId ? (
+                <div data-testid="tasks-section-pills">
+                  <SelectMenu
+                    size="sm"
+                    value={orbitFilter}
+                    onChange={setOrbitFilter}
+                    className="min-w-[124px] max-w-[175px] whitespace-nowrap shrink-0"
+                    data-testid="tasks-orbit-filter"
+                    options={[
+                      { value: 'all', label: t('tasks.orbitFilterAll') },
+                      { value: '__none__', label: t('nav.noSection') },
+                      ...orbits.map((orb) => ({
+                        value: orb.id,
+                        label: orb.name,
+                        dotColor: orb.color,
+                      })),
+                    ]}
+                  />
+                </div>
+              ) : null}
+
+              <button
+                type="button"
+                data-testid="tasks-toggle-done-visibility"
+                onClick={() => setShowDone((v) => !v)}
+                className={`k-interactive inline-flex items-center gap-1.5 h-8 px-2 rounded-xl border text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+                  showDone
+                    ? 'border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
+                    : 'border-[var(--k-accent)]/35 bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
+                }`}
+              >
+                {showDone ? <Eye className="w-3.5 h-3.5 shrink-0" /> : <EyeSlash className="w-3.5 h-3.5 shrink-0" />}
+                <span>{showDone ? t('tasks.hideDone') : t('tasks.showDone')}</span>
+              </button>
+
+              {!hasLabelFilters ? labelControls : null}
+            </div>
+          </PopoverSurface>
         </div>
       </div>
 
-      {/* Section Quick-Filter Pills (global hub only) */}
-      {!scopedOrbitId && !scopedBoardId && orbits.length > 0 ? (
-        <div
-          data-testid="tasks-section-pills"
-          className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar"
-        >
-          <button
-            type="button"
-            onClick={() => setOrbitFilter('all')}
-            className={`k-interactive h-7 px-2.5 rounded-full text-[11.5px] font-medium whitespace-nowrap border cursor-pointer transition-colors ${
-              orbitFilter === 'all'
-                ? 'bg-[var(--k-accent-soft)] border-[var(--k-accent)]/40 text-[var(--k-accent)]'
-                : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
-            }`}
-          >
-            {t('tasks.orbitFilterAll')}
-          </button>
-          {orbits.map((orb) => {
-            const active = orbitFilter === orb.id;
-            return (
-              <button
-                key={orb.id}
-                type="button"
-                onClick={() => setOrbitFilter((prev) => (prev === orb.id ? 'all' : orb.id))}
-                className={`k-interactive h-7 px-2.5 rounded-full text-[11.5px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 border cursor-pointer transition-colors ${
-                  active
-                    ? 'bg-[var(--k-accent-soft)] border-[var(--k-accent)]/40 text-[var(--k-accent)]'
-                    : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
-                }`}
-              >
-                <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: orb.color }} />
-                <span>{orb.name}</span>
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
-
-      {/* Scoped Labels & #Tag Filter Strip (filter tasks inside current folder / section) */}
-      <div
-        data-testid="tasks-labels-filter-bar"
-        className="flex items-center gap-1.5 min-w-0"
-      >
-        <div className="flex items-center gap-1.5 flex-1 min-w-0 overflow-x-auto pb-0.5 no-scrollbar">
-          <Tag className="w-3.5 h-3.5 text-[var(--k-ink-muted)] shrink-0" />
-          {(scopedLabelsForView.length > 0 || visibleTagsInScope.length > 0) ? (
-            <button
-              type="button"
-              onClick={() => {
-                setActiveLabelFilterId(null);
-                setActiveTagFilter(null);
-              }}
-              className={`k-interactive h-6.5 px-2 rounded-full text-[11px] font-medium whitespace-nowrap border shrink-0 cursor-pointer transition-colors ${
-                !activeLabelFilterId && !activeTagFilter
-                  ? 'bg-[var(--k-accent-soft)] border-[var(--k-accent)]/40 text-[var(--k-accent)]'
-                  : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
-              }`}
-            >
-              {t('tasks.labels.filterAll')}
-            </button>
-          ) : null}
-
-          {scopedLabelsForView.map((lbl) => {
-            const active = activeLabelFilterId === lbl.id;
-            return (
-              <button
-                key={lbl.id}
-                type="button"
-                data-testid={`task-label-filter-${lbl.id}`}
-                onClick={() => setActiveLabelFilterId((prev) => (prev === lbl.id ? null : lbl.id))}
-                style={
-                  active
-                    ? {
-                        backgroundColor: `${lbl.color}24`,
-                        borderColor: lbl.color,
-                        color: lbl.color,
-                      }
-                    : undefined
-                }
-                className={`k-interactive h-6.5 px-2.5 rounded-full text-[11px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 border shrink-0 cursor-pointer transition-colors ${
-                  active
-                    ? ''
-                    : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
-                }`}
-              >
-                <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: lbl.color }} />
-                <span>{lbl.name}</span>
-              </button>
-            );
-          })}
-
-          {visibleTagsInScope.map((tg) => {
-            const active = activeTagFilter === tg;
-            return (
-              <button
-                key={tg}
-                type="button"
-                data-testid={`task-tag-filter-${tg}`}
-                onClick={() => setActiveTagFilter((prev) => (prev === tg ? null : tg))}
-                className={`k-interactive h-6.5 px-2 rounded-full text-[11px] font-medium whitespace-nowrap inline-flex items-center gap-0.5 border shrink-0 cursor-pointer transition-colors ${
-                  active
-                    ? 'bg-[var(--k-accent-soft)] border-[var(--k-accent)]/45 text-[var(--k-accent)]'
-                    : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
-                }`}
-              >
-                <Hash className="w-2.5 h-2.5 opacity-65 shrink-0" />
-                <span>{tg}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <PopoverSurface
-          open={quickLabelPopoverOpen}
-          onOpenChange={setQuickLabelPopoverOpen}
-          align="end"
-          widthClass="w-56 !p-2.5"
-          trigger={
-            <button
-              type="button"
-              data-testid="tasks-quick-label-add-btn"
-              className="k-interactive h-6.5 px-2.5 rounded-full border border-dashed border-[var(--k-border-strong)] bg-[var(--k-bg-surface-1)]/70 hover:bg-[var(--k-bg-surface-1)] text-[11px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Plus weight="bold" className="w-2.5 h-2.5 text-[var(--k-accent)]" />
-              <span>{t('tasks.labels.manageBtn')}</span>
-            </button>
-          }
-        >
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const clean = quickLabelName.trim();
-              if (!clean) return;
-              const created = await handleCreateLabel({
-                name: clean,
-                color: quickLabelColor,
-                scopeOrbitId:
-                  scopedOrbitId ?? (orbitFilter !== 'all' && orbitFilter !== '__none__' ? orbitFilter : null),
-                scopeFolderId: activeCustomFolderId,
-              });
-              if (created) {
-                setQuickLabelName('');
-                setQuickLabelPopoverOpen(false);
-              }
-            }}
-            className="space-y-2"
-          >
-            <div className="text-[11px] font-semibold text-[var(--k-ink-primary)]">
-              {t('tasks.labels.createHeading')}
-            </div>
-            <input
-              autoFocus
-              type="text"
-              data-testid="tasks-quick-label-name-input"
-              value={quickLabelName}
-              onChange={(e) => setQuickLabelName(e.target.value)}
-              placeholder={t('tasks.labels.namePlaceholder')}
-              className="w-full h-7.5 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[12px] text-[var(--k-ink-primary)] outline-none focus:border-[var(--k-border-focus)]"
-            />
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {TASK_LABEL_COLOR_SWATCHES.map((hex) => (
-                <button
-                  key={hex}
-                  type="button"
-                  onClick={() => setQuickLabelColor(hex)}
-                  style={{ backgroundColor: hex }}
-                  className={`w-4.5 h-4.5 rounded-full cursor-pointer inline-flex items-center justify-center ${
-                    quickLabelColor === hex
-                      ? 'ring-[1.5px] ring-[var(--k-ink-primary)] ring-offset-[1.5px] ring-offset-[var(--k-bg-elevated)]'
-                      : 'opacity-80 hover:opacity-100'
-                  }`}
-                >
-                  {quickLabelColor === hex ? <Check weight="bold" className="w-2.5 h-2.5 text-white" /> : null}
-                </button>
-              ))}
-            </div>
-            <button
-              type="submit"
-              data-testid="tasks-quick-label-submit-btn"
-              disabled={!quickLabelName.trim()}
-              className="k-interactive w-full h-7 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[11.5px] font-medium cursor-pointer disabled:opacity-45"
-            >
-              {t('tasks.labels.createBtn')}
-            </button>
-          </form>
-        </PopoverSurface>
-      </div>
+      {hasLabelFilters ? labelControls : null}
 
       {/* BOARD MODE (KANBAN) */}
       {viewMode === 'board' ? (
@@ -2974,7 +3039,7 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                           </button>
 
                           <div className="px-2.5 py-1.5">
-                            <div className="text-[10.5px] text-[var(--k-ink-muted)] mb-1.5">
+                            <div className="text-[11px] text-[var(--k-ink-muted)] mb-1.5">
                               {t('tasks.col.colorLabel')}
                             </div>
                             <div className="flex items-center gap-2 flex-wrap">
@@ -3000,7 +3065,7 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                           </div>
 
                           <div className="px-2.5 py-1.5 border-t border-[var(--k-border-hairline)]">
-                            <div className="text-[10.5px] text-[var(--k-ink-muted)] mb-1.5">
+                            <div className="text-[11px] text-[var(--k-ink-muted)] mb-1.5">
                               {t('tasks.col.iconLabel')}
                             </div>
                             <div className="grid grid-cols-6 gap-1">
@@ -3092,9 +3157,7 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                             />
                           ) : null}
                           <ContextMenuSurface entries={buildTaskContextMenu(task)}>
-                            <motion.div
-                              layout={!prefersReduced && !dragVisual?.active}
-                              transition={{ type: 'spring', stiffness: 460, damping: 36, mass: 0.7 }}
+                            <div
                               data-kanban-card-id={task.id}
                               data-testid={`kanban-card-${task.id}`}
                               onPointerDown={(e) => handleCardPointerDown(e, task)}
@@ -3110,7 +3173,7 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                               }`}
                             >
                               {renderKanbanCardBody(task, false)}
-                            </motion.div>
+                            </div>
                           </ContextMenuSurface>
                         </React.Fragment>
                       );
@@ -3147,7 +3210,7 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                             }
                           }}
                           placeholder={t('tasks.col.addTaskPlaceholder')}
-                          className="w-full h-8.5 px-2.5 rounded-lg border border-[var(--k-border-focus)] bg-[var(--k-bg-surface-1)] text-[12.5px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] outline-none"
+                          className="w-full h-8.5 px-2.5 rounded-lg border border-[var(--k-border-focus)] bg-[var(--k-bg-surface-1)] text-[13px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] outline-none"
                         />
                         <div className="flex items-center justify-end gap-1.5">
                           <button
@@ -3156,14 +3219,14 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                               setColQuickAddId(null);
                               setColQuickAddText('');
                             }}
-                            className="k-interactive h-7 px-2 rounded-lg text-[11.5px] text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] cursor-pointer"
+                            className="k-interactive h-7 px-2 rounded-lg text-[12px] text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] cursor-pointer"
                           >
                             {t('common.cancel')}
                           </button>
                           <button
                             type="submit"
                             disabled={!colQuickAddText.trim() || colCreating}
-                            className="k-interactive h-7 px-2.5 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[11.5px] font-medium cursor-pointer disabled:opacity-50"
+                            className="k-interactive h-7 px-2.5 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12px] font-medium cursor-pointer disabled:opacity-50"
                           >
                             {t('common.add')}
                           </button>
@@ -3218,12 +3281,12 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                         }
                       }}
                       placeholder={t('tasks.col.newColPlaceholder')}
-                      className="flex-1 min-w-0 h-8.5 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[12.5px] outline-none focus:border-[var(--k-border-focus)]"
+                      className="flex-1 min-w-0 h-8.5 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[13px] outline-none focus:border-[var(--k-border-focus)]"
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <div className="text-[10.5px] text-[var(--k-ink-muted)]">{t('nav.color')}</div>
+                    <div className="text-[11px] text-[var(--k-ink-muted)]">{t('nav.color')}</div>
                     <div className="flex items-center gap-2 flex-wrap">
                       {COLUMN_COLOR_SWATCHES.map((swatch) => (
                         <button
@@ -3244,7 +3307,7 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                   </div>
 
                   <div className="space-y-1.5">
-                    <div className="text-[10.5px] text-[var(--k-ink-muted)]">{t('nav.icon')}</div>
+                    <div className="text-[11px] text-[var(--k-ink-muted)]">{t('nav.icon')}</div>
                     <div className="grid grid-cols-6 gap-1">
                       {taskColumnIcons.map((iconOpt) => {
                         const active = newColIcon === iconOpt.id;
@@ -3294,7 +3357,7 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                   data-testid="kanban-add-col-btn"
                   title={t('tasks.col.addColTitle')}
                   onClick={() => setAddingColumn(true)}
-                  className="k-interactive h-11 px-3.5 rounded-2xl border border-dashed border-[var(--k-border-strong)] bg-[var(--k-bg-surface-1)]/50 hover:bg-[var(--k-bg-surface-1)] text-[12.5px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                  className="k-interactive h-11 px-3.5 rounded-2xl border border-dashed border-[var(--k-border-strong)] bg-[var(--k-bg-surface-1)]/50 hover:bg-[var(--k-bg-surface-1)] text-[13px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
                 >
                   <Plus weight="bold" className="w-4 h-4 text-[var(--k-accent)] shrink-0" />
                   <span>{t('tasks.col.addColShort')}</span>
@@ -3327,10 +3390,10 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
       ) : (
         /* LIST MODE */
         <>
-          {/* Unified Top Capture Slot with Clean Two-Tier Composer */}
+          {/* Keep metadata available without dedicating a second permanent toolbar. */}
           <form
             onSubmit={handleCreateTopTask}
-            className="flex flex-col gap-2 rounded-2xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] px-3.5 py-2.5 shadow-[var(--k-shadow-card)] focus-within:border-[var(--k-border-focus)] transition-colors"
+            className="k-composer pl-4 pr-2.5 py-2.5"
           >
             <div className="flex items-center gap-2 min-w-0">
               <Plus weight="bold" className="w-4 h-4 text-[var(--k-accent)] shrink-0" />
@@ -3340,18 +3403,40 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                 value={newTaskText}
                 onChange={(e) => setNewTaskText(e.target.value)}
                 placeholder={t('tasks.list.quickAddPlaceholder')}
-                className="flex-1 min-w-0 bg-transparent border-none outline-none text-[13.5px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)]"
+                className="flex-1 min-w-0 bg-transparent border-none outline-none text-[14px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)]"
               />
+              {onCreateTask ? (
+                <button
+                  type="button"
+                  aria-label={t('tasks.quickOptions')}
+                  title={t('tasks.quickOptions')}
+                  aria-expanded={quickOptionsOpen}
+                  onClick={() => setQuickOptionsOpen((open) => !open)}
+                  className={`k-interactive grid place-items-center size-8 rounded-[10px] cursor-pointer hover:bg-[var(--k-bg-surface-3)] ${
+                    quickOptionsOpen || quickDueAt || quickPriority !== 'none' || quickColumnId || quickOrbitOverride || quickFolderOverride
+                      ? 'text-[var(--k-accent)]' : 'text-[var(--k-ink-secondary)]'
+                  }`}
+                >
+                  <CaretDown size={16} className={`transition-transform duration-150 ${quickOptionsOpen ? 'rotate-180' : ''}`} />
+                </button>
+              ) : null}
               <button
                 type="submit"
-                disabled={!newTaskText.trim() || creating}
-                className="k-interactive h-8 px-3.5 rounded-xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12.5px] font-medium cursor-pointer disabled:bg-[var(--k-bg-surface-3)] disabled:text-[var(--k-ink-muted)] disabled:opacity-100 disabled:cursor-default shrink-0"
+                disabled={creating || !newTaskText.trim()}
+                className="k-cta-primary h-10 px-5 text-[14px] font-semibold cursor-pointer shrink-0"
               >
                 {t('common.add')}
               </button>
             </div>
             {onCreateTask ? (
-              <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-[var(--k-border-hairline)]/70">
+              <motion.div
+                initial={false}
+                animate={{ height: quickOptionsOpen ? 'auto' : 0, opacity: quickOptionsOpen ? 1 : 0 }}
+                inert={!quickOptionsOpen}
+                transition={SLIDE_SONA}
+                className="overflow-hidden"
+              >
+              <div className="flex flex-wrap items-center gap-2 pt-2">
                 {visibleFolders.length > 0 ? (
                   <SelectMenu
                     size="sm"
@@ -3394,7 +3479,7 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                     <button
                       type="button"
                       data-testid="quick-task-due-btn"
-                      className={`k-interactive h-7 px-2 rounded-lg text-[11.5px] inline-flex items-center gap-1 border cursor-pointer ${
+                      className={`k-interactive h-7 px-2 rounded-lg text-[12px] inline-flex items-center gap-1 border cursor-pointer ${
                         quickDueAt
                           ? 'border-[var(--k-accent)]/40 bg-[var(--k-accent-soft)] text-[var(--k-accent)] font-medium'
                           : 'border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
@@ -3493,7 +3578,7 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                     size="sm"
                     value={quickColumnId ?? inboxColId}
                     onChange={(val) => setQuickColumnId(val)}
-                    className="max-w-[128px] hidden @[580px]:inline-flex"
+                    className="max-w-[148px]"
                     options={sortedColumns.map((c) => ({
                       value: c.id,
                       label: localizeTaskBoardColumnTitle(c, locale),
@@ -3502,38 +3587,9 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                   />
                 ) : null}
               </div>
+              </motion.div>
             ) : null}
           </form>
-
-          {/* List Smart Focus & Grouping Controls */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              {showDone ? (
-                <SegmentedControl<'active' | 'today' | 'upcoming' | 'done' | 'all'>
-                  value={listStatusFilter}
-                  onChange={setListStatusFilter}
-                  options={[
-                    { value: 'active', label: t('tasks.list.tabActive', { count: activeFilteredTasks.length }) },
-                    { value: 'today', label: t('tasks.focus.today', { count: todayFilteredTasks.length }) },
-                    { value: 'upcoming', label: t('tasks.focus.upcoming', { count: upcomingFilteredTasks.length }) },
-                    { value: 'done', label: t('tasks.list.tabDone', { count: doneFilteredTasks.length }) },
-                    { value: 'all', label: t('common.all') },
-                  ]}
-                />
-              ) : null}
-              {listStatusFilter !== 'done' ? (
-                <SegmentedControl<GroupMode>
-                  value={groupBy}
-                  onChange={setGroupBy}
-                  options={[
-                    { value: 'due', label: t('tasks.list.groupByDue') },
-                    { value: 'orbit', label: t('tasks.list.groupBySection') },
-                    { value: 'note', label: t('tasks.list.groupByNote') },
-                  ]}
-                />
-              ) : null}
-            </div>
-          </div>
 
           {/* Bulk Action Bar (List mode when >= 1 task selected) */}
           <AnimatePresence>
@@ -3544,7 +3600,7 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                 animate={{ opacity: 1, y: 0 }}
                 exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -6 }}
                 transition={{ duration: 0.14 }}
-                className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--k-accent)]/35 bg-[var(--k-bg-surface-1)] px-3 py-2 shadow-[var(--k-shadow-card)]"
+                className="k-dock sticky top-3 z-20 flex flex-wrap items-center gap-2 px-3 py-2"
               >
                 <span className="text-[12px] font-semibold text-[var(--k-accent)]">
                   {t('tasks.bulk.selected', { count: selectedTaskIds.length })}
@@ -3553,7 +3609,7 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                   type="button"
                   disabled={bulkBusy}
                   onClick={() => setSelectedTaskIds(listDisplayed.map((tItem) => tItem.id))}
-                  className="k-interactive h-7 px-2 rounded-lg text-[11.5px] bg-[var(--k-bg-surface-2)] hover:bg-[var(--k-bg-surface-3)] cursor-pointer"
+                  className="k-interactive h-7 px-2 rounded-lg text-[12px] bg-[var(--k-bg-surface-2)] hover:bg-[var(--k-bg-surface-3)] cursor-pointer"
                 >
                   {t('tasks.bulk.selectAll')}
                 </button>
@@ -3561,7 +3617,7 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                   type="button"
                   disabled={bulkBusy}
                   onClick={() => void handleBulkToggleDone(true)}
-                  className="k-interactive h-7 px-2.5 rounded-lg text-[11.5px] font-medium bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] cursor-pointer"
+                  className="k-interactive h-7 px-2.5 rounded-lg text-[12px] font-medium bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] cursor-pointer"
                 >
                   {t('tasks.bulk.markDone')}
                 </button>
@@ -3569,7 +3625,7 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                   type="button"
                   disabled={bulkBusy}
                   onClick={() => void handleBulkToggleDone(false)}
-                  className="k-interactive h-7 px-2 rounded-lg text-[11.5px] bg-[var(--k-bg-surface-2)] hover:bg-[var(--k-bg-surface-3)] cursor-pointer"
+                  className="k-interactive h-7 px-2 rounded-lg text-[12px] bg-[var(--k-bg-surface-2)] hover:bg-[var(--k-bg-surface-3)] cursor-pointer"
                 >
                   {t('tasks.bulk.reopen')}
                 </button>
@@ -3614,14 +3670,14 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                   type="button"
                   disabled={bulkBusy}
                   onClick={() => void handleBulkDelete()}
-                  className="k-interactive h-7 px-2.5 rounded-lg text-[11.5px] font-medium text-[var(--k-danger)] bg-[var(--k-danger-soft)] cursor-pointer"
+                  className="k-interactive h-7 px-2.5 rounded-lg text-[12px] font-medium text-[var(--k-danger)] bg-[var(--k-danger-soft)] cursor-pointer"
                 >
                   {t('tasks.bulk.delete')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setSelectedTaskIds([])}
-                  className="ml-auto h-7 px-2 rounded-lg text-[11.5px] text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] cursor-pointer"
+                  className="ml-auto h-7 px-2 rounded-lg text-[12px] text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] cursor-pointer"
                 >
                   {t('tasks.bulk.clear')}
                 </button>
@@ -3630,8 +3686,9 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
           </AnimatePresence>
 
           {/* Grouped Tasks List */}
+          <AnimatePresence initial={false} mode="popLayout">
           {listGrouped.length === 0 ? (
-            <div key="tasks-list-empty" className="rounded-2xl border border-dashed border-[var(--k-border-strong)] bg-[var(--k-bg-surface-1)]/60 px-6 py-12 text-center space-y-2.5">
+            <motion.div key="tasks-list-empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={QUICK_SONA} className="px-6 py-12 text-center space-y-2.5">
               <CheckSquare weight="duotone" className="w-10 h-10 text-[var(--k-accent)] mx-auto opacity-80" />
               <div className="text-[15px] font-medium text-[var(--k-ink-primary)]">
                 {searchFilter.trim() ||
@@ -3644,9 +3701,6 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                     ? t('tasks.empty.done')
                     : t('tasks.empty.active')}
               </div>
-              <p className="mt-1 mb-0 text-[13px] text-[var(--k-ink-secondary)] max-w-md mx-auto">
-                {t('tasks.empty.desc')}
-              </p>
               <div className="flex items-center justify-center gap-2 pt-1">
                 {searchFilter.trim() ||
                 priorityFilter !== 'all' ||
@@ -3662,7 +3716,7 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                       setActiveLabelFilterId(null);
                       setActiveTagFilter(null);
                     }}
-                    className="k-interactive h-8 px-3.5 rounded-xl border border-[var(--k-border-strong)] bg-[var(--k-bg-surface-1)] text-[12.5px] font-medium cursor-pointer"
+                    className="k-interactive h-8 px-3.5 rounded-xl border border-[var(--k-border-strong)] bg-[var(--k-bg-surface-1)] text-[13px] font-medium cursor-pointer"
                   >
                     {t('tasks.empty.resetFilters')}
                   </button>
@@ -3670,18 +3724,27 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setViewMode('board')}
-                    className="k-interactive inline-flex items-center gap-1.5 h-8 px-3.5 rounded-xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12.5px] font-medium cursor-pointer"
+                    className="k-interactive inline-flex items-center gap-1.5 h-8 px-3.5 rounded-xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[13px] font-medium cursor-pointer"
                   >
                     <Kanban className="w-3.5 h-3.5" />
                     <span>{t('tasks.empty.openKanban')}</span>
                   </button>
                 )}
               </div>
-            </div>
+            </motion.div>
           ) : (
-            <div key="tasks-list-groups" className="space-y-5">
+            <motion.div key="tasks-list-groups" exit={{ opacity: 0 }} transition={QUICK_SONA} className="pb-20">
+              <AnimatePresence initial={false}>
               {listGrouped.map((group) => (
-                <section key={group.key} className="space-y-2">
+                <motion.section
+                  key={group.key}
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={SLIDE_SONA}
+                  className="overflow-clip"
+                >
+                  <div className="pt-3 pb-2">
                   <div className="flex items-center gap-2 px-1">
                     {group.color ? (
                       <span
@@ -3690,17 +3753,16 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                       />
                     ) : null}
                     <span
-                      className="text-[11.5px] font-semibold uppercase tracking-wider"
-                      style={{ color: group.accent || 'var(--k-ink-muted)' }}
+                      className="text-[18px] tracking-[-0.025em] font-bold text-[var(--ink)]"
                     >
                       {group.label}
                     </span>
-                    <span className="text-[11px] k-mono text-[var(--k-ink-muted)]">
+                    <span className="text-[13px] k-tabular" style={{ color: group.accent || 'var(--ink-2)' }}>
                       {group.items.length}
                     </span>
                   </div>
 
-                  <div className="flex flex-col gap-1.5">
+                  <div className="mt-2">
                     <AnimatePresence initial={false}>
                       {group.items.map((task) => {
                         const orbit = task.orbit ? orbitMap.get(task.orbit) : undefined;
@@ -3715,13 +3777,16 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                         const isExpanded = expandedTaskId === task.id;
                         const isFileDropHot = fileDropTaskId === task.id;
                         return (
-                          <ContextMenuSurface key={task.id} entries={buildTaskContextMenu(task)}>
-                            <motion.div
-                              layout={!prefersReduced}
-                              initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
-                              animate={prefersReduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
-                              exit={prefersReduced ? { opacity: 0 } : { opacity: 0, height: 0, marginBottom: 0 }}
-                              transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+                          <motion.div
+                            key={task.id}
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0, pointerEvents: 'none' }}
+                            transition={SLIDE_SONA}
+                            className="overflow-clip"
+                          >
+                          <ContextMenuSurface entries={buildTaskContextMenu(task)}>
+                            <div
                               data-testid={`task-row-${task.id}`}
                               draggable={!isEditing && !isExpanded}
                               onDragStart={(e) => {
@@ -3763,28 +3828,27 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                                   setExpandedTaskId((prev) => (prev === task.id ? null : task.id));
                                 }
                               }}
-                              className={`group rounded-xl border transition-[border-color,background-color,box-shadow] duration-150 overflow-hidden ${
+                              className={`group k-task-row transition-[background-color,box-shadow] duration-150 overflow-hidden ${
                                 isFileDropHot
                                   ? 'border-[var(--k-accent)] bg-[var(--k-accent-soft)]/35 ring-1 ring-[var(--k-accent)] border-dashed shadow-[var(--k-shadow-card)]'
                                   : isSelectedRow
-                                    ? 'border-[var(--k-accent)]/60 bg-[var(--k-accent-soft)]/25 shadow-[var(--k-shadow-card)]'
+                                    ? 'bg-[var(--k-accent-soft)]'
                                     : isExpanded
-                                      ? 'border-[var(--k-accent)]/45 bg-[var(--k-bg-surface-1)] shadow-[var(--k-shadow-card)]'
-                                      : 'border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] hover:border-[var(--k-border-strong)] hover:bg-[var(--k-bg-surface-2)]/45 shadow-[var(--k-shadow-card)]'
+                                      ? 'bg-[var(--k-bg-surface-1)]'
+                                      : 'hover:bg-[color-mix(in_srgb,var(--ink)_4.5%,transparent)]'
                               }`}
                             >
-                              <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 cursor-pointer">
-                              <div className="flex items-start gap-3 min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-2 min-h-[44px] px-2.5 py-1.5 cursor-pointer">
+                              <div className="flex items-center gap-3 min-w-0 flex-1">
                                 <AnimatedCheckbox
                                   size="md"
                                   checked={task.done}
                                   onChange={() => void handleToggleWithUndo(task)}
                                   data-testid={`task-toggle-${task.id}`}
                                   label={task.done ? t('tasks.markUndone') : t('tasks.markDone')}
-                                  className="mt-0.5"
                                 />
 
-                                <div className="min-w-0 flex-1">
+                                <div className="k-task-description flex-1 min-w-0">
                                   {isEditing ? (
                                     <input
                                       autoFocus
@@ -3800,7 +3864,7 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                                           setEditingTaskId(null);
                                         }
                                       }}
-                                      className="w-full px-2 py-0.5 rounded-lg border border-[var(--k-border-focus)] bg-[var(--k-bg-surface-2)] text-[13.5px] outline-none"
+                                      className="w-full px-2 py-0.5 rounded-lg border border-[var(--k-border-focus)] bg-[var(--k-bg-surface-2)] text-[14px] outline-none"
                                     />
                                   ) : (
                                     <div
@@ -3833,10 +3897,10 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                                         setEditingTaskDraft(task.text);
                                       }}
                                       title={isExpanded ? t('common.rename') : undefined}
-                                      className={`leading-snug transition-colors ${
+                                      className={`leading-snug [overflow-wrap:anywhere] transition-colors ${
                                         isExpanded
                                           ? 'text-[14px] font-semibold hover:text-[var(--k-accent)] cursor-text'
-                                          : 'text-[13.5px]'
+                                          : 'text-[14px]'
                                       } ${
                                         task.done
                                           ? 'line-through text-[var(--k-ink-muted)]'
@@ -3848,12 +3912,12 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                                   )}
 
                                   {!isExpanded ? (
-                                    <div className="flex flex-wrap items-center gap-1.5 mt-1 min-w-0">
+                                    <div className="k-task-meta flex flex-wrap items-center gap-2 min-w-0 empty:hidden">
                                       {showListSourceChip ? (
                                         <button
                                           type="button"
                                           onClick={() => onOpenItem(task.itemId)}
-                                          className="k-interactive max-w-full min-w-0 inline-flex items-center gap-1 overflow-hidden text-[11.5px] text-[var(--k-ink-secondary)] hover:text-[var(--k-accent)] cursor-pointer"
+                                          className="k-interactive max-w-full min-w-0 inline-flex items-center gap-1 overflow-hidden text-[12px] text-[var(--k-ink-secondary)] hover:text-[var(--k-accent)] cursor-pointer"
                                         >
                                           {task.sourceType === 'voice_action' ? (
                                             <Microphone className="w-3 h-3 shrink-0 text-[var(--k-accent)]" />
@@ -3865,8 +3929,8 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                                         </button>
                                       ) : null}
 
-                                      {colObj ? (
-                                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--k-bg-surface-2)] text-[10.5px] text-[var(--k-ink-secondary)]">
+                                      {colObj && colObj.id !== inboxColId && !completingHoldIds.includes(task.id) ? (
+                                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--k-bg-surface-2)] text-[11px] text-[var(--k-ink-secondary)]">
                                           {showColumnIcons &&
                                           resolveColumnIconId(colObj.icon, colObj.id, colObj.isDone) !== 'none' ? (
                                             renderColumnGlyph(
@@ -3886,46 +3950,20 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
 
                                       {renderPriorityPill(task.priority)}
 
-                                      {orbit ? (
+                                      {orbit && groupBy !== 'orbit' ? (
                                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--k-bg-surface-2)] text-[11px] text-[var(--k-ink-secondary)]">
-                                          <span
-                                            className="w-1.5 h-1.5 rounded-full"
-                                            style={{ backgroundColor: orbit.color }}
-                                          />
+                                          <FolderSimple size={13} style={{ color: orbit.color }} />
                                           {orbit.name}
                                         </span>
                                       ) : null}
 
-                                      {renderDueBadge(task)}
                                       {renderRichIndicators(task, false)}
                                     </div>
                                   ) : null}
                                 </div>
                               </div>
 
-                              <div className="shrink-0 flex items-center gap-1" data-no-detail="true">
-                                <button
-                                  type="button"
-                                  data-testid={`task-expand-btn-${task.id}`}
-                                  aria-expanded={isExpanded}
-                                  title={isExpanded ? t('tasks.expand.collapse') : t('tasks.expand.open')}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setExpandedTaskId((prev) => (prev === task.id ? null : task.id));
-                                  }}
-                                  className={`k-interactive h-7 w-7 rounded-lg inline-flex items-center justify-center cursor-pointer transition-colors ${
-                                    isExpanded
-                                      ? 'text-[var(--k-accent)] bg-[var(--k-accent-soft)]'
-                                      : 'text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)]'
-                                  }`}
-                                >
-                                  <CaretDown
-                                    weight="bold"
-                                    className={`w-3.5 h-3.5 transition-transform duration-150 ${
-                                      isExpanded ? 'rotate-180' : ''
-                                    }`}
-                                  />
-                                </button>
+                              <div className="shrink-0 flex items-center justify-end gap-1" data-no-detail="true">
                                 {!isExpanded ? (
                                   <>
                                     <button
@@ -3936,10 +3974,11 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                                         e.stopPropagation();
                                         setSelectedTaskId(task.id);
                                       }}
-                                      className="k-interactive h-7 w-7 rounded-lg inline-flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer"
+                                      className="k-interactive h-7 w-7 rounded-lg inline-flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer shrink-0"
                                     >
                                       <SlidersHorizontal className="w-3.5 h-3.5" />
                                     </button>
+                                    <div className="flex items-center justify-end shrink-0">
                                     <PopoverSurface
                                       open={openDateTaskId === task.id}
                                       onOpenChange={(isOpen) => {
@@ -3955,14 +3994,13 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                                         <button
                                           type="button"
                                           title={t('tasks.dueBtnTitle')}
-                                          className={`k-interactive h-7 px-2 rounded-lg text-[11.5px] inline-flex items-center gap-1 cursor-pointer ${
+                                          className={`k-interactive h-7 rounded-lg text-[12px] inline-flex items-center justify-center gap-1 cursor-pointer ${
                                             dueAt
-                                              ? 'text-[var(--k-amber)] bg-[var(--k-amber-soft)]'
-                                              : 'opacity-0 group-hover:opacity-100 text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)]'
+                                              ? 'k-task-date px-2'
+                                              : 'w-7 opacity-0 focus:opacity-100 group-hover:opacity-100 text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)]'
                                           }`}
                                         >
-                                          <CalendarBlank className="w-3.5 h-3.5" />
-                                          <span>{dueAt ? t('tasks.dueLabelShort') : t('tasks.dateLabelShort')}</span>
+                                          {dueAt ? renderDueBadge(task) : <CalendarBlank className="w-4 h-4" />}
                                         </button>
                                       }
                                     >
@@ -4027,8 +4065,31 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                                         </div>
                                       </div>
                                     </PopoverSurface>
+                                    </div>
                                   </>
                                 ) : null}
+                                <button
+                                  type="button"
+                                  data-testid={`task-expand-btn-${task.id}`}
+                                  aria-expanded={isExpanded}
+                                  title={isExpanded ? t('tasks.expand.collapse') : t('tasks.expand.open')}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setExpandedTaskId((prev) => (prev === task.id ? null : task.id));
+                                  }}
+                                  className={`k-interactive h-7 w-7 rounded-lg inline-flex items-center justify-center cursor-pointer transition-colors shrink-0 ${
+                                    isExpanded
+                                      ? 'text-[var(--k-accent)] bg-[var(--k-accent-soft)]'
+                                      : 'text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)]'
+                                  }`}
+                                >
+                                  <CaretDown
+                                    weight="bold"
+                                    className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                                      isExpanded ? 'rotate-180' : ''
+                                    }`}
+                                  />
+                                </button>
                               </div>
                               </div>
 
@@ -4055,16 +4116,20 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                                   />
                                 ) : null}
                               </AnimatePresence>
-                            </motion.div>
+                            </div>
                           </ContextMenuSurface>
+                          </motion.div>
                         );
                       })}
                     </AnimatePresence>
                   </div>
-                </section>
+                  </div>
+                </motion.section>
               ))}
-            </div>
+              </AnimatePresence>
+            </motion.div>
           )}
+          </AnimatePresence>
         </>
       )}
         </div>

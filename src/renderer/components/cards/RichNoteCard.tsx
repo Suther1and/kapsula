@@ -116,7 +116,7 @@ export const RichNoteCard: React.FC<RichNoteCardProps> = React.memo(({
           ) : null}
         </div>
         {inlineThumbUrl ? (
-          <div className="w-9 h-9 rounded-lg overflow-hidden border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] shrink-0">
+          <div className="w-9 h-9 rounded-lg overflow-hidden bg-[var(--k-bg-surface-2)] shrink-0">
             <img
               src={inlineThumbUrl}
               alt=""
@@ -138,18 +138,20 @@ export const RichNoteCard: React.FC<RichNoteCardProps> = React.memo(({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="min-w-0">
-        <h3
-          className={`m-0 text-[14.5px] font-semibold tracking-[-0.01em] text-[var(--k-ink-primary)] leading-snug ${
-            isCompactShortThought ? 'line-clamp-3' : 'line-clamp-2'
-          }`}
-        >
-          {cleanTitle}
-        </h3>
-      </div>
+      {tasks.length !== 1 || tasks[0]?.text !== cleanTitle ? (
+        <div className="min-w-0">
+          <h3
+            className={`m-0 text-[17px] font-bold tracking-[-0.025em] text-[var(--k-ink-primary)] leading-snug ${
+              isCompactShortThought ? 'line-clamp-3' : 'line-clamp-2'
+            }`}
+          >
+            {cleanTitle}
+          </h3>
+        </div>
+      ) : null}
 
       {inlineThumbUrl ? (
-        <div className="relative rounded-xl overflow-hidden border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]">
+        <div className="relative rounded-xl overflow-hidden bg-[var(--k-bg-surface-2)]">
           <img
             src={inlineThumbUrl}
             alt=""
@@ -158,7 +160,7 @@ export const RichNoteCard: React.FC<RichNoteCardProps> = React.memo(({
             className="w-full h-[132px] object-cover block"
           />
           {inlineMediaFiles.length > 1 ? (
-            <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/74 text-white text-[10.5px] font-medium k-tabular">
+            <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/74 text-white text-[11px] font-medium k-tabular">
               <ImageSquare weight="fill" className="w-3 h-3" />
               +{inlineMediaFiles.length - 1}
             </span>
@@ -167,7 +169,7 @@ export const RichNoteCard: React.FC<RichNoteCardProps> = React.memo(({
       ) : null}
 
       {cleanPreview ? (
-        <p className="m-0 text-[12.5px] text-[var(--k-ink-secondary)] leading-relaxed line-clamp-4">
+        <p className="m-0 text-[14px] text-[var(--k-ink-secondary)] leading-relaxed line-clamp-4">
           {cleanPreview}
         </p>
       ) : null}
@@ -178,7 +180,7 @@ export const RichNoteCard: React.FC<RichNoteCardProps> = React.memo(({
             <div
               key={t.taskIndex}
               data-testid={`card-task-row-${item.id}-${t.taskIndex}`}
-              className="flex items-start gap-2 text-left text-[12px]"
+              className="flex items-start gap-2.5 text-left text-[14px] font-medium"
             >
               <span
                 onClick={(e) => e.stopPropagation()}

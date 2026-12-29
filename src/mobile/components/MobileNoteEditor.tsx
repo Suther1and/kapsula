@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { Markdown } from '@tiptap/markdown';
@@ -21,11 +22,13 @@ import {
   ArrowSquareOut,
   Bell,
   Camera,
+  ChatCircleText,
   Check,
   CheckSquare,
   ClockCounterClockwise,
   Code,
   Copy,
+  DotsThree,
   FileText,
   FolderSimple,
   Highlighter,
@@ -37,7 +40,6 @@ import {
   PushPin,
   Quotes,
   RocketLaunch,
-  Sparkle,
   SpinnerGap,
   SunHorizon,
   Swatches,
@@ -67,9 +69,11 @@ import {
 } from '../lib/mobile-tiptap-extensions';
 import { mobileBridge } from '../native/bridge';
 import { BottomSheet } from './BottomSheet';
+import { ItemActionSheet, type ActionSheetEntry } from './ItemActionSheet';
 import { MobileAudioPlayer } from './MobileAudioPlayer';
 import { MobileMediaImage } from './MobileMediaImage';
 import { MobilePickerSheet, PickerTriggerChip } from './MobilePickerSheet';
+import { QUICK_SONA } from './motion-primitives';
 
 import {
   DRAFT_NOTE_ID,
@@ -250,6 +254,7 @@ export const MobileNoteEditor: React.FC<MobileNoteEditorProps> = ({
   const [boardPickerOpen, setBoardPickerOpen] = useState(false);
   const [reminderSheetOpen, setReminderSheetOpen] = useState(false);
   const [photoSheetOpen, setPhotoSheetOpen] = useState(false);
+  const [moreSheetOpen, setMoreSheetOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [selectedRevisionId, setSelectedRevisionId] = useState<string | null>(null);
   const [dockedTrigger, setDockedTrigger] = useState<DockedTrigger | null>(null);
@@ -1328,17 +1333,78 @@ export const MobileNoteEditor: React.FC<MobileNoteEditorProps> = ({
       : []),
   ];
 
+  const moreActions = useMemo<ActionSheetEntry[]>(() => {
+    const list: ActionSheetEntry[] = [
+      {
+        id: 'reminder',
+        label: t('editor.reminderTitle'),
+        subtitle: effRemindAt ? formatReminderStamp(effRemindAt) : undefined,
+        icon: <Bell weight={effRemindAt ? 'fill' : 'regular'} className="w-5 h-5" />,
+        accent: Boolean(effRemindAt),
+        onSelect: () => setReminderSheetOpen(true),
+      },
+    ];
+    if (onInsertInlinePhoto || onAttachPhoto) {
+      list.push({
+        id: 'photo',
+        label: t('editor.toolPhoto'),
+        icon: <Camera className="w-5 h-5" />,
+        onSelect: () => setPhotoSheetOpen(true),
+      });
+    }
+    list.push({
+      id: 'copy',
+      label: t('feed.copyText'),
+      icon: <Copy className="w-5 h-5" />,
+      onSelect: () => {
+        const text = [titleRef.current, bodyRef.current].filter(Boolean).join('\n\n');
+        void mobileBridge.copyPlain(text);
+        toast.success(t('common.copied'));
+      },
+    });
+    list.push({
+      id: 'delete',
+      label: t('notes.deleteNote'),
+      icon: <Trash className="w-5 h-5" />,
+      danger: true,
+      onSelect: () => {
+        deletedRef.current = true;
+        if (timerRef.current) {
+          clearTimeout(timerRef.current);
+          timerRef.current = null;
+        }
+        dirtyRef.current = false;
+        if (materializedIdRef.current) {
+          void onDelete(materializedIdRef.current);
+        } else {
+          onBack?.();
+        }
+      },
+    });
+    return list;
+  }, [
+    t,
+    effRemindAt,
+    formatReminderStamp,
+    onInsertInlinePhoto,
+    onAttachPhoto,
+    onDelete,
+    onBack,
+  ]);
+
   return (
     <div
       data-testid="mobile-note-editor"
-      className="flex flex-col h-full min-h-0 overflow-hidden bg-[var(--k-bg-canvas)]"
+      className={`flex flex-col h-full min-h-0 overflow-hidden ${
+        isExpanded ? 'bg-transparent' : 'bg-[var(--k-bg-canvas)]'
+      }`}
     >
-      {/* Top Action Bar */}
+      {/* Top Action Bar — clean borderless Sona controls, uniform 44x44px hit targets */}
       <div
         data-testid="note-editor-topbar"
-        className="flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2.5 border-b border-[var(--k-border-hairline)] bg-[var(--k-bg-rail)] shrink-0"
+        className="flex items-center justify-between gap-1.5 px-2 sm:px-3 pt-2 pb-1 shrink-0"
       >
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+        <div className="flex items-center gap-1 min-w-0">
           {showBackButton && onBack ? (
             <button
               type="button"
@@ -1348,18 +1414,20 @@ export const MobileNoteEditor: React.FC<MobileNoteEditorProps> = ({
                 void flushSave().finally(() => onBack());
               }}
               aria-label={t('editor.backAria')}
-              className="k-tap inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[var(--k-bg-surface-2)] text-[var(--k-ink-primary)] shrink-0"
+              className="k-tap inline-flex items-center justify-center size-11 rounded-full bg-transparent text-[var(--ink)] hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] active:bg-[var(--well)] active:shadow-[var(--carve)] shrink-0"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-5 h-5" />
             </button>
           ) : null}
 
           <span
             data-testid="note-editor-save-status"
-            className="text-[11.5px] sm:text-[12px] text-[var(--k-ink-muted)] whitespace-nowrap shrink-0 inline-flex items-center gap-1"
+            className={`text-[12.5px] text-[var(--ink-3)] tabular-nums whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
+              showBackButton ? 'pl-0.5' : 'pl-2'
+            }`}
           >
             {saveState === 'saving' && persistingSlow ? (
-              <span className="text-[var(--k-accent)] font-medium">{t('editor.saving')}</span>
+              <span className="text-[var(--accent)] font-medium">{t('editor.saving')}</span>
             ) : saveState === 'draft' && !materializedIdRef.current ? (
               <span>{t('editor.draft')}</span>
             ) : (
@@ -1378,8 +1446,8 @@ export const MobileNoteEditor: React.FC<MobileNoteEditorProps> = ({
           </span>
         </div>
 
-        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-          {/* Polish Text button — STRICTLY hidden when text is empty! */}
+        <div className="flex items-center gap-0.5 shrink-0">
+          {/* AI polish button — clean ChatCircleText icon matching Desktop NoteStudio, hidden when empty */}
           {onPolishNote && hasVoiceText && materializedIdRef.current ? (
             <button
               type="button"
@@ -1389,21 +1457,43 @@ export const MobileNoteEditor: React.FC<MobileNoteEditorProps> = ({
                 await flushSave();
                 setPolishing(true);
                 try {
-                  await onPolishNote({ ...item, id: materializedIdRef.current!, title: titleRef.current, body: bodyRef.current });
+                  await onPolishNote({
+                    ...item,
+                    id: materializedIdRef.current!,
+                    title: titleRef.current,
+                    body: bodyRef.current,
+                  });
                 } finally {
                   setPolishing(false);
                 }
               }}
               aria-label={t('editor.polishAria')}
-              className="k-tap inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[var(--k-accent-soft)] text-[var(--k-accent)] disabled:opacity-50"
+              className="k-tap inline-flex items-center justify-center size-11 rounded-full bg-transparent text-[var(--accent)] hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] active:bg-[var(--well)] active:shadow-[var(--carve)] disabled:opacity-50"
             >
               {polishing ? (
-                <SpinnerGap className="w-4 h-4 animate-spin" />
+                <SpinnerGap className="w-5 h-5 animate-spin" />
               ) : (
-                <Sparkle weight="duotone" className="w-4 h-4" />
+                <ChatCircleText weight="duotone" className="w-5 h-5" />
               )}
             </button>
           ) : null}
+
+          <button
+            type="button"
+            onClick={() => {
+              mobileBridge.haptic('light');
+              void handleUpdateMeta({ isPinned: !effPinned });
+            }}
+            aria-label={effPinned ? t('common.unpin') : t('common.pin')}
+            aria-pressed={effPinned}
+            className={`k-tap inline-flex items-center justify-center size-11 rounded-full transition-[background-color,box-shadow,color] ${
+              effPinned
+                ? 'k-well text-[var(--accent)]'
+                : 'bg-transparent text-[var(--ink-2)] hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-[var(--ink)]'
+            }`}
+          >
+            <PushPin weight={effPinned ? 'fill' : 'regular'} className="w-5 h-5" />
+          </button>
 
           {/* Revision History button */}
           {listRevisions && materializedIdRef.current ? (
@@ -1415,92 +1505,42 @@ export const MobileNoteEditor: React.FC<MobileNoteEditorProps> = ({
                 setHistoryOpen(true);
               }}
               aria-label={t('editor.historyTitle')}
-              className="k-tap inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]"
+              className="k-tap inline-flex items-center justify-center size-11 rounded-full bg-transparent text-[var(--ink-2)] hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-[var(--ink)] active:bg-[var(--well)] active:shadow-[var(--carve)]"
             >
-              <ClockCounterClockwise className="w-4 h-4" />
+              <ClockCounterClockwise className="w-5 h-5" />
             </button>
           ) : null}
 
           <button
             type="button"
-            data-testid="note-editor-reminder-btn"
-            onClick={() => setReminderSheetOpen(true)}
-            aria-label={t('editor.reminderTitle')}
-            className={`k-tap relative inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl border transition-colors ${
-              effRemindAt
-                ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-accent)]'
-                : 'bg-[var(--k-bg-surface-2)] border-transparent text-[var(--k-ink-secondary)]'
-            }`}
-          >
-            <Bell weight={effRemindAt ? 'fill' : 'regular'} className="w-4 h-4" />
-          </button>
-
-          {onInsertInlinePhoto || onAttachPhoto ? (
-            <button
-              type="button"
-              data-testid="note-editor-photo-btn"
-              onClick={() => setPhotoSheetOpen(true)}
-              aria-label={t('editor.toolPhoto')}
-              className="k-tap inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]"
-            >
-              <Camera className="w-4 h-4" />
-            </button>
-          ) : null}
-
-          <button
-            type="button"
+            data-testid="note-editor-more-btn"
             onClick={() => {
               mobileBridge.haptic('light');
-              void handleUpdateMeta({ isPinned: !effPinned });
+              setMoreSheetOpen(true);
             }}
-            aria-label={effPinned ? t('common.unpin') : t('common.pin')}
-            className={`k-tap inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl border transition-colors ${
-              effPinned
-                ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-accent)]'
-                : 'bg-[var(--k-bg-surface-2)] border-transparent text-[var(--k-ink-secondary)]'
-            }`}
+            aria-label={t('notes.actionsAria')}
+            className="k-tap inline-flex items-center justify-center size-11 rounded-full bg-transparent text-[var(--ink-2)] hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-[var(--ink)] active:bg-[var(--well)] active:shadow-[var(--carve)]"
           >
-            <PushPin weight={effPinned ? 'fill' : 'regular'} className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              deletedRef.current = true;
-              if (timerRef.current) {
-                clearTimeout(timerRef.current);
-                timerRef.current = null;
-              }
-              dirtyRef.current = false;
-              if (materializedIdRef.current) {
-                void onDelete(materializedIdRef.current);
-              } else {
-                onBack?.();
-              }
-            }}
-            aria-label={t('notes.deleteNote')}
-            className="k-tap inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)] hover:text-[var(--k-danger)]"
-          >
-            <Trash className="w-4 h-4" />
+            <DotsThree weight="bold" className="w-5 h-5" />
           </button>
         </div>
       </div>
 
-      {/* Metadata Pills */}
-      <div className="flex items-center gap-1.5 px-3.5 pr-6 py-2 border-b border-[var(--k-border-hairline)] overflow-x-auto k-no-scrollbar k-scroll-fade-r shrink-0 bg-[var(--k-bg-canvas)]">
+      {/* Borderless Metadata Pills */}
+      <div className="flex items-center gap-1.5 px-3.5 sm:px-5 pr-6 py-1.5 overflow-x-auto k-no-scrollbar k-scroll-fade-r shrink-0">
         <PickerTriggerChip
           testId="note-orbit-picker"
           colorDot={selectedOrbit?.color}
           icon={
             <FolderSimple
-              className="w-3.5 h-3.5 shrink-0"
-              style={{ color: selectedOrbit?.color || 'var(--k-accent)' }}
+              className="w-4 h-4 shrink-0"
+              style={{ color: selectedOrbit?.color || 'var(--accent)' }}
             />
           }
           label={selectedOrbit?.name || t('common.noOrbit')}
           placeholder={!selectedOrbit}
           onClick={() => setOrbitPickerOpen(true)}
-          className="min-h-[34px] py-1 px-2.5 shrink-0 whitespace-nowrap max-w-[180px]"
+          className="k-m-picker shrink-0 whitespace-nowrap max-w-[180px]"
         />
 
         <PickerTriggerChip
@@ -1508,23 +1548,23 @@ export const MobileNoteEditor: React.FC<MobileNoteEditorProps> = ({
           colorDot={selectedBoard?.color}
           icon={
             <Swatches
-              className="w-3.5 h-3.5 shrink-0"
+              className="w-4 h-4 shrink-0"
               style={{ color: selectedBoard?.color || 'var(--k-emerald)' }}
             />
           }
           label={selectedBoard?.name || t('common.noBoard')}
           placeholder={!selectedBoard}
           onClick={() => setBoardPickerOpen(true)}
-          className="min-h-[34px] py-1 px-2.5 shrink-0 whitespace-nowrap max-w-[168px]"
+          className="k-m-picker shrink-0 whitespace-nowrap max-w-[172px]"
         />
 
         {effRemindAt ? (
           <button
             type="button"
             onClick={() => setReminderSheetOpen(true)}
-            className="k-tap inline-flex items-center gap-1 px-2.5 h-9 rounded-xl bg-[var(--k-accent-soft)] text-[var(--k-accent)] text-[11.5px] font-medium shrink-0"
+            className="k-tap inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl bg-[var(--k-accent-soft)] text-[var(--accent)] text-[12.5px] font-semibold shrink-0 tabular-nums"
           >
-            <Bell weight="fill" className="w-3 h-3" />
+            <Bell weight="fill" className="w-3.5 h-3.5" />
             {formatReminderStamp(effRemindAt)}
           </button>
         ) : null}
@@ -1534,7 +1574,7 @@ export const MobileNoteEditor: React.FC<MobileNoteEditorProps> = ({
             key={tag}
             type="button"
             onClick={() => void handleRemoveTag(tag)}
-            className="k-tap inline-flex items-center gap-0.5 px-3 h-9 rounded-full border border-[var(--k-border-hairline)] bg-transparent text-[12px] text-[var(--k-ink-secondary)] shrink-0"
+            className="k-tap inline-flex items-center gap-0.5 px-3.5 min-h-11 rounded-full bg-[color-mix(in_srgb,var(--well)_65%,transparent)] text-[13px] text-[var(--ink-2)] hover:text-[var(--ink)] shrink-0"
             title={t('editor.removeTagHint')}
           >
             <span className="opacity-65">#</span>
@@ -1590,7 +1630,7 @@ export const MobileNoteEditor: React.FC<MobileNoteEditorProps> = ({
                 }
               }}
               placeholder={t('editor.tagPlaceholder')}
-              className="w-28 h-8 px-2.5 rounded-xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-focus)] text-[12px] text-[var(--k-ink-primary)] outline-none"
+              className="k-well w-36 h-11 px-3 rounded-xl text-[16px] text-[var(--ink)] outline-none placeholder:text-[var(--ink-3)]"
             />
           </form>
         ) : (
@@ -1602,88 +1642,95 @@ export const MobileNoteEditor: React.FC<MobileNoteEditorProps> = ({
               setActiveTagIdx(-1);
               setShowTagInput(true);
             }}
-            className="k-tap inline-flex items-center gap-1 px-3 h-9 rounded-xl bg-[var(--k-bg-surface-1)] border border-dashed border-[var(--k-border-strong)] text-[12px] text-[var(--k-ink-muted)] shrink-0"
+            className="k-tap inline-flex items-center gap-1.5 px-3.5 min-h-11 rounded-xl bg-transparent hover:bg-[color-mix(in_srgb,var(--well)_65%,transparent)] text-[13px] font-medium text-[var(--ink-3)] hover:text-[var(--ink-2)] shrink-0"
           >
-            <Tag className="w-3.5 h-3.5" />
+            <Tag className="w-4 h-4" />
             {t('editor.tagAdd')}
           </button>
         )}
       </div>
 
-      {/* Existing-Tag Autocomplete Suggestion Bar (zero clipping, zero blur flicker) */}
-      {showTagInput && (tagSuggestions.length > 0 || tagDraft.trim().replace(/^#+/, '').length > 0) ? (
-        <div
-          data-testid="mobile-tag-suggestions"
-          className="flex items-center gap-1.5 px-3.5 py-1.5 border-b border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] overflow-x-auto k-no-scrollbar shrink-0"
-        >
-          <span className="text-[11px] text-[var(--k-ink-muted)] shrink-0">{t('editor.tagsLabel')}</span>
-          {tagSuggestions.map((tag, idx) => {
-            const highlighted = idx === activeTagIdx;
-            return (
-              <button
-                key={tag}
-                type="button"
-                data-testid={`mobile-tag-suggestion-${tag}`}
-                onPointerDown={(e) => e.preventDefault()}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  tagBlurSuppressRef.current = true;
-                  void commitTag(tag);
-                }}
-                onClick={(e) => {
-                  e.preventDefault();
-                  if (!tagBlurSuppressRef.current) {
+      {/* Animated Existing-Tag Autocomplete Suggestion Bar */}
+      <AnimatePresence>
+        {showTagInput && (tagSuggestions.length > 0 || tagDraft.trim().replace(/^#+/, '').length > 0) ? (
+          <motion.div
+            key="tag-suggestions"
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={QUICK_SONA}
+            data-testid="mobile-tag-suggestions"
+            className="flex items-center gap-1.5 px-3.5 sm:px-5 py-1.5 bg-[color-mix(in_srgb,var(--well)_55%,transparent)] overflow-x-auto k-no-scrollbar shrink-0"
+          >
+            <span className="text-[12px] text-[var(--ink-3)] shrink-0">{t('editor.tagsLabel')}</span>
+            {tagSuggestions.map((tag, idx) => {
+              const highlighted = idx === activeTagIdx;
+              return (
+                <button
+                  key={tag}
+                  type="button"
+                  data-testid={`mobile-tag-suggestion-${tag}`}
+                  onPointerDown={(e) => e.preventDefault()}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    tagBlurSuppressRef.current = true;
                     void commitTag(tag);
-                  }
-                  tagBlurSuppressRef.current = false;
-                }}
-                className={`k-tap inline-flex items-center gap-1 px-3 h-9 rounded-lg border text-[12px] font-medium shrink-0 transition-colors ${
-                  highlighted
-                    ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-accent)]'
-                    : 'bg-[var(--k-bg-surface-2)] border-[var(--k-border-hairline)] text-[var(--k-ink-primary)]'
-                }`}
-              >
-                #{tag}
-              </button>
-            );
-          })}
-          {(() => {
-            const cleanNew = tagDraft.trim().replace(/^#+/, '').trim();
-            if (
-              !cleanNew ||
-              effTags.some((t) => t.toLowerCase() === cleanNew.toLowerCase()) ||
-              tagSuggestions.some((t) => t.toLowerCase() === cleanNew.toLowerCase())
-            ) {
-              return null;
-            }
-            return (
-              <button
-                type="button"
-                data-testid="mobile-tag-create-chip"
-                onPointerDown={(e) => e.preventDefault()}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  tagBlurSuppressRef.current = true;
-                  void commitTag(cleanNew);
-                }}
-                onClick={(e) => {
-                  e.preventDefault();
-                  if (!tagBlurSuppressRef.current) {
+                  }}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    if (!tagBlurSuppressRef.current) {
+                      void commitTag(tag);
+                    }
+                    tagBlurSuppressRef.current = false;
+                  }}
+                  className={`k-tap inline-flex items-center gap-1 px-3 min-h-11 rounded-xl text-[13px] font-medium shrink-0 transition-colors ${
+                    highlighted
+                      ? 'bg-[var(--k-accent-soft)] text-[var(--accent)]'
+                      : 'bg-[color-mix(in_srgb,var(--k-bg-surface-2)_85%,transparent)] text-[var(--ink)]'
+                  }`}
+                >
+                  #{tag}
+                </button>
+              );
+            })}
+            {(() => {
+              const cleanNew = tagDraft.trim().replace(/^#+/, '').trim();
+              if (
+                !cleanNew ||
+                effTags.some((t) => t.toLowerCase() === cleanNew.toLowerCase()) ||
+                tagSuggestions.some((t) => t.toLowerCase() === cleanNew.toLowerCase())
+              ) {
+                return null;
+              }
+              return (
+                <button
+                  type="button"
+                  data-testid="mobile-tag-create-chip"
+                  onPointerDown={(e) => e.preventDefault()}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    tagBlurSuppressRef.current = true;
                     void commitTag(cleanNew);
-                  }
-                  tagBlurSuppressRef.current = false;
-                }}
-                className="k-tap inline-flex items-center gap-1 px-3 h-9 rounded-lg border border-[var(--k-border-focus)] bg-[var(--k-accent-soft)] text-[var(--k-accent)] text-[12px] font-semibold shrink-0"
-              >
-                + #{cleanNew}
-              </button>
-            );
-          })()}
-        </div>
-      ) : null}
+                  }}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    if (!tagBlurSuppressRef.current) {
+                      void commitTag(cleanNew);
+                    }
+                    tagBlurSuppressRef.current = false;
+                  }}
+                  className="k-tap inline-flex items-center gap-1 px-3.5 min-h-11 rounded-xl bg-[var(--k-accent-soft)] text-[var(--accent)] text-[13px] font-semibold shrink-0"
+                >
+                  + #{cleanNew}
+                </button>
+              );
+            })()}
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
       {/* Scrollable Note Content */}
-      <div className="flex-1 min-h-0 k-scroll px-4 sm:px-6 pt-3.5 pb-6">
+      <div className="flex-1 min-h-0 k-scroll k-scroll-fade px-4 sm:px-6 pt-3 pb-6">
         <div className="max-w-2xl mx-auto">
           <textarea
             ref={titleAreaRef}
@@ -1699,14 +1746,14 @@ export const MobileNoteEditor: React.FC<MobileNoteEditorProps> = ({
               }
             }}
             placeholder={t('editor.titlePlaceholder')}
-            className="w-full bg-transparent border-0 outline-none resize-none overflow-hidden text-[20px] font-bold leading-snug tracking-[-0.004em] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] mb-2.5"
+            className="k-display w-full bg-transparent border-0 outline-none resize-none overflow-hidden text-[24px] sm:text-[26px] font-bold leading-[1.22] tracking-[-0.02em] text-[var(--ink)] placeholder:text-[var(--ink-3)] mb-2.5"
           />
 
           {/* Quick Template Chips on Empty Draft Notes */}
           {showEmptyTemplates ? (
             <div
               data-testid="mobile-note-templates"
-              className="flex items-center gap-1.5 overflow-x-auto k-no-scrollbar pb-3"
+              className="flex items-center gap-2 overflow-x-auto k-no-scrollbar pb-3.5"
             >
               {noteTemplates.map((tpl) => {
                 const Icon = templateIcon(tpl.icon);
@@ -1716,9 +1763,9 @@ export const MobileNoteEditor: React.FC<MobileNoteEditorProps> = ({
                     type="button"
                     data-testid={`note-template-${tpl.id}`}
                     onClick={() => void handleApplyTemplate(tpl)}
-                    className="k-tap inline-flex items-center gap-1.5 px-3 h-8 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] text-[12px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] shrink-0"
+                    className="k-tap inline-flex items-center gap-1.5 px-3.5 min-h-11 rounded-2xl bg-[color-mix(in_srgb,var(--well)_72%,transparent)] text-[13px] font-medium text-[var(--ink-2)] hover:text-[var(--ink)] shrink-0"
                   >
-                    <Icon weight="duotone" className="w-3.5 h-3.5 text-[var(--k-accent)] shrink-0" />
+                    <Icon weight="duotone" className="w-4 h-4 text-[var(--accent)] shrink-0" />
                     <span>{tpl.shortLabel}</span>
                   </button>
                 );
@@ -1730,15 +1777,15 @@ export const MobileNoteEditor: React.FC<MobileNoteEditorProps> = ({
             <button
               type="button"
               onClick={() => void mobileBridge.openExternalUrl(item.url!)}
-              className="k-tap mb-3 w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] text-left"
+              className="k-well k-tap mb-3.5 w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl text-left"
             >
               <div className="min-w-0">
-                <div className="text-[12px] font-medium text-[var(--k-accent)] truncate">
+                <div className="text-[13px] font-semibold text-[var(--accent)] truncate">
                   {item.domain || item.url}
                 </div>
-                <div className="text-[11.5px] text-[var(--k-ink-muted)] truncate">{item.url}</div>
+                <div className="text-[12px] text-[var(--ink-3)] truncate">{item.url}</div>
               </div>
-              <ArrowSquareOut className="w-4 h-4 text-[var(--k-ink-secondary)] shrink-0" />
+              <ArrowSquareOut className="w-4 h-4 text-[var(--ink-2)] shrink-0" />
             </button>
           ) : null}
 
@@ -1748,12 +1795,12 @@ export const MobileNoteEditor: React.FC<MobileNoteEditorProps> = ({
             ensureMediaUrl={ensureMediaUrl}
             alt={item.title || t('common.attachment')}
             onImageClick={(src) => onOpenImage(src, title || item.title || undefined)}
-            wrapperClassName="mb-3 rounded-2xl overflow-hidden border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)]"
+            wrapperClassName="mb-3.5 rounded-2xl overflow-hidden bg-[var(--well)]"
             className="w-full max-h-72 object-cover block"
           />
 
           {isVoiceNote && item.mediaPath ? (
-            <div className="mb-3">
+            <div className="mb-3.5">
               <MobileAudioPlayer
                 mediaPath={item.mediaPath}
                 ensureMediaUrl={ensureMediaUrl}
@@ -1797,14 +1844,14 @@ export const MobileNoteEditor: React.FC<MobileNoteEditorProps> = ({
             <EditorContent editor={editor} />
           </div>
 
-          {/* Backlinks */}
+          {/* Backlinks — clean natural-case heading, borderless recessed rows */}
           {backlinks.length > 0 ? (
             <section
               data-testid="mobile-note-backlinks"
-              className="mt-6 pt-4 border-t border-[var(--k-border-hairline)] space-y-2"
+              className="mt-8 pt-4 shadow-[inset_0_1px_0_var(--line)] space-y-2.5"
             >
-              <div className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
-                <LinkSimple className="w-3.5 h-3.5 text-[var(--k-accent)]" />
+              <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--ink-2)]">
+                <LinkSimple className="w-4 h-4 text-[var(--accent)]" />
                 <span>{t('editor.backlinksHeading', { count: backlinks.length })}</span>
               </div>
               <div className="space-y-1.5">
@@ -1813,15 +1860,15 @@ export const MobileNoteEditor: React.FC<MobileNoteEditorProps> = ({
                     key={linked.id}
                     type="button"
                     onClick={() => onOpenItem?.(linked.id)}
-                    className="k-tap w-full text-left flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)]"
+                    className="k-well k-tap w-full text-left flex items-center justify-between gap-2.5 px-3.5 min-h-11 py-2.5 rounded-2xl"
                   >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <FileText className="w-4 h-4 text-[var(--k-accent)] shrink-0" />
-                      <span className="text-[13.5px] font-medium text-[var(--k-ink-primary)] truncate">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <FileText className="w-4 h-4 text-[var(--accent)] shrink-0" />
+                      <span className="text-[14px] font-medium text-[var(--ink)] truncate">
                         {linked.title || t('common.noTitle')}
                       </span>
                     </div>
-                    <ArrowSquareOut className="w-3.5 h-3.5 text-[var(--k-ink-muted)] shrink-0" />
+                    <ArrowSquareOut className="w-4 h-4 text-[var(--ink-3)] shrink-0" />
                   </button>
                 ))}
               </div>
@@ -1830,274 +1877,308 @@ export const MobileNoteEditor: React.FC<MobileNoteEditorProps> = ({
         </div>
       </div>
 
-      {/* Docked `/` Slash & `[[` Wiki-Link Suggestion Tray (directly above toolbar — IME safe!) */}
-      {dockedTrigger &&
-      ((dockedTrigger.mode === 'slash' && slashSuggestions.length > 0) ||
-        (dockedTrigger.mode === 'wiki' && wikiSuggestions.length > 0)) ? (
-        <div
-          data-testid="note-docked-suggestion-tray"
-          className="px-2.5 py-1.5 border-t border-[var(--k-border-focus)]/40 bg-[var(--k-bg-surface-1)] flex items-center gap-1.5 overflow-x-auto k-no-scrollbar shrink-0"
-        >
-          <span className="text-[11px] font-semibold text-[var(--k-accent)] px-1.5 shrink-0">
-            {dockedTrigger.mode === 'slash' ? t('editor.slashPrefix') : t('editor.wikiPrefix')}
-          </span>
-          {dockedTrigger.mode === 'slash'
-            ? slashSuggestions.map((cmd) => (
-                <button
-                  key={cmd.id}
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => {
-                    if (editor && dockedTrigger) {
-                      editor
-                        .chain()
-                        .focus()
-                        .deleteRange({ from: dockedTrigger.from, to: dockedTrigger.to })
-                        .run();
-                    }
-                    setDockedTrigger(null);
-                    cmd.run();
-                    mobileBridge.haptic('light');
-                  }}
-                  className="k-tap px-2.5 h-8 rounded-xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[12px] font-medium text-[var(--k-ink-primary)] shrink-0"
-                >
-                  {cmd.label}
-                </button>
-              ))
-            : wikiSuggestions.map((target) => (
-                <button
-                  key={target.id}
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => insertWikiLinkFromTray(target)}
-                  className="k-tap inline-flex items-center gap-1.5 px-2.5 h-8 rounded-xl bg-[var(--k-accent-soft)] border border-[var(--k-border-focus)]/50 text-[12px] font-medium text-[var(--k-accent)] shrink-0 max-w-[200px]"
-                >
-                  <LinkSimple className="w-3 h-3 shrink-0" />
-                  <span className="truncate">{target.title}</span>
-                </button>
-              ))}
-        </div>
-      ) : null}
+      {/* Floating Pill Formatting Dock & Animated Pop-up Trays */}
+      <div
+        className={`px-2.5 sm:px-3 pt-1 shrink-0 ${
+          isExpanded ? 'pb-3' : 'pb-[calc(10px+env(safe-area-inset-bottom,0px))]'
+        }`}
+      >
+        <AnimatePresence>
+          {/* Docked `/` Slash & `[[` Wiki-Link Suggestion Tray */}
+          {dockedTrigger &&
+          ((dockedTrigger.mode === 'slash' && slashSuggestions.length > 0) ||
+            (dockedTrigger.mode === 'wiki' && wikiSuggestions.length > 0)) ? (
+            <motion.div
+              key={`tray-${dockedTrigger.mode}`}
+              initial={{ opacity: 0, y: 8, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 6, scale: 0.98 }}
+              transition={QUICK_SONA}
+              data-testid="note-docked-suggestion-tray"
+              className="mb-2 px-2 py-1.5 rounded-[18px] bg-[image:var(--popover-face)] shadow-[var(--k-shadow-popover)] flex items-center gap-1.5 overflow-x-auto k-no-scrollbar k-scroll-fade-r pr-5"
+            >
+              <span className="text-[12px] font-semibold text-[var(--accent)] px-2 shrink-0">
+                {dockedTrigger.mode === 'slash' ? t('editor.slashPrefix') : t('editor.wikiPrefix')}
+              </span>
+              {dockedTrigger.mode === 'slash'
+                ? slashSuggestions.map((cmd) => (
+                    <button
+                      key={cmd.id}
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        if (editor && dockedTrigger) {
+                          editor
+                            .chain()
+                            .focus()
+                            .deleteRange({ from: dockedTrigger.from, to: dockedTrigger.to })
+                            .run();
+                        }
+                        setDockedTrigger(null);
+                        cmd.run();
+                        mobileBridge.haptic('light');
+                      }}
+                      className="k-tap px-3 min-h-11 rounded-xl bg-[color-mix(in_srgb,var(--well)_78%,transparent)] text-[13px] font-medium text-[var(--ink)] shrink-0"
+                    >
+                      {cmd.label}
+                    </button>
+                  ))
+                : wikiSuggestions.map((target) => (
+                    <button
+                      key={target.id}
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => insertWikiLinkFromTray(target)}
+                      className="k-tap inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl bg-[var(--k-accent-soft)] text-[13px] font-medium text-[var(--accent)] shrink-0 max-w-[200px]"
+                    >
+                      <LinkSimple className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{target.title}</span>
+                    </button>
+                  ))}
+            </motion.div>
+          ) : null}
 
-      {/* Inline Text Color Swatches Row (toggled from toolbar `A` button) */}
-      {editor && colorPaletteOpen ? (
-        <div
-          data-testid="mobile-text-color-bar"
-          className="flex items-center gap-1.5 px-3 py-1.5 border-t border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] overflow-x-auto k-no-scrollbar shrink-0"
-        >
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => {
-              mobileBridge.haptic('light');
-              editor.chain().focus().unsetTextColor().run();
-              setColorPaletteOpen(false);
-            }}
-            aria-label={t('editor.defaultColor')}
-            className={`k-tap h-7 px-2 rounded-lg border text-[11px] font-medium shrink-0 ${
-              !activeFormat?.textColor
-                ? 'border-[var(--k-accent)] bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
-                : 'border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)]'
-            }`}
-          >
-            Aa
-          </button>
-          {TEXT_COLOR_SWATCHES.map((sw) => {
-            const active = activeFormat?.textColor === sw.key;
-            return (
+          {/* Inline Text Color Swatches Tray */}
+          {editor && colorPaletteOpen ? (
+            <motion.div
+              key="text-color-bar"
+              initial={{ opacity: 0, y: 8, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 6, scale: 0.98 }}
+              transition={QUICK_SONA}
+              data-testid="mobile-text-color-bar"
+              className="mb-2 flex items-center gap-1 px-2 py-1 rounded-[18px] bg-[image:var(--popover-face)] shadow-[var(--k-shadow-popover)] overflow-x-auto k-no-scrollbar k-scroll-fade-r pr-5"
+            >
               <button
-                key={sw.key}
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => {
                   mobileBridge.haptic('light');
-                  if (active) {
-                    editor.chain().focus().unsetTextColor().run();
-                  } else {
-                    editor.chain().focus().setTextColor(sw.key).run();
-                  }
+                  editor.chain().focus().unsetTextColor().run();
                   setColorPaletteOpen(false);
                 }}
-                aria-label={locale === 'en' ? sw.labelEn : sw.labelRu}
-                className={`k-tap w-7 h-7 rounded-lg flex items-center justify-center border shrink-0 ${
-                  active
-                    ? 'border-[var(--k-ink-primary)] bg-[var(--k-bg-surface-2)]'
-                    : 'border-transparent hover:bg-[var(--k-bg-surface-2)]'
+                aria-label={t('editor.defaultColor')}
+                className={`k-tap min-h-11 px-3 rounded-xl text-[13px] font-semibold shrink-0 transition-[background-color,box-shadow,color] ${
+                  !activeFormat?.textColor
+                    ? 'k-well text-[var(--accent)]'
+                    : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
                 }`}
               >
-                <span
-                  className="w-4 h-4 rounded-full ring-1 ring-black/15"
-                  style={{ backgroundColor: sw.dot }}
-                />
+                Aa
               </button>
-            );
-          })}
-        </div>
-      ) : null}
-
-      {/* Inline Highlight Color Swatches Row (toggled from toolbar Highlighter button) */}
-      {editor && highlightPaletteOpen ? (
-        <div
-          data-testid="mobile-highlight-color-bar"
-          className="flex items-center gap-1.5 px-3 py-1.5 border-t border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] overflow-x-auto k-no-scrollbar shrink-0"
-        >
-          <button
-            type="button"
-            data-testid="mobile-highlight-clear"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => {
-              mobileBridge.haptic('light');
-              editor.chain().focus().unsetHighlight().run();
-              setHighlightPaletteOpen(false);
-            }}
-            aria-label={t('editor.clearHighlight')}
-            className={`k-tap h-7 px-2 rounded-lg border text-[11px] font-medium shrink-0 ${
-              !activeFormat?.highlight
-                ? 'border-[var(--k-accent)] bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
-                : 'border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)]'
-            }`}
-          >
-            {t('editor.clearHighlight')}
-          </button>
-          <button
-            type="button"
-            data-testid="mobile-highlight-swatch-accent"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => {
-              mobileBridge.haptic('light');
-              if (activeFormat?.highlight && !activeFormat?.highlightColor) {
-                editor.chain().focus().unsetHighlight().run();
-              } else {
-                editor.chain().focus().setHighlight().run();
-              }
-              setHighlightPaletteOpen(false);
-            }}
-            aria-label={t('editor.toolHighlight')}
-            className={`k-tap w-7 h-7 rounded-lg flex items-center justify-center border shrink-0 ${
-              activeFormat?.highlight && !activeFormat?.highlightColor
-                ? 'border-[var(--k-ink-primary)] bg-[var(--k-bg-surface-2)]'
-                : 'border-transparent hover:bg-[var(--k-bg-surface-2)]'
-            }`}
-          >
-            <span
-              className="w-4 h-4 rounded-md ring-1 ring-black/15"
-              style={{ backgroundColor: 'color-mix(in srgb, var(--k-accent) 42%, transparent)' }}
-            />
-          </button>
-          {HIGHLIGHT_SWATCHES.map((sw) => {
-            const active = activeFormat?.highlight && activeFormat?.highlightColor === sw.key;
-            return (
-              <button
-                key={sw.key}
-                type="button"
-                data-testid={`mobile-highlight-swatch-${sw.key}`}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  mobileBridge.haptic('light');
-                  if (active) {
-                    editor.chain().focus().unsetHighlight().run();
-                  } else {
-                    editor.chain().focus().setHighlight({ color: sw.key }).run();
-                  }
-                  setHighlightPaletteOpen(false);
-                }}
-                aria-label={locale === 'en' ? sw.labelEn : sw.labelRu}
-                className={`k-tap w-7 h-7 rounded-lg flex items-center justify-center border shrink-0 ${
-                  active
-                    ? 'border-[var(--k-ink-primary)] bg-[var(--k-bg-surface-2)]'
-                    : 'border-transparent hover:bg-[var(--k-bg-surface-2)]'
-                }`}
-              >
-                <span
-                  className="w-4 h-4 rounded-md ring-1 ring-black/15"
-                  style={{ backgroundColor: sw.dot }}
-                />
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
-
-      {/* Formatting Toolbar with Undo / Redo, Text Color, Highlight & Inline Photo */}
-      {editor ? (
-        <div
-          ref={toolbarRef}
-          data-testid="note-editor-toolbar"
-          className="flex items-center justify-start gap-1 px-2.5 pr-6 py-1.5 border-t border-[var(--k-border-hairline)] bg-[var(--k-bg-rail)] overflow-x-auto k-no-scrollbar k-scroll-fade-r shrink-0"
-        >
-          {toolbarItems.map((btn, idx) => {
-            const Icon = btn.icon;
-            return (
-              <React.Fragment key={btn.label}>
-                {idx === 2 ? (
-                  <span className="w-[1px] h-5 bg-[var(--k-border-hairline)] mx-1 shrink-0" />
-                ) : null}
-                {idx === 5 ? (
+              {TEXT_COLOR_SWATCHES.map((sw) => {
+                const active = activeFormat?.textColor === sw.key;
+                return (
                   <button
+                    key={sw.key}
                     type="button"
-                    data-testid="note-toolbar-text-color"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => {
                       mobileBridge.haptic('light');
-                      setHighlightPaletteOpen(false);
-                      setColorPaletteOpen((v) => !v);
+                      if (active) {
+                        editor.chain().focus().unsetTextColor().run();
+                      } else {
+                        editor.chain().focus().setTextColor(sw.key).run();
+                      }
+                      setColorPaletteOpen(false);
                     }}
-                    aria-label={t('editor.toolTextColor')}
-                    aria-pressed={colorPaletteOpen || Boolean(activeFormat?.textColor)}
-                    className={`k-tap inline-flex flex-col items-center justify-center w-9 h-9 rounded-xl shrink-0 transition-colors ${
-                      colorPaletteOpen || activeFormat?.textColor
-                        ? 'bg-[var(--k-accent-soft)] text-[var(--k-ink-primary)]'
-                        : 'text-[var(--k-ink-secondary)] hover:bg-[var(--k-bg-surface-2)] hover:text-[var(--k-ink-primary)]'
+                    aria-label={locale === 'en' ? sw.labelEn : sw.labelRu}
+                    className={`k-tap size-11 rounded-xl flex items-center justify-center shrink-0 transition-[background-color,box-shadow] ${
+                      active
+                        ? 'k-well'
+                        : 'hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)]'
                     }`}
                   >
                     <span
-                      className="text-[13px] font-bold leading-none"
-                      style={
-                        activeFormat?.textColor
-                          ? {
-                              color:
-                                TEXT_COLOR_SWATCHES.find((s) => s.key === activeFormat.textColor)?.dot ??
-                                'var(--k-accent)',
-                            }
-                          : undefined
-                      }
-                    >
-                      A
-                    </span>
-                    <span
-                      className="w-4 h-[3px] rounded-full mt-0.5"
-                      style={{
-                        background:
-                          TEXT_COLOR_SWATCHES.find((s) => s.key === activeFormat?.textColor)?.dot ??
-                          'linear-gradient(90deg, #ef4444 0%, #f59e0b 33%, #22c55e 66%, #3b82f6 100%)',
-                      }}
+                      className={`w-5 h-5 rounded-full ${active ? 'ring-2 ring-[var(--ink)] ring-offset-2 ring-offset-[var(--well)]' : ''}`}
+                      style={{ backgroundColor: sw.dot }}
                     />
                   </button>
-                ) : null}
-                <button
-                  type="button"
-                  data-testid={btn.testId}
-                  disabled={btn.disabled}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => {
-                    mobileBridge.haptic('light');
-                    btn.run();
-                  }}
-                  aria-label={btn.label}
-                  aria-pressed={btn.active}
-                  className={`k-tap inline-flex items-center justify-center w-9 h-9 rounded-xl shrink-0 transition-colors disabled:opacity-35 ${
-                    btn.active
-                      ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
-                      : 'text-[var(--k-ink-secondary)] hover:bg-[var(--k-bg-surface-2)] hover:text-[var(--k-ink-primary)]'
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                </button>
-              </React.Fragment>
-            );
-          })}
-        </div>
-      ) : null}
+                );
+              })}
+            </motion.div>
+          ) : null}
+
+          {/* Inline Highlight Color Swatches Tray */}
+          {editor && highlightPaletteOpen ? (
+            <motion.div
+              key="highlight-color-bar"
+              initial={{ opacity: 0, y: 8, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 6, scale: 0.98 }}
+              transition={QUICK_SONA}
+              data-testid="mobile-highlight-color-bar"
+              className="mb-2 flex items-center gap-1 px-2 py-1 rounded-[18px] bg-[image:var(--popover-face)] shadow-[var(--k-shadow-popover)] overflow-x-auto k-no-scrollbar k-scroll-fade-r pr-5"
+            >
+              <button
+                type="button"
+                data-testid="mobile-highlight-clear"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  mobileBridge.haptic('light');
+                  editor.chain().focus().unsetHighlight().run();
+                  setHighlightPaletteOpen(false);
+                }}
+                aria-label={t('editor.clearHighlight')}
+                className={`k-tap min-h-11 px-3 rounded-xl text-[13px] font-medium shrink-0 transition-[background-color,box-shadow,color] ${
+                  !activeFormat?.highlight
+                    ? 'k-well text-[var(--accent)]'
+                    : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
+                }`}
+              >
+                {t('editor.clearHighlight')}
+              </button>
+              <button
+                type="button"
+                data-testid="mobile-highlight-swatch-accent"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  mobileBridge.haptic('light');
+                  if (activeFormat?.highlight && !activeFormat?.highlightColor) {
+                    editor.chain().focus().unsetHighlight().run();
+                  } else {
+                    editor.chain().focus().setHighlight().run();
+                  }
+                  setHighlightPaletteOpen(false);
+                }}
+                aria-label={t('editor.toolHighlight')}
+                className={`k-tap size-11 rounded-xl flex items-center justify-center shrink-0 transition-[background-color,box-shadow] ${
+                  activeFormat?.highlight && !activeFormat?.highlightColor
+                    ? 'k-well'
+                    : 'hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)]'
+                }`}
+              >
+                <span
+                  className="w-5 h-5 rounded-md"
+                  style={{ backgroundColor: 'color-mix(in srgb, var(--k-accent) 48%, transparent)' }}
+                />
+              </button>
+              {HIGHLIGHT_SWATCHES.map((sw) => {
+                const active = activeFormat?.highlight && activeFormat?.highlightColor === sw.key;
+                return (
+                  <button
+                    key={sw.key}
+                    type="button"
+                    data-testid={`mobile-highlight-swatch-${sw.key}`}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      mobileBridge.haptic('light');
+                      if (active) {
+                        editor.chain().focus().unsetHighlight().run();
+                      } else {
+                        editor.chain().focus().setHighlight({ color: sw.key }).run();
+                      }
+                      setHighlightPaletteOpen(false);
+                    }}
+                    aria-label={locale === 'en' ? sw.labelEn : sw.labelRu}
+                    className={`k-tap size-11 rounded-xl flex items-center justify-center shrink-0 transition-[background-color,box-shadow] ${
+                      active
+                        ? 'k-well'
+                        : 'hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)]'
+                    }`}
+                  >
+                    <span
+                      className={`w-5 h-5 rounded-md ${active ? 'ring-2 ring-[var(--ink)] ring-offset-2 ring-offset-[var(--well)]' : ''}`}
+                      style={{ backgroundColor: sw.dot }}
+                    />
+                  </button>
+                );
+              })}
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
+
+        {/* Sculptural Floating Pill Formatting Dock */}
+        {editor ? (
+          <div
+            ref={toolbarRef}
+            data-testid="note-editor-toolbar"
+            className="flex items-center justify-start gap-0.5 px-1.5 pr-6 py-1 rounded-[22px] bg-[image:var(--popover-face)] shadow-[var(--k-shadow-popover)] overflow-x-auto k-no-scrollbar k-scroll-fade-r"
+          >
+            {toolbarItems.map((btn, idx) => {
+              const Icon = btn.icon;
+              return (
+                <React.Fragment key={btn.label}>
+                  {idx === 2 ? (
+                    <span className="w-[1px] h-5 bg-[var(--line)] mx-1 shrink-0" />
+                  ) : null}
+                  {idx === 5 ? (
+                    <button
+                      type="button"
+                      data-testid="note-toolbar-text-color"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        mobileBridge.haptic('light');
+                        setHighlightPaletteOpen(false);
+                        setColorPaletteOpen((v) => !v);
+                      }}
+                      aria-label={t('editor.toolTextColor')}
+                      aria-pressed={colorPaletteOpen || Boolean(activeFormat?.textColor)}
+                      className={`k-tap inline-flex flex-col items-center justify-center size-11 rounded-[15px] shrink-0 transition-[background-color,box-shadow,color] ${
+                        colorPaletteOpen || activeFormat?.textColor
+                          ? 'k-well text-[var(--ink)]'
+                          : 'text-[var(--ink-2)] hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-[var(--ink)]'
+                      }`}
+                    >
+                      <span
+                        className="text-[14px] font-bold leading-none"
+                        style={
+                          activeFormat?.textColor
+                            ? {
+                                color:
+                                  TEXT_COLOR_SWATCHES.find((s) => s.key === activeFormat.textColor)?.dot ??
+                                  'var(--accent)',
+                              }
+                            : undefined
+                        }
+                      >
+                        A
+                      </span>
+                      <span
+                        className="w-4 h-[3px] rounded-full mt-0.5"
+                        style={{
+                          background:
+                            TEXT_COLOR_SWATCHES.find((s) => s.key === activeFormat?.textColor)?.dot ??
+                            'linear-gradient(90deg, #ef4444 0%, #f59e0b 33%, #22c55e 66%, #3b82f6 100%)',
+                        }}
+                      />
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    data-testid={btn.testId}
+                    disabled={btn.disabled}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      mobileBridge.haptic('light');
+                      btn.run();
+                    }}
+                    aria-label={btn.label}
+                    aria-pressed={btn.active}
+                    className={`k-tap inline-flex items-center justify-center size-11 rounded-[15px] shrink-0 transition-[background-color,box-shadow,color] disabled:opacity-35 ${
+                      btn.active
+                        ? 'k-well text-[var(--accent)]'
+                        : 'text-[var(--ink-2)] hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-[var(--ink)]'
+                    }`}
+                  >
+                    <Icon className="w-5 h-5" />
+                  </button>
+                </React.Fragment>
+              );
+            })}
+          </div>
+        ) : null}
+      </div>
+
+      {/* More Actions Sheet (Reminder, Insert Photo, Copy, Delete) */}
+      <ItemActionSheet
+        open={moreSheetOpen}
+        title={title || t('notes.fallbackTitle')}
+        actions={moreActions}
+        isExpanded={isExpanded}
+        hingeRightOffsetPx={hingeRightOffsetPx}
+        onClose={() => setMoreSheetOpen(false)}
+      />
 
       {/* Revision History Bottom Sheet with Diff Preview & Restore */}
       <BottomSheet
@@ -2115,7 +2196,7 @@ export const MobileNoteEditor: React.FC<MobileNoteEditorProps> = ({
       >
         <div data-testid="mobile-revision-history-sheet" className="p-4 space-y-3.5">
           {revisions.length === 0 ? (
-            <div className="py-10 text-center text-[13px] text-[var(--k-ink-muted)]">
+            <div className="py-10 text-center text-[13.5px] text-[var(--ink-3)]">
               {t('editor.historyEmpty')}
             </div>
           ) : (
@@ -2129,16 +2210,16 @@ export const MobileNoteEditor: React.FC<MobileNoteEditorProps> = ({
                       key={rev.id}
                       type="button"
                       onClick={() => setSelectedRevisionId(rev.id)}
-                      className={`k-tap px-3 py-1.5 rounded-xl border text-left shrink-0 ${
+                      className={`k-tap px-3.5 min-h-11 py-1.5 rounded-2xl text-left shrink-0 transition-[background-color,box-shadow,color] ${
                         active
-                          ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-ink-primary)]'
-                          : 'bg-[var(--k-bg-surface-2)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
+                          ? 'k-well text-[var(--ink)]'
+                          : 'bg-[color-mix(in_srgb,var(--well)_55%,transparent)] text-[var(--ink-2)] hover:text-[var(--ink)]'
                       }`}
                     >
-                      <div className="text-[12px] font-semibold">
+                      <div className="text-[12.5px] font-semibold">
                         {formatRelativeDate(rev.createdAt)}
                       </div>
-                      <div className="text-[10.5px] opacity-80">
+                      <div className="text-[11.5px] opacity-80">
                         {rev.source in REVISION_SOURCE_KEYS
                           ? t(REVISION_SOURCE_KEYS[rev.source])
                           : t('editor.revSnapshot')}
@@ -2151,12 +2232,12 @@ export const MobileNoteEditor: React.FC<MobileNoteEditorProps> = ({
 
               {activeRevision ? (
                 <div className="space-y-3">
-                  <div className="rounded-2xl p-3 pb-4 bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] space-y-1 max-h-64 overflow-y-auto k-scroll">
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)] mb-1.5">
+                  <div className="k-well rounded-2xl p-3.5 pb-4 space-y-1 max-h-64 overflow-y-auto k-scroll">
+                    <div className="text-[12.5px] font-semibold text-[var(--ink-2)] mb-1.5">
                       {t('editor.historyDiffHeader')}
                     </div>
                     {activeRevision.title && activeRevision.title !== title ? (
-                      <div className="text-[12.5px] font-semibold text-[var(--k-emerald)] mb-1">
+                      <div className="text-[13px] font-semibold text-[var(--k-emerald)] mb-1">
                         {t('editor.historyTitlePrefix', { title: activeRevision.title })}
                       </div>
                     ) : null}
@@ -2178,7 +2259,7 @@ export const MobileNoteEditor: React.FC<MobileNoteEditorProps> = ({
                               ? 'bg-[var(--k-emerald-soft)] text-[var(--k-emerald)] font-medium'
                               : line.kind === 'removed'
                                 ? 'bg-[var(--k-danger-soft)] text-[var(--k-danger)] line-through'
-                                : 'text-[var(--k-ink-secondary)]'
+                                : 'text-[var(--ink-2)]'
                           }`}
                         >
                           {line.kind === 'added' ? '+ ' : line.kind === 'removed' ? '− ' : '  '}
@@ -2216,7 +2297,7 @@ export const MobileNoteEditor: React.FC<MobileNoteEditorProps> = ({
                           toast.success(t('editor.historyRestored'));
                         }
                       }}
-                      className="k-tap flex-1 h-11 rounded-2xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[13.5px] font-semibold"
+                      className="k-cta-primary flex-1 h-11 text-[14px] font-bold"
                     >
                       {t('editor.historyRestoreBtn')}
                     </button>
@@ -2227,7 +2308,7 @@ export const MobileNoteEditor: React.FC<MobileNoteEditorProps> = ({
                         toast.success(t('editor.historyCopied'));
                       }}
                       aria-label={t('editor.historyCopyAria')}
-                      className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[var(--k-ink-primary)]"
+                      className="k-m-circle k-tap shrink-0"
                     >
                       <Copy className="w-4 h-4" />
                     </button>
@@ -2298,25 +2379,25 @@ export const MobileNoteEditor: React.FC<MobileNoteEditorProps> = ({
         maxWidthClass="max-w-sm"
         onClose={() => setReminderSheetOpen(false)}
       >
-        <div className="p-4 grid grid-cols-2 gap-2">
+        <div className="p-4 grid grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={() => void handleQuickReminder('today')}
-            className="k-tap h-11 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[13.5px] font-medium text-[var(--k-ink-primary)]"
+            className="k-well k-tap min-h-11 rounded-2xl text-[13.5px] font-medium text-[var(--ink)]"
           >
             {t('editor.reminderTonight')}
           </button>
           <button
             type="button"
             onClick={() => void handleQuickReminder('tomorrow')}
-            className="k-tap h-11 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[13.5px] font-medium text-[var(--k-ink-primary)]"
+            className="k-well k-tap min-h-11 rounded-2xl text-[13.5px] font-medium text-[var(--ink)]"
           >
             {t('editor.reminderTomorrowMorning')}
           </button>
           <button
             type="button"
             onClick={() => void handleQuickReminder('threeDays')}
-            className="k-tap h-11 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[13.5px] font-medium text-[var(--k-ink-primary)]"
+            className="k-well k-tap min-h-11 rounded-2xl text-[13.5px] font-medium text-[var(--ink)]"
           >
             {t('editor.reminderIn3Days')}
           </button>
@@ -2324,7 +2405,7 @@ export const MobileNoteEditor: React.FC<MobileNoteEditorProps> = ({
             type="button"
             disabled={!effRemindAt}
             onClick={() => void handleQuickReminder('clear')}
-            className="k-tap h-11 rounded-2xl bg-[var(--k-danger-soft)] text-[13.5px] font-medium text-[var(--k-danger)] disabled:opacity-35"
+            className="k-tap min-h-11 rounded-2xl bg-[var(--k-danger-soft)] text-[13.5px] font-semibold text-[var(--k-danger)] disabled:opacity-35"
           >
             {t('editor.reminderClearBtn')}
           </button>
@@ -2345,7 +2426,8 @@ export const MobileNoteEditor: React.FC<MobileNoteEditorProps> = ({
           <button
             type="button"
             onClick={() => void handleAttachSource('camera')}
-            className="k-tap flex flex-col items-center justify-center gap-2 py-5 rounded-2xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] font-semibold text-[14px]"
+            style={{ borderRadius: 18 }}
+            className="k-cta-primary flex flex-col items-center justify-center gap-2 py-5 font-bold text-[14px]"
           >
             <Camera weight="duotone" className="w-6 h-6" />
             <span>{t('common.camera')}</span>
@@ -2353,9 +2435,9 @@ export const MobileNoteEditor: React.FC<MobileNoteEditorProps> = ({
           <button
             type="button"
             onClick={() => void handleAttachSource('gallery')}
-            className="k-tap flex flex-col items-center justify-center gap-2 py-5 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-strong)] text-[var(--k-ink-primary)] font-semibold text-[14px]"
+            className="k-well k-tap flex flex-col items-center justify-center gap-2 py-5 rounded-2xl text-[var(--ink)] font-semibold text-[14px]"
           >
-            <ImageIcon weight="duotone" className="w-6 h-6 text-[var(--k-accent)]" />
+            <ImageIcon weight="duotone" className="w-6 h-6 text-[var(--accent)]" />
             <span>{t('common.gallery')}</span>
           </button>
         </div>

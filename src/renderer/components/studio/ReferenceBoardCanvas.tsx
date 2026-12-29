@@ -85,7 +85,7 @@ export const ReferenceBoardCanvas: React.FC<ReferenceBoardCanvasProps> = ({
   const { t, locale } = useI18n();
   const framesStorageKey = `kapsula.boardFrames.v7.${boardKey}`;
   const [zoom, setZoom] = useState(1);
-  const [pan, setPan] = useState({ x: 32, y: 60 });
+  const [pan, setPan] = useState({ x: 32, y: 84 });
   const [localCoords, setLocalCoords] = useState<Record<string, { x: number; y: number }>>({});
   const [localSizes, setLocalSizes] = useState<Record<string, { w: number; h?: number }>>({});
   const [localLinks, setLocalLinks] = useState<Record<string, string[]>>({});
@@ -168,7 +168,7 @@ export const ReferenceBoardCanvas: React.FC<ReferenceBoardCanvasProps> = ({
     }
     const col = idx % 3;
     const row = Math.floor(idx / 3);
-    return { x: col * 316, y: row * 196 };
+    return { x: col * 308, y: row * 144 };
   };
 
   const getWidth = (item: VaultItem) => {
@@ -184,13 +184,13 @@ export const ReferenceBoardCanvas: React.FC<ReferenceBoardCanvasProps> = ({
     visibleItems.forEach((item, idx) => {
       const col = idx % 3;
       const row = Math.floor(idx / 3);
-      const x = col * 316;
-      const y = row * 196;
+      const x = col * 308;
+      const y = row * 144;
       next[item.id] = { x, y };
       onUpdatePosition(item.id, x, y);
     });
     setLocalCoords(next);
-    setPan({ x: 32, y: 60 });
+    setPan({ x: 32, y: 84 });
     setZoom(1);
     toast.success(t('board.arrangedToast'));
   };
@@ -326,7 +326,7 @@ export const ReferenceBoardCanvas: React.FC<ReferenceBoardCanvasProps> = ({
     <div
       ref={canvasRef}
       data-testid="reference-board-canvas"
-      className="relative w-full h-[calc(100vh-210px)] min-h-[460px] rounded-2xl border border-[var(--k-border-hairline)] overflow-hidden bg-[var(--k-bg-canvas)] select-none"
+      className="k-well relative w-full h-[calc(100vh-210px)] min-h-[460px] rounded-[24px] overflow-hidden select-none"
       onPointerDown={(e) => {
         if (e.target !== e.currentTarget) return;
         if (connectFromId) setConnectFromId(null);
@@ -523,11 +523,11 @@ export const ReferenceBoardCanvas: React.FC<ReferenceBoardCanvasProps> = ({
       />
 
       {/* Board Floating Toolbar */}
-      <div className="absolute top-3 right-3 z-20 flex flex-wrap items-center gap-1 rounded-xl border border-[var(--k-border-strong)] bg-[var(--k-bg-elevated)] p-1 shadow-[var(--k-shadow-popover)] backdrop-blur-md">
+      <div className="k-dock absolute top-3.5 right-3.5 z-20 flex flex-wrap items-center gap-1 rounded-[18px] p-1.5 backdrop-blur-md">
         <button
           type="button"
           onClick={() => setZoom((z) => Math.max(0.45, Math.round((z - 0.1) * 100) / 100))}
-          className="k-interactive w-7 h-7 rounded-lg hover:bg-[var(--k-bg-surface-2)] inline-flex items-center justify-center cursor-pointer"
+          className="k-interactive w-7.5 h-7.5 rounded-[11px] hover:bg-[var(--k-bg-surface-3)]/70 text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] inline-flex items-center justify-center cursor-pointer"
           title={t('board.zoomOut')}
         >
           <MagnifyingGlassMinus className="w-3.5 h-3.5" />
@@ -536,32 +536,32 @@ export const ReferenceBoardCanvas: React.FC<ReferenceBoardCanvasProps> = ({
           type="button"
           onClick={() => {
             setZoom(1);
-            setPan({ x: 32, y: 60 });
+            setPan({ x: 32, y: 84 });
           }}
           title={t('board.zoomReset')}
-          className="k-mono k-tabular text-[11px] px-1.5 min-w-[42px] text-center hover:text-[var(--k-accent)] cursor-pointer"
+          className="k-tabular text-[12px] font-medium px-1.5 min-w-[44px] h-7.5 rounded-[10px] text-center text-[var(--k-ink-primary)] hover:text-[var(--k-accent)] hover:bg-[var(--k-bg-surface-3)]/50 cursor-pointer"
         >
           {Math.round(zoom * 100)}%
         </button>
         <button
           type="button"
           onClick={() => setZoom((z) => Math.min(1.65, Math.round((z + 0.1) * 100) / 100))}
-          className="k-interactive w-7 h-7 rounded-lg hover:bg-[var(--k-bg-surface-2)] inline-flex items-center justify-center cursor-pointer"
+          className="k-interactive w-7.5 h-7.5 rounded-[11px] hover:bg-[var(--k-bg-surface-3)]/70 text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] inline-flex items-center justify-center cursor-pointer"
           title={t('board.zoomIn')}
         >
           <MagnifyingGlassPlus className="w-3.5 h-3.5" />
         </button>
 
-        <span className="w-px h-4 bg-[var(--k-border-hairline)] mx-0.5" />
+        <span className="w-px h-4 bg-[var(--k-border-hairline)] mx-1" />
 
         <button
           type="button"
           data-testid="board-add-frame-btn"
           onClick={handleAddFrame}
-          className="k-interactive inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg hover:bg-[var(--k-bg-surface-2)] text-[11.5px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
+          className="k-interactive inline-flex items-center gap-1.5 h-7.5 px-2.5 rounded-[11px] hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] text-[11.5px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
           title={t('board.addGroupTitle')}
         >
-          <FrameCorners className="w-3.5 h-3.5 text-[var(--k-accent)]" />
+          <FrameCorners className="w-3.5 h-3.5" />
           <span>{t('board.addGroupShort')}</span>
         </button>
 
@@ -572,10 +572,10 @@ export const ReferenceBoardCanvas: React.FC<ReferenceBoardCanvasProps> = ({
             setConnectMode((v) => !v);
             setConnectFromId(null);
           }}
-          className={`k-interactive inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg text-[11.5px] font-medium cursor-pointer ${
+          className={`k-interactive inline-flex items-center gap-1.5 h-7.5 px-2.5 rounded-[11px] text-[11.5px] font-medium cursor-pointer ${
             connectMode
-              ? 'bg-[var(--k-accent)] text-[var(--k-ink-on-accent)]'
-              : 'hover:bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
+              ? 'k-well text-[var(--k-accent)]'
+              : 'hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
           }`}
           title={t('board.connectHint')}
         >
@@ -586,7 +586,7 @@ export const ReferenceBoardCanvas: React.FC<ReferenceBoardCanvasProps> = ({
         <button
           type="button"
           onClick={handleAutoArrange}
-          className="k-interactive inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg bg-[var(--k-accent-soft)] text-[var(--k-accent)] text-[11.5px] font-medium cursor-pointer"
+          className="k-interactive inline-flex items-center gap-1.5 h-7.5 px-2.5 rounded-[11px] hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] text-[11.5px] font-medium cursor-pointer"
         >
           <GridFour className="w-3.5 h-3.5" />
           <span>{t('board.arrangeGrid')}</span>
@@ -596,7 +596,7 @@ export const ReferenceBoardCanvas: React.FC<ReferenceBoardCanvasProps> = ({
           <button
             type="button"
             onClick={onCreateBoardNote}
-            className="k-interactive inline-flex items-center gap-1 h-7 px-2.5 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[11.5px] font-medium cursor-pointer"
+            className="k-cta-primary inline-flex items-center gap-1 h-7.5 px-3 text-[11.5px] font-semibold cursor-pointer ml-0.5"
           >
             <Plus weight="bold" className="w-3.5 h-3.5" />
             <span>{t('dna.note')}</span>
@@ -605,10 +605,13 @@ export const ReferenceBoardCanvas: React.FC<ReferenceBoardCanvasProps> = ({
       </div>
 
       {connectMode ? (
-        <div className="absolute top-3 left-3 z-20 px-3 py-1.5 rounded-xl border border-[var(--k-accent)]/40 bg-[var(--k-bg-elevated)] text-[11.5px] text-[var(--k-ink-primary)] shadow-[var(--k-shadow-popover)] backdrop-blur-md">
-          {connectFromId
-            ? t('board.bannerPickSecond')
-            : t('board.bannerPickFirst')}
+        <div className="k-dock absolute top-3.5 left-3.5 z-20 px-3.5 py-2 rounded-[14px] text-[11.5px] font-medium text-[var(--k-ink-primary)] backdrop-blur-md flex items-center gap-2">
+          <LinkSimple weight="bold" className="w-3.5 h-3.5 text-[var(--k-accent)] shrink-0" />
+          <span>
+            {connectFromId
+              ? t('board.bannerPickSecond')
+              : t('board.bannerPickFirst')}
+          </span>
         </div>
       ) : null}
 
@@ -632,10 +635,10 @@ export const ReferenceBoardCanvas: React.FC<ReferenceBoardCanvasProps> = ({
               top: `${frame.y}px`,
               width: `${frame.w}px`,
               height: `${frame.h}px`,
-              borderColor: `${frame.color}55`,
-              backgroundColor: `${frame.color}12`,
+              borderColor: `${frame.color}48`,
+              backgroundColor: `${frame.color}0d`,
             }}
-            className="absolute rounded-2xl border-2 border-dashed flex flex-col"
+            className="absolute rounded-[20px] border border-dashed flex flex-col"
           >
             <div
               onPointerDown={(e) => {
@@ -679,7 +682,7 @@ export const ReferenceBoardCanvas: React.FC<ReferenceBoardCanvasProps> = ({
                       persistFrames(frames);
                     }
                   }}
-                  className="bg-[var(--k-bg-surface-1)] border border-[var(--k-border-focus)] rounded-md px-2 py-0.5 text-[12px] font-semibold text-[var(--k-ink-primary)] outline-none"
+                  className="k-well rounded-[8px] px-2 py-0.5 text-[12px] font-semibold text-[var(--k-ink-primary)] outline-none"
                 />
               ) : (
                 <button
@@ -914,12 +917,12 @@ export const ReferenceBoardCanvas: React.FC<ReferenceBoardCanvasProps> = ({
                 onDoubleClick={() => {
                   if (!connectMode) onOpenItem(item);
                 }}
-                className={`group/bcard absolute rounded-2xl border bg-[var(--k-bg-surface-1)] shadow-[var(--k-shadow-card)] overflow-hidden flex flex-col transition-[border-color,box-shadow] duration-150 ${
+                className={`group/bcard absolute rounded-[18px] bg-[image:var(--face)] shadow-[var(--rise)] overflow-hidden flex flex-col transition-[box-shadow,filter] duration-150 ${
                   isConnectSource
-                    ? 'border-[var(--k-accent)] ring-2 ring-[var(--k-accent)]/40'
+                    ? 'ring-2 ring-[var(--k-accent)]/75'
                     : connectMode
-                      ? 'border-[var(--k-border-strong)] hover:border-[var(--k-accent)] cursor-crosshair'
-                      : 'border-[var(--k-border-hairline)] hover:border-[var(--k-border-strong)]'
+                      ? 'hover:ring-1 hover:ring-[var(--k-accent)]/55 cursor-crosshair'
+                      : 'hover:ring-1 hover:ring-[var(--k-border-strong)]'
                 }`}
               >
                 {/* Drag Handle Bar */}
@@ -940,10 +943,33 @@ export const ReferenceBoardCanvas: React.FC<ReferenceBoardCanvasProps> = ({
                       origY: pos.y,
                     };
                   }}
-                  className="flex items-center justify-between gap-2 px-3 py-1.5 bg-[var(--k-bg-surface-2)]/70 border-b border-[var(--k-border-hairline)] cursor-grab active:cursor-grabbing"
+                  className="flex items-center justify-between gap-2 px-3 pt-2.5 pb-1 cursor-grab active:cursor-grabbing"
                 >
-                  <span className="text-[10.5px] uppercase tracking-wider text-[var(--k-ink-muted)] shrink-0">
-                    {getDnaHumanLabel(item, locale)}
+                  <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--k-ink-muted)] shrink-0">
+                    {(() => {
+                      const lines = (item.body || '')
+                        .split(/\r?\n/)
+                        .map((l) => l.trim())
+                        .filter(Boolean);
+                      const isTaskOnly =
+                        item.dna === 'note' &&
+                        lines.length > 0 &&
+                        lines.every((l) => /^[-*]\s*\[[ xX]\]\s+/.test(l));
+                      const isDoneTask =
+                        isTaskOnly && lines.every((l) => /^[-*]\s*\[[xX]\]\s+/.test(l));
+                      return (
+                        <>
+                          {isDoneTask ? (
+                            <span className="w-3.5 h-3.5 rounded-[4px] bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] inline-flex items-center justify-center shrink-0">
+                              <svg viewBox="0 0 12 12" className="w-2.5 h-2.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M2.5 6.2 5 8.6 9.5 3.6" />
+                              </svg>
+                            </span>
+                          ) : null}
+                          <span>{isTaskOnly ? t('dna.task') : getDnaHumanLabel(item, locale)}</span>
+                        </>
+                      );
+                    })()}
                   </span>
                   <div className="flex items-center gap-1.5 shrink-0 ml-auto">
                     {onQuickLook ? (
@@ -955,7 +981,7 @@ export const ReferenceBoardCanvas: React.FC<ReferenceBoardCanvasProps> = ({
                           e.stopPropagation();
                           onQuickLook(item);
                         }}
-                        className="opacity-0 group-hover/bcard:opacity-100 text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] transition-opacity cursor-pointer"
+                        className="opacity-0 group-hover/bcard:opacity-100 focus:opacity-100 text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] transition-opacity cursor-pointer"
                       >
                         <Eye className="w-3.5 h-3.5" />
                       </button>
@@ -967,11 +993,11 @@ export const ReferenceBoardCanvas: React.FC<ReferenceBoardCanvasProps> = ({
                         e.stopPropagation();
                         onOpenItem(item);
                       }}
-                      className="text-[10.5px] font-medium text-[var(--k-accent)] hover:underline cursor-pointer shrink-0"
+                      className="opacity-0 group-hover/bcard:opacity-100 focus:opacity-100 text-[11.5px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] transition-opacity cursor-pointer shrink-0"
                     >
                       {t('common.open')}
                     </button>
-                    <DotsSix weight="bold" className="w-3.5 h-3.5 text-[var(--k-ink-muted)] shrink-0" />
+                    <DotsSix weight="bold" className="w-3.5 h-3.5 text-[var(--k-ink-muted)] opacity-35 group-hover/bcard:opacity-80 transition-opacity shrink-0" />
                   </div>
                 </div>
 
@@ -991,10 +1017,28 @@ export const ReferenceBoardCanvas: React.FC<ReferenceBoardCanvasProps> = ({
                   />
                 ) : null}
 
-                <div className="p-2.5 flex flex-col gap-1.5">
-                  <div className="text-[12.5px] font-semibold text-[var(--k-ink-primary)] leading-snug line-clamp-2">
-                    {cleanBrokenTextArtifacts(item.title || getDnaHumanLabel(item, locale), true)}
-                  </div>
+                <div className="px-3 pb-3 pt-1 flex flex-col gap-1.5">
+                  {(() => {
+                    const lines = (item.body || '')
+                      .split(/\r?\n/)
+                      .map((l) => l.trim())
+                      .filter(Boolean);
+                    const isDoneTask =
+                      item.dna === 'note' &&
+                      lines.length > 0 &&
+                      lines.every((l) => /^[-*]\s*\[[xX]\]\s+/.test(l));
+                    return (
+                      <div
+                        className={`text-[13px] font-semibold leading-snug line-clamp-2 ${
+                          isDoneTask
+                            ? 'line-through text-[var(--k-ink-secondary)]'
+                            : 'text-[var(--k-ink-primary)]'
+                        }`}
+                      >
+                        {cleanBrokenTextArtifacts(item.title || getDnaHumanLabel(item, locale), true)}
+                      </div>
+                    );
+                  })()}
                   {(() => {
                     const cleanBody = cleanBrokenTextArtifacts(
                       stripLeadingTitle(
@@ -1004,14 +1048,14 @@ export const ReferenceBoardCanvas: React.FC<ReferenceBoardCanvasProps> = ({
                       true,
                     );
                     return cleanBody ? (
-                      <p className="m-0 text-[11.5px] text-[var(--k-ink-secondary)] line-clamp-3 leading-relaxed">
+                      <p className="m-0 text-[12px] text-[var(--k-ink-secondary)] line-clamp-3 leading-relaxed">
                         {cleanBody}
                       </p>
                     ) : null;
                   })()}
 
                   {item.colorPalette.length > 0 ? (
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1.5 pt-0.5">
                       {item.colorPalette.slice(0, 5).map((hex) => (
                         <button
                           key={hex}
@@ -1022,7 +1066,7 @@ export const ReferenceBoardCanvas: React.FC<ReferenceBoardCanvasProps> = ({
                             void window.kapsula.copyText(hex);
                             toast.success(t('ui.quickLook.colorCopied', { hex }));
                           }}
-                          className="w-4 h-4 rounded-full border border-[var(--k-border-strong)] cursor-pointer"
+                          className="w-3.5 h-3.5 rounded-full border border-[var(--k-border-hairline)] cursor-pointer"
                           style={{ backgroundColor: hex }}
                         />
                       ))}

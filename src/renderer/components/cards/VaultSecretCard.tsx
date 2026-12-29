@@ -223,12 +223,12 @@ export const VaultSecretCard: React.FC<VaultSecretCardProps> = React.memo(({
     if (!hasTotp || isTrashed) return null;
     if (vaultLocked) {
       return (
-        <div className="mb-2.5 flex items-center justify-between gap-2 rounded-xl bg-[var(--k-bg-surface-2)]/85 border border-[var(--k-border-hairline)] px-2.5 py-1.5 text-[11.5px] text-[var(--k-ink-secondary)]">
+        <div className="k-well mb-2.5 flex items-center justify-between gap-2 rounded-[13px] px-3 py-2 text-[11.5px] text-[var(--k-ink-secondary)]">
           <span className="inline-flex items-center gap-1.5">
             <LiveIcon icon={ShieldCheckIcon} size={14} className="text-[var(--k-amber)]" />
             <span>{t('vault.totpProtected')}</span>
           </span>
-          <span className="k-mono tracking-wider text-[var(--k-ink-muted)]">••• •••</span>
+          <span className="k-mono k-tabular tracking-wider text-[var(--k-ink-muted)]">••• •••</span>
         </div>
       );
     }
@@ -242,26 +242,26 @@ export const VaultSecretCard: React.FC<VaultSecretCardProps> = React.memo(({
           void handleCopyField('totp');
         }}
         title={t('vault.totpCopyTitle')}
-        className="k-interactive mb-2.5 flex items-center justify-between gap-2 rounded-xl bg-[var(--k-bg-surface-2)]/85 hover:bg-[var(--k-bg-surface-3)]/75 border border-[var(--k-border-hairline)] hover:border-[var(--k-border-strong)] px-2.5 py-1.5 cursor-pointer"
+        className="k-well k-interactive mb-2.5 flex items-center justify-between gap-2 rounded-[13px] px-3 py-1.5 cursor-pointer hover:brightness-105"
       >
         <div className="flex items-center gap-2 min-w-0">
           <TotpCountdownRing remainingSec={totpSnap.remainingSec} period={totpSnap.period} size={20} />
-          <span className="text-[10.5px] uppercase tracking-wider text-[var(--k-ink-muted)] font-semibold">
+          <span className="text-[11px] font-semibold text-[var(--k-ink-muted)]">
             2FA
           </span>
           <span
             data-testid={`secret-totp-code-${item.id}`}
-            className={`k-mono relative inline-block overflow-hidden align-middle text-[14.5px] font-semibold tracking-[0.12em] select-text ${
+            className={`k-mono k-tabular relative inline-flex items-center overflow-hidden h-[20px] align-middle text-[14.5px] font-semibold tracking-[0.12em] select-text ${
               urgent ? 'text-[var(--k-amber)]' : 'text-[var(--k-ink-primary)]'
             }`}
           >
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.span
                 key={totpSnap.code}
-                initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 8, filter: 'blur(2px)' }}
-                animate={prefersReduced ? { opacity: 1 } : { opacity: 1, y: 0, filter: 'blur(0px)' }}
-                exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -8, filter: 'blur(2px)' }}
-                transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
+                initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 4 }}
+                animate={prefersReduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
+                transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
                 className="inline-block"
               >
                 {formatTotpDisplay(totpSnap.code)}
@@ -271,13 +271,13 @@ export const VaultSecretCard: React.FC<VaultSecretCardProps> = React.memo(({
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
           <span
-            className={`k-mono text-[11px] k-tabular ${
+            className={`k-mono text-[11px] k-tabular min-w-[30px] text-right ${
               urgent ? 'text-[var(--k-amber)] font-semibold' : 'text-[var(--k-ink-secondary)]'
             }`}
           >
             {totpSnap.remainingSec} {t('common.secUnit')}
           </span>
-          <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] text-[var(--k-ink-primary)]">
+          <span className="k-pill-raised inline-flex items-center justify-center w-6.5 h-6.5 rounded-[8px] text-[var(--k-ink-primary)]">
             {totpCopied ? (
               <Check weight="bold" className="w-3 h-3 text-[var(--k-emerald)]" />
             ) : (
@@ -309,19 +309,19 @@ export const VaultSecretCard: React.FC<VaultSecretCardProps> = React.memo(({
             if (!isTrashed) onOpen?.(item);
           }}
           style={{
-            background: 'linear-gradient(155deg, var(--k-bg-surface-1) 0%, var(--k-bg-surface-2) 100%)',
+            background: 'var(--k-secret-bg)',
           }}
-          className="k-card-lift rounded-2xl border border-[var(--k-border-hairline)] hover:border-[var(--k-border-strong)] px-4 py-2.5 text-[var(--k-ink-primary)] shadow-[var(--k-shadow-card)] flex items-center justify-between gap-3 cursor-pointer"
+          className="k-card-surface px-4 py-3 text-[var(--k-ink-primary)] flex items-center justify-between gap-3 cursor-pointer"
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[var(--k-accent-soft)] border border-[var(--k-accent)]/20 shrink-0">
+            <span className="k-well inline-flex items-center justify-center w-8 h-8 rounded-[11px] shrink-0">
               <CreditCard weight="duotone" className="w-4 h-4 text-[var(--k-accent)]" />
             </span>
             <div className="min-w-0">
               <div className="text-[13.5px] font-semibold truncate text-[var(--k-ink-primary)]">
                 {item.title || t('vault.type.bank_card')}
               </div>
-              <div className="k-mono text-[11.5px] text-[var(--k-ink-secondary)] truncate">
+              <div className="k-mono k-tabular text-[11.5px] text-[var(--k-ink-secondary)] truncate">
                 {brandName} · •••• {last4}{expiryText ? ` · ${expiryText}` : ''}
               </div>
             </div>
@@ -380,32 +380,32 @@ export const VaultSecretCard: React.FC<VaultSecretCardProps> = React.memo(({
           if (!isTrashed) onOpen?.(item);
         }}
         style={{
-          background: 'linear-gradient(155deg, var(--k-bg-surface-1) 0%, var(--k-bg-surface-2) 100%)',
+          background: 'var(--k-secret-bg)',
         }}
-        className="group relative k-card-lift rounded-2xl border border-[var(--k-border-hairline)] hover:border-[var(--k-border-strong)] p-4 text-[var(--k-ink-primary)] shadow-[var(--k-shadow-card)] hover:shadow-[var(--k-shadow-card-hover)] overflow-clip cursor-pointer"
+        className="k-card-surface group relative p-4 text-[var(--k-ink-primary)] overflow-clip cursor-pointer"
       >
         <Spotlight
-          size={190}
-          className="from-[var(--k-accent)]/20 via-[var(--k-accent)]/6 to-transparent opacity-60"
+          size={200}
+          className="from-[var(--k-accent)]/22 via-[var(--k-accent)]/6 to-transparent opacity-65"
         />
 
         {/* Header Row */}
         <div className="relative flex items-start justify-between gap-2 mb-3">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[var(--k-accent-soft)] border border-[var(--k-accent)]/20 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="k-well inline-flex items-center justify-center w-8 h-8 rounded-[11px] shrink-0">
               <CreditCard weight="duotone" className="w-4 h-4 text-[var(--k-accent)]" />
             </span>
             <div className="min-w-0">
-              <div className="text-[13.5px] font-semibold leading-tight truncate text-[var(--k-ink-primary)]">
+              <div className="text-[16px] tracking-[-0.02em] font-bold leading-tight truncate text-[var(--k-ink-primary)]">
                 {item.title || t('vault.type.bank_card')}
               </div>
-              <div className="text-[10.5px] tracking-wider uppercase text-[var(--k-ink-muted)] font-medium">
+              <div className="text-[11.5px] text-[var(--k-ink-muted)] font-medium mt-0.5">
                 {brandName}
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-0.5 shrink-0 -mt-1.5 -mr-1.5">
+          <div className="flex items-center gap-0.5 shrink-0 -mt-1 -mr-1">
             {!isTrashed ? (
               <button
                 type="button"
@@ -455,7 +455,7 @@ export const VaultSecretCard: React.FC<VaultSecretCardProps> = React.memo(({
           <span className="k-mono whitespace-nowrap">
             {expiryText ? (
               <>
-                <span className="text-[10.5px] text-[var(--k-ink-muted)] mr-1.5">{t('vault.cardExpiryUpper')}</span>
+                <span className="text-[11px] text-[var(--k-ink-muted)] mr-1.5">{t('vault.cardExpiryShort')}</span>
                 <span className="text-[var(--k-ink-primary)]">{expiryText}</span>
               </>
             ) : (
@@ -483,13 +483,13 @@ export const VaultSecretCard: React.FC<VaultSecretCardProps> = React.memo(({
 
         {/* Revealed Comment Preview */}
         {effectiveRevealed && payload?.notes?.trim() ? (
-          <div className="relative mb-2.5 rounded-lg bg-[var(--k-bg-surface-1)]/75 border border-[var(--k-border-hairline)] px-2.5 py-1.5 text-[11.5px] leading-snug text-[var(--k-ink-secondary)] line-clamp-2 whitespace-pre-wrap">
+          <div className="k-well relative mb-2.5 rounded-[11px] px-3 py-2 text-[11.5px] leading-snug text-[var(--k-ink-secondary)] line-clamp-2 whitespace-pre-wrap">
             {payload.notes.trim()}
           </div>
         ) : null}
 
         {/* Copy Pills Row */}
-        <div className="relative flex items-center gap-1.5 pt-2.5 border-t border-[var(--k-border-hairline)]">
+        <div className="relative flex items-center gap-1.5 pt-1">
           {isTrashed ? (
             <span className="text-[11.5px] text-[var(--k-ink-muted)]">
               {t('vault.hiddenInTrashRestore')}
@@ -503,7 +503,7 @@ export const VaultSecretCard: React.FC<VaultSecretCardProps> = React.memo(({
                 widthPx={100}
                 heightPx={28}
                 tone="default"
-                className="!bg-[var(--k-bg-surface-1)]/90 hover:!bg-[var(--k-bg-surface-2)]"
+                className="flex-1 min-w-0 !w-auto !shrink max-w-[118px] !bg-[var(--k-bg-surface-1)]/90 hover:!bg-[var(--k-bg-surface-2)]"
                 wipeSeconds={wipeSeconds ?? 30}
                 onCopy={() => handleCopyField('secretValue')}
               />
@@ -515,7 +515,7 @@ export const VaultSecretCard: React.FC<VaultSecretCardProps> = React.memo(({
                   widthPx={82}
                   heightPx={28}
                   tone="default"
-                  className="!bg-[var(--k-bg-surface-1)]/90 hover:!bg-[var(--k-bg-surface-2)]"
+                  className="flex-1 min-w-0 !w-auto !shrink max-w-[104px] !bg-[var(--k-bg-surface-1)]/90 hover:!bg-[var(--k-bg-surface-2)]"
                   onCopy={() => handleCopyField('expiry')}
                 />
               ) : null}
@@ -527,7 +527,7 @@ export const VaultSecretCard: React.FC<VaultSecretCardProps> = React.memo(({
                   widthPx={98}
                   heightPx={28}
                   tone="default"
-                  className="!bg-[var(--k-bg-surface-1)]/90 hover:!bg-[var(--k-bg-surface-2)]"
+                  className="flex-1 min-w-0 !w-auto !shrink max-w-[112px] !bg-[var(--k-bg-surface-1)]/90 hover:!bg-[var(--k-bg-surface-2)]"
                   wipeSeconds={wipeSeconds ?? 30}
                   onCopy={() => handleCopyField('cvv')}
                 />
@@ -572,13 +572,6 @@ export const VaultSecretCard: React.FC<VaultSecretCardProps> = React.memo(({
             ? t('vault.noteLabel')
             : t('vault.secretWord');
   const hasLoginField = meta?.hasLogin ?? Boolean(meta?.loginHint && kind === 'password');
-  const maskedBody =
-    meta?.loginHint
-      ? `${meta.loginHint} · ••••••••`
-      : kind === 'api_key'
-        ? `${meta?.service || t('vault.keyLabel')} · ••••••••••••`
-        : '••••••••••••';
-
   const displayTitle = (item.title || kindDefaultTitle).trim();
   const normalizedTitle = displayTitle.toLowerCase();
   const normalizedService = (meta?.service || '').trim().toLowerCase();
@@ -589,6 +582,7 @@ export const VaultSecretCard: React.FC<VaultSecretCardProps> = React.memo(({
         ? kindLabel
         : null;
 
+  const maskedBody = subtitleText && meta?.loginHint ? `${meta.loginHint} · ••••••••` : '••••••••••••';
   const subtitleSlotActive = Boolean(subtitleText || hasLoginField || meta?.loginHint);
   const revealedSubtitle =
     effectiveRevealed && payload?.login
@@ -610,33 +604,33 @@ export const VaultSecretCard: React.FC<VaultSecretCardProps> = React.memo(({
         if (!isTrashed) onOpen?.(item);
       }}
       style={{
-        background: 'linear-gradient(155deg, var(--k-bg-surface-1) 0%, var(--k-bg-surface-2) 100%)',
+        background: 'var(--k-secret-bg)',
       }}
-      className="group relative k-card-lift rounded-2xl border border-[var(--k-border-hairline)] hover:border-[var(--k-border-strong)] px-3.5 py-3 text-[var(--k-ink-primary)] shadow-[var(--k-shadow-card)] hover:shadow-[var(--k-shadow-card-hover)] overflow-clip cursor-pointer"
+      className="k-card-surface @container group relative px-4 py-3.5 text-[var(--k-ink-primary)] overflow-clip cursor-pointer"
     >
       <Spotlight
-        size={170}
-        className="from-[var(--k-accent)]/18 via-[var(--k-accent)]/6 to-transparent opacity-60"
+        size={180}
+        className="from-[var(--k-accent)]/20 via-[var(--k-accent)]/6 to-transparent opacity-65"
       />
 
-      <div className="relative flex items-start justify-between gap-2 mb-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[var(--k-accent-soft)] border border-[var(--k-accent)]/20 shrink-0">
+      <div className="relative flex items-start justify-between gap-2 mb-2.5">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="k-well inline-flex items-center justify-center w-8 h-8 rounded-[11px] shrink-0">
             <Icon weight="duotone" className="w-4 h-4 text-[var(--k-accent)]" />
           </span>
           <div className="min-w-0">
-            <div className="text-[13.5px] font-semibold leading-tight truncate text-[var(--k-ink-primary)]">
+            <div className="text-[16px] tracking-[-0.02em] font-bold leading-tight truncate text-[var(--k-ink-primary)]">
               {displayTitle}
             </div>
             {subtitleSlotActive ? (
-              <div className="text-[11px] leading-[15px] h-[15px] text-[var(--k-ink-muted)] truncate k-selectable">
+              <div className="text-[11px] leading-[15px] h-[15px] text-[var(--k-ink-muted)] truncate k-selectable mt-0.5">
                 {revealedSubtitle || '\u00A0'}
               </div>
             ) : null}
           </div>
         </div>
 
-        <div className="flex items-center gap-0.5 shrink-0 -mt-1.5 -mr-1.5">
+        <div className="flex items-center gap-0.5 shrink-0 -mt-1 -mr-1">
           {!isTrashed ? (
             <button
               type="button"
@@ -670,37 +664,43 @@ export const VaultSecretCard: React.FC<VaultSecretCardProps> = React.memo(({
         </div>
       </div>
 
-      <div className="relative rounded-xl bg-[var(--k-bg-surface-2)]/80 border border-[var(--k-border-hairline)] px-2.5 py-1.5 mb-2">
+      <div className="k-well relative rounded-[12px] px-3 py-3 mb-3">
         <SecretMorphField
           revealed={effectiveRevealed}
           maskedText={maskedBody}
           revealedText={revealedInlineSecret}
           instantHide={vaultLocked}
-          className="text-[12.5px] leading-[18px] text-[var(--k-ink-primary)] w-full truncate block"
+          className="text-[12.5px] leading-[18px] h-[18px] text-[var(--k-ink-primary)] w-full truncate block"
         />
       </div>
 
       {renderTotpStrip()}
 
-      <div className="relative flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1 text-[11px] text-[var(--k-ink-muted)]">
-          {isTrashed ? (
-            <>
-              <Lock className="w-3 h-3 text-[var(--k-ink-muted)]" />
-              <span>{t('vault.hiddenInTrash')}</span>
-            </>
-          ) : vaultLocked ? (
-            <>
-              <Lock className="w-3 h-3 text-[var(--k-amber)]" />
-              <span>{t('vault.underMasterCode')}</span>
-            </>
-          ) : (
-            <>
-              <LockOpen className="w-3 h-3 text-[var(--k-emerald)]" />
-              <span>{t('vault.encryptedLocally')}</span>
-            </>
-          )}
-        </span>
+      <div className="relative flex items-center justify-between gap-2 min-w-0">
+        {(() => {
+          const statusLabel = isTrashed
+            ? t('vault.hiddenInTrash')
+            : vaultLocked
+              ? t('vault.underMasterCode')
+              : t('vault.encryptedLocally');
+          return (
+            <span
+              title={statusLabel}
+              className="min-w-0 flex-1 overflow-hidden inline-flex items-center gap-1 text-[11px] text-[var(--k-ink-muted)]"
+            >
+              {isTrashed ? (
+                <Lock className="w-3 h-3 text-[var(--k-ink-muted)] shrink-0" />
+              ) : vaultLocked ? (
+                <Lock className="w-3 h-3 text-[var(--k-amber)] shrink-0" />
+              ) : (
+                <LockOpen className="w-3 h-3 text-[var(--k-emerald)] shrink-0" />
+              )}
+              <span className={hasLoginField ? 'hidden @[315px]:inline truncate' : 'truncate'}>
+                {statusLabel}
+              </span>
+            </span>
+          );
+        })()}
 
         {!isTrashed ? (
           <div className="flex items-center gap-1.5 shrink-0">
@@ -709,7 +709,7 @@ export const VaultSecretCard: React.FC<VaultSecretCardProps> = React.memo(({
                 data-testid={`secret-copy-login-${item.id}`}
                 label={t('vault.login')}
                 copiedLabel={t('common.done')}
-                widthPx={84}
+                widthPx={76}
                 heightPx={26}
                 tone="default"
                 className="!bg-[var(--k-bg-surface-1)]/90 hover:!bg-[var(--k-bg-surface-2)]"

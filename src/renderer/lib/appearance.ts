@@ -258,6 +258,18 @@ export function applyAppearanceToDocument(
   );
 
   const tokens = computeThemeTokens(theme, config);
+  // Desktop defaults live in tokens.css. Only custom palettes should shadow them
+  // inline; keep the shared engine's glass variables and mobile defaults intact.
+  if (theme === 'dark') {
+    const graphite = config.bgPreset === 'obsidian' || config.bgPreset === 'porcelain';
+    const terracotta = config.accentMode === 'preset' && config.accentPreset === 'terracotta';
+    for (const key of Object.keys(tokens.cssVars)) {
+      if (graphite && /^--k-(bg-|ink-(primary|secondary|muted)|border-(hairline|strong)|code-bg)/.test(key))
+        delete tokens.cssVars[key];
+      if (terracotta && /^--k-(accent|ink-on-accent|border-focus|secret-sheen)/.test(key))
+        delete tokens.cssVars[key];
+    }
+  }
   const nextVarKeys = Object.keys(tokens.cssVars);
 
   for (const prevKey of lastAppliedVars) {

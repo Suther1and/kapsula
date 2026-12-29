@@ -1,3 +1,4 @@
+import { SLIDE_SONA } from '../motion-primitives/sona';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
@@ -571,12 +572,8 @@ export const OmniComposer: React.FC<OmniComposerProps> = ({
           void handleFiles(e.dataTransfer.files);
         }
       }}
-      /* Constant px-3.5 py-2.5 prevents any 2-step padding snap during collapse */
-      className={`relative rounded-2xl border px-3.5 py-2.5 transition-[border-color,box-shadow,background-color] duration-200 ease-[var(--k-ease-out)] bg-[var(--k-bg-surface-1)] ${
-        focused || dragHover
-          ? 'border-[var(--k-border-strong)] shadow-[0_0_0_1px_color-mix(in_srgb,var(--k-accent)_22%,transparent),var(--k-shadow-card-hover)]'
-          : 'border-[var(--k-border-hairline)] shadow-[var(--k-shadow-card)] hover:border-[var(--k-border-strong)]'
-      }`}
+      data-engaged={focused || dragHover}
+      className="k-composer relative pl-4 pr-3 py-3"
     >
       <AnimatePresence>
         {(focused || beautifying || dragHover) && !prefersReduced ? (
@@ -590,7 +587,7 @@ export const OmniComposer: React.FC<OmniComposerProps> = ({
           >
             <BorderTrail
               size={beautifying ? 210 : 250}
-              borderRadius={16}
+              borderRadius={19}
               thickness={40}
               glow
               dual={beautifying}
@@ -600,7 +597,7 @@ export const OmniComposer: React.FC<OmniComposerProps> = ({
                 duration: beautifying ? 2.5 : 7.4,
                 ease: 'linear',
               }}
-              className={beautifying ? 'opacity-95' : 'opacity-85'}
+              className={beautifying ? 'opacity-95' : 'opacity-50'}
             />
           </motion.div>
         ) : null}
@@ -619,11 +616,11 @@ export const OmniComposer: React.FC<OmniComposerProps> = ({
         }}
       />
 
-      {/* Exact 28px vertical center-aligned primary row (+ icon, single-line textarea, right triggers all share 14.0px centerline) */}
-      <div className="relative flex items-start gap-2.5 min-h-[28px]">
+      {/* Balanced single-row flex layout: + icon, textarea, and compact right triggers share exact centerline without hardcoded margins */}
+      <div className="relative flex items-start gap-2.5 min-h-[32px]">
         <span
           data-testid="omni-plus-icon"
-          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors duration-160 ${
+          className={`mt-[2px] w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors duration-160 ${
             expanded
               ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
               : 'text-[var(--k-ink-muted)]'
@@ -671,64 +668,61 @@ export const OmniComposer: React.FC<OmniComposerProps> = ({
           }}
           placeholder={t('composer.placeholder')}
           style={{ scrollPaddingBlock: '3px' }}
-          className={`flex-1 min-w-0 resize-none bg-transparent border-none outline-none text-[13.5px] leading-[22px] py-[3px] min-h-[28px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] k-selectable ${
-            !expanded ? 'pr-[156px]' : textOverflowing ? 'pr-1.5' : 'pr-0'
+          className={`flex-1 min-w-0 resize-none bg-transparent border-none outline-none text-[14px] leading-[22px] mt-[2px] py-[3px] min-h-[28px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] k-selectable ${
+            textOverflowing ? 'pr-1.5' : 'pr-0'
           }`}
         />
 
-        {/* Compact right triggers cross-fade cleanly without overlapping the bottom tray */}
-        <div
-          aria-hidden={expanded}
-          inert={expanded ? true : undefined}
-          className={`absolute right-0 top-0 flex items-center gap-1 h-7 transition-[opacity,transform] ${
-            prefersReduced
-              ? 'duration-0'
-              : expanded
-                ? 'duration-[100ms] ease-out'
-                : 'duration-[120ms] delay-[45ms] ease-out'
-          } ${
-            expanded
-              ? 'opacity-0 scale-[0.96] pointer-events-none'
-              : 'opacity-100 scale-100 pointer-events-auto'
-          }`}
-        >
-          <button
-            type="button"
-            data-testid="omni-dictate-btn"
-            title={t('composer.voiceTitle')}
-            onClick={() => {
-              setFocused(true);
-              setRecordingOpen(true);
-            }}
-            className="k-interactive w-7 h-7 rounded-lg inline-flex items-center justify-center text-[var(--k-ink-muted)] hover:text-[var(--k-accent)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer"
-          >
-            <LiveIcon icon={MicIcon} size={16} />
-          </button>
-          <button
-            type="button"
-            title={t('composer.attachFile')}
-            onClick={() => fileInputRef.current?.click()}
-            className="k-interactive w-7 h-7 rounded-lg inline-flex items-center justify-center text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer"
-          >
-            <Paperclip className="w-4 h-4" />
-          </button>
-          {onOpenBlankDraft ? (
-            <button
-              type="button"
-              data-testid="new-blank-note-btn"
-              title={
-                isMacPlatform(window.kapsula?.platform)
-                  ? t('composer.openBlankMac')
-                  : t('composer.openBlankWin')
-              }
-              onClick={onOpenBlankDraft}
-              className="k-interactive inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] hover:border-[var(--k-border-strong)] text-[12px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer ml-0.5"
+        {/* Compact right triggers stay in normal flex flow while collapsed so text never overlaps or leaves dead gaps */}
+        <AnimatePresence initial={false}>
+          {!expanded ? (
+            <motion.div
+              key="omni-compact-triggers"
+              initial={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+              transition={{ duration: prefersReduced ? 0.04 : 0.1, ease: [0.23, 1, 0.32, 1] }}
+              className="shrink-0 flex items-center gap-1 h-8"
             >
-              <NotePencil className="w-3.5 h-3.5 text-[var(--k-accent)]" />
-              <span>{t('dna.note')}</span>
-            </button>
+              <button
+                type="button"
+                data-testid="omni-dictate-btn"
+                title={t('composer.voiceTitle')}
+                onClick={() => {
+                  setFocused(true);
+                  setRecordingOpen(true);
+                }}
+                className="k-interactive w-7 h-7 rounded-lg inline-flex items-center justify-center text-[var(--k-ink-muted)] hover:text-[var(--k-accent)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer"
+              >
+                <LiveIcon icon={MicIcon} size={16} />
+              </button>
+              <button
+                type="button"
+                title={t('composer.attachFile')}
+                onClick={() => fileInputRef.current?.click()}
+                className="k-interactive w-7 h-7 rounded-lg inline-flex items-center justify-center text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer"
+              >
+                <Paperclip className="w-4 h-4" />
+              </button>
+              {onOpenBlankDraft ? (
+                <button
+                  type="button"
+                  data-testid="new-blank-note-btn"
+                  title={
+                    isMacPlatform(window.kapsula?.platform)
+                      ? t('composer.openBlankMac')
+                      : t('composer.openBlankWin')
+                  }
+                  onClick={onOpenBlankDraft}
+                  className="k-cta-primary inline-flex items-center gap-1.5 h-9 -my-0.5 px-3.5 text-[13.5px] font-semibold cursor-pointer ml-1 shrink-0 whitespace-nowrap"
+                >
+                  <NotePencil size={15} weight="bold" />
+                  <span>{t('dna.note')}</span>
+                </button>
+              ) : null}
+            </motion.div>
           ) : null}
-        </div>
+        </AnimatePresence>
       </div>
 
       {/* Pending Pasted / Attached Image & File Preview Strip */}
@@ -739,7 +733,7 @@ export const OmniComposer: React.FC<OmniComposerProps> = ({
             initial={prefersReduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
             animate={prefersReduced ? { opacity: 1 } : { opacity: 1, height: 'auto' }}
             exit={prefersReduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
-            transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+            transition={SLIDE_SONA}
             className="overflow-hidden"
           >
             <div
@@ -811,7 +805,7 @@ export const OmniComposer: React.FC<OmniComposerProps> = ({
             initial={prefersReduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
             animate={prefersReduced ? { opacity: 1 } : { opacity: 1, height: 'auto' }}
             exit={prefersReduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
-            transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+            transition={SLIDE_SONA}
             className="overflow-hidden"
           >
             <div className="pt-2">
@@ -843,7 +837,7 @@ export const OmniComposer: React.FC<OmniComposerProps> = ({
             initial={prefersReduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
             animate={prefersReduced ? { opacity: 1 } : { opacity: 1, height: 'auto' }}
             exit={prefersReduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
-            transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+            transition={SLIDE_SONA}
             className="overflow-hidden"
           >
             <div className="pt-2.5">
@@ -910,9 +904,7 @@ export const OmniComposer: React.FC<OmniComposerProps> = ({
         className={`grid transition-[grid-template-rows,opacity] ${
           prefersReduced
             ? 'duration-0'
-            : expanded
-              ? 'duration-[180ms] ease-[var(--k-ease-out)]'
-              : 'duration-[155ms] ease-[var(--k-ease-out)]'
+            : 'duration-[240ms] ease-[var(--k-ease-out)]'
         } ${expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
       >
         <div className="overflow-hidden min-h-0">
@@ -920,21 +912,19 @@ export const OmniComposer: React.FC<OmniComposerProps> = ({
             className={`pt-2.5 transition-transform ${
               prefersReduced
                 ? 'duration-0'
-                : expanded
-                  ? 'duration-[180ms] ease-[var(--k-ease-out)]'
-                  : 'duration-[155ms] ease-[var(--k-ease-out)]'
+                : 'duration-[240ms] ease-[var(--k-ease-out)]'
             } ${expanded ? 'translate-y-0' : '-translate-y-1'}`}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[var(--k-border-hairline)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   data-testid="omni-dictate-btn"
                   onClick={() => setRecordingOpen((p) => !p)}
-                  className={`k-interactive inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border text-[12px] font-medium cursor-pointer ${
+                  className={`k-interactive inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[10px] text-[12px] font-medium cursor-pointer ${
                     recordingOpen
                       ? 'border-[var(--k-accent)] bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
-                      : 'border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
+                      : 'hover:bg-[var(--k-bg-surface-3)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
                   }`}
                 >
                   <LiveIcon icon={MicIcon} size={14} active={recordingOpen} />
@@ -944,7 +934,7 @@ export const OmniComposer: React.FC<OmniComposerProps> = ({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="k-interactive inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] text-[12px] font-medium cursor-pointer"
+                  className="k-interactive inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[10px] hover:bg-[var(--k-bg-surface-3)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] text-[12px] font-medium cursor-pointer"
                 >
                   <Paperclip className="w-3.5 h-3.5" />
                   <span>{t('dna.doc')}</span>
@@ -981,7 +971,7 @@ export const OmniComposer: React.FC<OmniComposerProps> = ({
                         setBeautifyHistory((prev) => prev.slice(0, -1));
                       }
                     }}
-                    className="k-interactive inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[12px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
+                    className="k-interactive inline-flex items-center gap-1 h-8 px-2.5 rounded-[10px] hover:bg-[var(--k-bg-surface-3)] text-[12px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
                   >
                     <ArrowCounterClockwise className="w-3.5 h-3.5" />
                     <span>{t('composer.revert')}</span>
@@ -1012,7 +1002,7 @@ export const OmniComposer: React.FC<OmniComposerProps> = ({
                   data-testid="new-blank-note-btn"
                   disabled={submitting}
                   onClick={() => void submitCapture(true)}
-                  className="k-interactive inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[12px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
+                  className="k-interactive inline-flex items-center gap-1 h-8 px-2.5 rounded-[10px] hover:bg-[var(--k-bg-surface-3)] text-[12px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
                 >
                   <span>{t('composer.toEditor')}</span>
                   <ArrowUpRight className="w-3.5 h-3.5" />
@@ -1024,7 +1014,7 @@ export const OmniComposer: React.FC<OmniComposerProps> = ({
                   title={t('composer.enterHint')}
                   disabled={submitting || !canSave}
                   onClick={() => void submitCapture(false)}
-                  className="k-interactive k-focus-ring inline-flex items-center gap-1.5 h-8 px-3.5 rounded-lg bg-[var(--k-accent)] hover:bg-[var(--k-accent-hover)] text-[var(--k-ink-on-accent)] text-[12.5px] font-medium cursor-pointer disabled:bg-[var(--k-bg-surface-3)] disabled:text-[var(--k-ink-muted)] disabled:hover:bg-[var(--k-bg-surface-3)] disabled:opacity-100 disabled:cursor-default"
+                  className="k-cta-primary k-focus-ring inline-flex items-center gap-1.5 h-9 px-4 text-[13px] font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-default"
                 >
                   <LiveIcon icon={SendIcon} size={14} />
                   <span>{t('common.save')}</span>

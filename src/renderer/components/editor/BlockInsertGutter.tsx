@@ -58,7 +58,7 @@ export const InsertMenuContent: React.FC<InsertMenuContentProps> = ({
 
   return (
     <div className="space-y-0.5 text-[12.5px]">
-      <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
+      <div className="px-2 py-1 text-[11px] font-medium text-[var(--k-ink-muted)]">
         {t('note.studio.insertHeading')}
       </div>
 
@@ -129,8 +129,8 @@ export const InsertMenuContent: React.FC<InsertMenuContentProps> = ({
         </button>
       ) : null}
 
-      <div className="h-px bg-[var(--k-border-hairline)] my-1.5" />
-      <div className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
+      <div className="my-1.5 mx-2 h-px bg-[var(--k-border-hairline)]/60" />
+      <div className="px-2 py-0.5 text-[11px] font-medium text-[var(--k-ink-muted)]">
         {t('note.studio.templates')}
       </div>
       <div className="grid grid-cols-2 gap-1 px-1 pb-0.5">
@@ -141,7 +141,7 @@ export const InsertMenuContent: React.FC<InsertMenuContentProps> = ({
               key={tpl.id}
               type="button"
               onClick={() => runAndClose(() => onApplyTemplate(tpl))}
-              className="k-interactive inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-[var(--k-bg-surface-2)]/75 hover:bg-[var(--k-accent-soft)] text-[11.5px] text-[var(--k-ink-secondary)] hover:text-[var(--k-accent)] cursor-pointer"
+              className="k-interactive inline-flex items-center gap-1.5 px-2 py-1.5 rounded-[10px] bg-[var(--well)]/80 hover:bg-[var(--k-accent-soft)] text-[11.5px] text-[var(--k-ink-secondary)] hover:text-[var(--k-accent)] cursor-pointer"
             >
               <Icon weight="duotone" className="w-3.5 h-3.5 shrink-0" />
               <span className="truncate">{tpl.shortLabel}</span>
@@ -150,7 +150,7 @@ export const InsertMenuContent: React.FC<InsertMenuContentProps> = ({
         })}
       </div>
 
-      <div className="px-2 pt-1.5 text-[10.5px] text-[var(--k-ink-muted)] border-t border-[var(--k-border-hairline)]">
+      <div className="px-2 pt-2 text-[10.5px] text-[var(--k-ink-muted)]/85">
         {t('note.studio.slashHint')}
       </div>
     </div>
@@ -418,10 +418,10 @@ export const BlockInsertGutter: React.FC<BlockInsertGutterProps> = ({
             e.preventDefault();
           }}
           onClick={handleToggleMenu}
-          className={`k-interactive w-[26px] h-[26px] rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${
+          className={`k-interactive w-[26px] h-[26px] rounded-[9px] flex items-center justify-center cursor-pointer transition-[color,background-color,box-shadow] ${
             menuOpen
-              ? 'border-[var(--k-accent)]/45 bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
-              : 'border-transparent hover:border-[var(--k-border-hairline)] bg-transparent hover:bg-[var(--k-bg-surface-2)] text-[var(--k-ink-muted)]/70 hover:text-[var(--k-ink-primary)]'
+              ? 'bg-[var(--well)] shadow-[var(--carve)] text-[var(--k-accent)]'
+              : 'bg-transparent hover:bg-[var(--face)] hover:shadow-[var(--rise)] text-[var(--k-ink-muted)]/75 hover:text-[var(--k-ink-primary)]'
           }`}
         >
           {insertingImage ? (

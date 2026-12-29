@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
 import NumberFlow from '@number-flow/react';
 import { toast } from 'sonner';
 import {
@@ -80,7 +79,6 @@ export const MediaHubView: React.FC<MediaHubViewProps> = ({
   onUpdateCanvasPosition,
 }) => {
   const { t, locale } = useI18n();
-  const prefersReduced = useReducedMotion();
   const [filter, setFilter] = useState<MediaFilter>('all');
   const [viewMode, setViewMode] = useState<MediaViewMode>('gallery');
   const [density, setDensity] = useState<MediaDensity>('comfortable');
@@ -388,8 +386,10 @@ export const MediaHubView: React.FC<MediaHubViewProps> = ({
       {/* Drag-and-drop overlay */}
       {dragActive ? (
         <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-[var(--k-bg-backdrop)] backdrop-blur-xs">
-          <div className="rounded-2xl border-2 border-dashed border-[var(--k-accent)] bg-[var(--k-bg-elevated)] px-8 py-6 text-center shadow-[var(--k-shadow-modal)]">
-            <UploadSimple className="w-8 h-8 text-[var(--k-accent)] mx-auto mb-2" />
+          <div className="k-sheet-surface px-9 py-7 text-center">
+            <div className="k-well w-14 h-14 mx-auto mb-3 rounded-2xl flex items-center justify-center text-[var(--k-accent)]">
+              <UploadSimple weight="duotone" className="w-7 h-7" />
+            </div>
             <div className="text-[15px] font-semibold text-[var(--k-ink-primary)]">
               {t('media.dropTitle')}
             </div>
@@ -404,7 +404,7 @@ export const MediaHubView: React.FC<MediaHubViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
           data-testid="media-category-tabs"
-          className="flex flex-wrap items-center gap-1"
+          className="inline-flex items-center gap-1 overflow-x-auto k-scroll-hidden max-w-full"
         >
           {tabs.map((tab) => {
             const active = filter === tab.id;
@@ -412,40 +412,30 @@ export const MediaHubView: React.FC<MediaHubViewProps> = ({
               <button
                 key={tab.id}
                 type="button"
+                aria-pressed={active}
                 data-testid={`media-filter-${tab.id}`}
                 onClick={() => setFilter(tab.id)}
-                className={`k-interactive relative inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[12px] cursor-pointer ${
+                className={`k-interactive relative inline-flex items-center gap-1.5 h-9 px-2 rounded-[12px] text-[13px] whitespace-nowrap cursor-pointer shrink-0 ${
                   active
-                    ? 'font-semibold text-[var(--k-accent)]'
-                    : 'font-medium text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)]/70'
+                    ? 'k-well font-semibold text-[var(--k-ink-primary)]'
+                    : 'font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
                 }`}
               >
-                {active ? (
-                  <motion.span
-                    layoutId="media-filter-pill"
-                    transition={
-                      prefersReduced
-                        ? { duration: 0.08 }
-                        : { type: 'spring', stiffness: 520, damping: 38, mass: 0.7 }
-                    }
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 rounded-full bg-[var(--k-accent-soft)] border border-[var(--k-accent)]/35"
-                  />
-                ) : null}
-                <span className="relative z-10 inline-flex items-center gap-1.5">
-                  {tab.icon}
-                  <span>{tab.label}</span>
-                  <span className="text-[11px] opacity-70 k-tabular"><NumberFlow value={tab.count} /></span>
-                </span>
+                <span className={`hidden @[1080px]:inline ${active ? 'text-[var(--k-accent)]' : 'opacity-75'}`}>{tab.icon}</span>
+                <span>{tab.label}</span>
+                {tab.count > 0 ? <span className={`text-[11px] k-tabular ${active ? 'text-[var(--k-ink-secondary)]' : 'text-[var(--k-ink-muted)]'}`}>
+                  <NumberFlow value={tab.count} />
+                </span> : null}
               </button>
             );
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 ml-auto">
           {viewMode === 'gallery' && visualTiles.length > 0 ? (
             <SegmentedControl<MediaDensity>
               size="sm"
+              className="h-9 [&>button]:h-[30px]"
               value={density}
               onChange={setDensity}
               options={[
@@ -457,6 +447,7 @@ export const MediaHubView: React.FC<MediaHubViewProps> = ({
 
           <SegmentedControl<MediaViewMode>
             size="sm"
+            className="h-9 [&>button]:h-[30px]"
             value={viewMode}
             onChange={setViewMode}
             options={[
@@ -470,7 +461,7 @@ export const MediaHubView: React.FC<MediaHubViewProps> = ({
             data-testid="media-upload-btn"
             disabled={uploading}
             onClick={() => fileInputRef.current?.click()}
-            className="k-interactive k-focus-ring inline-flex items-center gap-1.5 h-8 px-3 rounded-[9px] bg-[var(--k-accent)] hover:bg-[var(--k-accent-hover)] text-[var(--k-ink-on-accent)] text-[12.5px] font-medium cursor-pointer disabled:opacity-55"
+            className="k-cta-primary k-focus-ring inline-flex items-center gap-1.5 h-9 px-4 text-[13px] font-semibold cursor-pointer disabled:opacity-55"
           >
             <UploadSimple weight="bold" className="w-3.5 h-3.5" />
             <span>{uploading ? t('common.uploading') : t('common.add')}</span>
@@ -510,25 +501,25 @@ export const MediaHubView: React.FC<MediaHubViewProps> = ({
         <div
           key="media-empty"
           data-testid="media-empty-state"
-          className="rounded-2xl border border-dashed border-[var(--k-border-strong)] bg-[var(--k-bg-surface-1)]/55 px-6 py-16 text-center space-y-3"
+          className="k-empty-stage"
         >
-          <div className="w-12 h-12 mx-auto rounded-2xl bg-[var(--k-accent-soft)] text-[var(--k-accent)] flex items-center justify-center">
-            <ImageIcon weight="duotone" className="w-6 h-6" />
+          <div className="k-well w-14 h-14 mx-auto rounded-2xl text-[var(--k-accent)] flex items-center justify-center">
+            <ImageIcon weight="duotone" className="w-7 h-7" />
           </div>
-          <div className="text-[15px] font-semibold text-[var(--k-ink-primary)]">
+          <div className="text-[15.5px] font-semibold text-[var(--k-ink-primary)]">
             {searchQuery.trim()
               ? t('media.emptySearch')
               : filter === 'all'
                 ? t('media.emptyAll')
                 : t('media.emptyCategory')}
           </div>
-          <p className="m-0 text-[12.5px] text-[var(--k-ink-secondary)] max-w-[420px] mx-auto">
+          <p className="m-0 text-[12.5px] text-[var(--k-ink-secondary)] max-w-[420px] mx-auto leading-relaxed">
             {t('media.emptyDesc')}
           </p>
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="k-interactive inline-flex items-center gap-1.5 h-8.5 px-3.5 rounded-xl bg-[var(--k-accent)] hover:bg-[var(--k-accent-hover)] text-[var(--k-ink-on-accent)] text-[12.5px] font-medium cursor-pointer"
+            className="k-pill-raised inline-flex items-center gap-1.5 h-10 px-5 text-[14px] font-semibold cursor-pointer"
           >
             <UploadSimple weight="bold" className="w-3.5 h-3.5" />
             <span>{t('media.pickFiles')}</span>
@@ -540,7 +531,7 @@ export const MediaHubView: React.FC<MediaHubViewProps> = ({
           {visualTiles.length > 0 ? (
             <div
               data-testid="media-visual-grid"
-              className={`grid gap-3.5 items-stretch ${gridColumnsClass}`}
+              className={`grid gap-4 items-stretch ${gridColumnsClass}`}
             >
               {visualTiles.map((item) => {
                 const cat = getMediaCategory(item) || 'photo';
@@ -556,16 +547,15 @@ export const MediaHubView: React.FC<MediaHubViewProps> = ({
 
                 return (
                   <ContextMenuSurface key={item.id} entries={buildTileContextMenu(item, cat)}>
-                    <motion.article
-                      layout={prefersReduced ? undefined : 'position'}
+                    <article
                       data-testid={`media-tile-${item.id}`}
                       onMouseEnter={() => onHoverItem?.(item)}
                       onMouseLeave={() => onHoverItem?.(null)}
-                      className="group relative flex flex-col rounded-[16px] overflow-hidden border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] hover:border-[var(--k-border-strong)] shadow-[var(--k-shadow-card)] k-card-lift transition-[border-color,box-shadow] duration-170"
+                      className="k-card-surface group relative flex flex-col overflow-hidden"
                     >
                       {/* Visual Surface */}
                       {cat === 'video' && item.mediaPath ? (
-                        <div className="relative bg-[var(--k-bg-surface-2)]">
+                        <div className="relative bg-[var(--well)]">
                           <InlineReferenceVideo
                             mediaPath={item.mediaPath}
                             posterPath={item.thumbPath || item.imagePath}
@@ -584,7 +574,7 @@ export const MediaHubView: React.FC<MediaHubViewProps> = ({
                               onOpenLightbox(item);
                             }
                           }}
-                          className={`relative overflow-hidden bg-[var(--k-bg-surface-2)] cursor-zoom-in ${
+                          className={`relative overflow-hidden bg-[var(--well)] cursor-zoom-in ${
                             density === 'compact' ? 'aspect-[4/3]' : 'aspect-[16/11]'
                           }`}
                         >
@@ -596,7 +586,11 @@ export const MediaHubView: React.FC<MediaHubViewProps> = ({
                               onError={() =>
                                 setFailedImgIds((prev) => (prev[item.id] ? prev : { ...prev, [item.id]: true }))
                               }
-                              className="w-full h-full object-cover block transition-transform duration-200 ease-out group-hover:scale-[1.025]"
+                              className={
+                                cat === 'photo'
+                                  ? 'w-full h-full object-contain object-center block transition-transform duration-200 ease-out group-hover:scale-[1.02]'
+                                  : 'w-full h-full object-cover object-top block transition-transform duration-200 ease-out group-hover:scale-[1.03]'
+                              }
                             />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center text-[var(--k-ink-muted)]">
@@ -610,24 +604,24 @@ export const MediaHubView: React.FC<MediaHubViewProps> = ({
 
                           {cat === 'video' && !item.mediaPath ? (
                             <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                              <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-black/74 text-white border border-white/25">
+                              <span className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-black/72 text-white shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
                                 <Play weight="fill" className="w-4 h-4 ml-0.5" />
                               </span>
                             </span>
                           ) : null}
 
                           {/* Subtle hover scrim */}
-                          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-150" />
+                          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/72 via-black/15 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-160" />
 
                           {/* Top-left subtle badge for pinned or link source */}
-                          <div className="absolute top-2 left-2 flex items-center gap-1">
+                          <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
                             {item.isPinned ? (
-                              <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-black/72 text-[var(--k-accent)]">
+                              <span className="inline-flex items-center justify-center w-6.5 h-6.5 rounded-[9px] bg-black/65 backdrop-blur-xs text-[var(--k-accent)] shadow-xs">
                                 <PushPin weight="fill" className="w-3 h-3" />
                               </span>
                             ) : null}
                             {cat === 'link_visual' && item.domain ? (
-                              <span className="inline-flex items-center gap-1 h-5.5 px-2 rounded-md bg-black/72 text-[10.5px] font-medium text-white/90 max-w-[140px] truncate">
+                              <span className="inline-flex items-center gap-1 h-6 px-2.5 rounded-full bg-black/65 backdrop-blur-xs text-[10.5px] font-medium text-white/92 max-w-[144px] truncate shadow-xs">
                                 <GlobeSimple className="w-3 h-3 shrink-0" />
                                 <span className="truncate">{item.domain}</span>
                               </span>
@@ -635,8 +629,8 @@ export const MediaHubView: React.FC<MediaHubViewProps> = ({
                           </div>
 
                           {/* Bottom hover controls: color swatches + Copy / Zoom / Open Note */}
-                          <div className="absolute inset-x-2.5 bottom-2.5 flex items-center justify-between gap-2 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto transition-opacity duration-150">
-                            <div className="flex items-center gap-1">
+                          <div className="absolute inset-x-3 bottom-3 flex items-center justify-between gap-2 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto transition-opacity duration-160">
+                            <div className="flex items-center gap-1.5">
                               {swatches.map((hex) => (
                                 <button
                                   key={hex}
@@ -647,13 +641,13 @@ export const MediaHubView: React.FC<MediaHubViewProps> = ({
                                     void window.kapsula.copyText(hex);
                                     toast.success(t('ui.quickLook.colorCopied', { hex }));
                                   }}
-                                  className="k-interactive w-4 h-4 rounded-full border border-white/50 shadow-xs cursor-pointer"
+                                  className="k-interactive w-4 h-4 rounded-full shadow-[0_2px_6px_rgba(0,0,0,0.45),inset_0_0_0_1px_rgba(255,255,255,0.45)] cursor-pointer"
                                   style={{ backgroundColor: hex }}
                                 />
                               ))}
                             </div>
 
-                            <div className="flex items-center gap-1">
+                            <div className="flex items-center gap-1.5">
                               {localImg ? (
                                 <CopySlotPill
                                   label={t('cards.photoLabel')}
@@ -674,7 +668,7 @@ export const MediaHubView: React.FC<MediaHubViewProps> = ({
                                   e.stopPropagation();
                                   onOpenStudio(item);
                                 }}
-                                className="k-interactive inline-flex items-center justify-center w-6.5 h-6.5 rounded-lg border border-white/20 bg-black/65 text-white hover:bg-black/85 cursor-pointer"
+                                className="k-interactive inline-flex items-center justify-center w-6.5 h-6.5 rounded-[9px] bg-black/68 backdrop-blur-xs text-white hover:bg-black/88 shadow-xs cursor-pointer"
                               >
                                 <PencilSimple className="w-3.5 h-3.5" />
                               </button>
@@ -686,7 +680,7 @@ export const MediaHubView: React.FC<MediaHubViewProps> = ({
                                   e.stopPropagation();
                                   onOpenLightbox(item);
                                 }}
-                                className="k-interactive inline-flex items-center justify-center w-6.5 h-6.5 rounded-lg border border-white/20 bg-black/65 text-white hover:bg-black/85 cursor-pointer"
+                                className="k-interactive inline-flex items-center justify-center w-6.5 h-6.5 rounded-[9px] bg-black/68 backdrop-blur-xs text-white hover:bg-black/88 shadow-xs cursor-pointer"
                               >
                                 <ArrowsOutSimple className="w-3.5 h-3.5" />
                               </button>
@@ -698,15 +692,15 @@ export const MediaHubView: React.FC<MediaHubViewProps> = ({
                       {/* Compact visual caption footer */}
                       <div
                         onClick={() => onOpenStudio(item)}
-                        className="px-3 py-2.5 flex items-center justify-between gap-2 cursor-pointer hover:bg-[var(--k-bg-surface-2)]/45 transition-colors"
+                        className="px-3.5 py-3 flex items-center justify-between gap-2 cursor-pointer"
                       >
                         <div className="min-w-0 flex-1">
-                          <div className="text-[12.5px] font-medium text-[var(--k-ink-primary)] truncate">
+                          <div className="text-[13px] font-medium text-[var(--k-ink-primary)] truncate">
                             {cleanTitle}
                           </div>
-                          <div className="flex items-center gap-1.5 mt-0.5 text-[10.5px] text-[var(--k-ink-muted)]">
+                          <div className="flex items-center gap-2 mt-0.5 text-[11px] text-[var(--k-ink-muted)]">
                             {orbit ? (
-                              <span className="inline-flex items-center gap-1 truncate max-w-[110px]">
+                              <span className="inline-flex items-center gap-1.5 truncate max-w-[120px]">
                                 <span
                                   className="w-1.5 h-1.5 rounded-full shrink-0"
                                   style={{ backgroundColor: orbit.color }}
@@ -720,7 +714,7 @@ export const MediaHubView: React.FC<MediaHubViewProps> = ({
                           </div>
                         </div>
                       </div>
-                    </motion.article>
+                    </article>
                   </ContextMenuSurface>
                 );
               })}
@@ -729,15 +723,15 @@ export const MediaHubView: React.FC<MediaHubViewProps> = ({
 
           {/* Dedicated Audio & Voice Shelf (so audio memos have real waveform players instead of empty image tiles) */}
           {audioItems.length > 0 ? (
-            <section data-testid="media-audio-section" className="space-y-2.5">
+            <section data-testid="media-audio-section" className="space-y-3">
               {filter === 'all' ? (
-                <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
+                <div className="flex items-center gap-2 text-[11.5px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)] px-0.5">
                   <Microphone className="w-3.5 h-3.5 text-[var(--k-accent)]" />
-                  <span>{t('media.audioHeader', { count: audioItems.length })}</span>
+                  <span className="k-tabular">{t('media.audioHeader', { count: audioItems.length })}</span>
                 </div>
               ) : null}
 
-              <div className="grid grid-cols-1 @[700px]:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 @[700px]:grid-cols-2 gap-3.5">
                 {audioItems.map((item) => {
                   const mediaUrl = getMediaUrl(item.mediaPath);
                   const orbit = item.orbit ? orbitMap.get(item.orbit) : undefined;
@@ -752,11 +746,11 @@ export const MediaHubView: React.FC<MediaHubViewProps> = ({
                       <div
                         data-testid={`media-audio-card-${item.id}`}
                         onClick={() => onOpenStudio(item)}
-                        className="k-card-surface rounded-[16px] p-3.5 flex flex-col gap-2.5 cursor-pointer hover:border-[var(--k-border-strong)] transition-colors"
+                        className="k-card-surface p-4 flex flex-col gap-3 cursor-pointer"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[var(--k-accent-soft)] text-[var(--k-accent)] shrink-0">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="k-well inline-flex items-center justify-center w-8 h-8 rounded-[11px] text-[var(--k-accent)] shrink-0">
                               <Microphone weight="duotone" className="w-4 h-4" />
                             </span>
                             <span className="text-[13.5px] font-semibold text-[var(--k-ink-primary)] truncate">
@@ -787,7 +781,7 @@ export const MediaHubView: React.FC<MediaHubViewProps> = ({
                               data-testid={`media-audio-transcribe-btn-${item.id}`}
                               disabled={isTranscribing}
                               onClick={(e) => void handleTranscribeAudio(e, item)}
-                              className={`k-interactive inline-flex items-center gap-1.5 h-7.5 px-3 rounded-full border border-[var(--k-accent)]/35 bg-[var(--k-accent-soft)] text-[12px] font-medium text-[var(--k-accent)] hover:bg-[var(--k-accent)] hover:text-[var(--k-ink-on-accent)] cursor-pointer disabled:opacity-65 ${
+                              className={`k-pill-raised inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[12px] font-medium text-[var(--k-accent)] cursor-pointer disabled:opacity-65 ${
                                 isTranscribing ? 'k-beautify-shimmer' : ''
                               }`}
                             >

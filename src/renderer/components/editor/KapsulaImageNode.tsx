@@ -301,7 +301,7 @@ const KapsulaImageView: React.FC<NodeViewProps> = ({
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={handleDelete}
-                className="k-interactive inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[11.5px] text-[var(--k-danger)] hover:bg-[var(--k-danger-soft)] cursor-pointer"
+                className="k-interactive inline-flex items-center gap-1 h-7 px-3 rounded-[10px] bg-[var(--k-danger-soft)] text-[11.5px] font-medium text-[var(--k-danger)] hover:brightness-110 cursor-pointer"
               >
                 <Trash className="w-3.5 h-3.5" />
                 {t('editor.deleteBlock')}

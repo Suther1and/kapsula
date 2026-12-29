@@ -40,7 +40,7 @@ export const DocumentCard: React.FC<DocumentCardProps> = React.memo(({ item, com
               e.stopPropagation();
               void window.kapsula.openMediaFile(item.mediaPath!);
             }}
-            className="k-interactive h-7 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[12px] font-medium cursor-pointer shrink-0"
+            className="k-interactive h-8 px-3 rounded-[10px] bg-[var(--k-bg-surface-2)] text-[12px] font-medium cursor-pointer shrink-0"
           >
             {t('common.open')}
           </button>
@@ -52,7 +52,7 @@ export const DocumentCard: React.FC<DocumentCardProps> = React.memo(({ item, com
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex items-start gap-2.5">
-        <div className="w-9 h-10 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] flex flex-col items-center justify-center shrink-0">
+        <div className="w-9 h-10 rounded-lg bg-[var(--k-bg-surface-2)] flex flex-col items-center justify-center shrink-0">
           <FileText weight="duotone" className="w-4 h-4 text-[var(--k-accent)]" />
           <span className="k-mono text-[8.5px] font-bold text-[var(--k-ink-muted)] leading-none mt-0.5">
             {ext}
@@ -83,7 +83,7 @@ export const DocumentCard: React.FC<DocumentCardProps> = React.memo(({ item, com
               void window.kapsula.revealMediaFile(item.mediaPath!);
             }}
             aria-label={t('cards.showInFolder')}
-            className="k-interactive inline-flex items-center justify-center w-7 h-7 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
+            className="k-interactive inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
           >
             <FolderOpen className="w-3.5 h-3.5" />
           </button>
@@ -93,7 +93,7 @@ export const DocumentCard: React.FC<DocumentCardProps> = React.memo(({ item, com
               e.stopPropagation();
               void window.kapsula.openMediaFile(item.mediaPath!);
             }}
-            className="k-interactive h-7 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[12px] font-medium text-[var(--k-ink-primary)] hover:border-[var(--k-accent)] cursor-pointer"
+            className="k-interactive h-8 px-3 rounded-[10px] bg-[var(--k-bg-surface-2)] text-[12px] font-medium text-[var(--k-ink-primary)] hover:border-[var(--k-accent)] cursor-pointer"
           >
             {t('cards.openFile')}
           </button>

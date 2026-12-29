@@ -122,23 +122,38 @@ export const ShareTargetSheet: React.FC<ShareTargetSheetProps> = ({
         isExpanded={isExpanded}
         hingeRightOffsetPx={hingeRightOffsetPx}
         onClose={onClose}
+        footer={
+          <div className="px-4 pt-1 pb-4">
+            <button
+              type="submit"
+              form="k-share-target-form"
+              data-testid="share-target-confirm"
+              disabled={saving}
+              className="k-cta-primary w-full h-12 text-[15px] font-bold inline-flex items-center justify-center gap-2"
+            >
+              <ShareNetwork weight="bold" className="w-4 h-4" />
+              {t('capture.saveToKapsula')}
+            </button>
+          </div>
+        }
       >
         <form
+          id="k-share-target-form"
           data-testid="share-target-sheet"
           onSubmit={(e) => void handleSave(e)}
-          className="p-4 space-y-3.5"
+          className="px-4 pt-2 pb-3 space-y-3"
         >
           {(share?.truncatedCount ?? 0) > 0 ? (
-            <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-[var(--k-danger-soft)] border border-[var(--k-danger)]/30 text-[12px] text-[var(--k-danger)]">
+            <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-[16px] bg-[var(--k-danger-soft)] text-[12.5px] text-[var(--k-danger)]">
               <WarningCircle className="w-4 h-4 shrink-0" />
               <span>{t('share.truncatedFiles', { count: share?.truncatedCount ?? 0 })}</span>
             </div>
           ) : null}
 
           {url ? (
-            <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-[var(--k-accent-soft)] border border-[var(--k-border-focus)]">
-              <Globe className="w-4 h-4 text-[var(--k-accent)] shrink-0" />
-              <span className="text-[12.5px] text-[var(--k-ink-primary)] truncate">{url}</span>
+            <div className="flex items-center gap-2.5 px-3.5 py-3 rounded-[16px] bg-[color-mix(in_srgb,var(--well)_65%,transparent)]">
+              <Globe className="w-4 h-4 text-[var(--accent)] shrink-0" />
+              <span className="text-[13px] text-[var(--ink)] truncate">{url}</span>
             </div>
           ) : null}
 
@@ -147,7 +162,7 @@ export const ShareTargetSheet: React.FC<ShareTargetSheetProps> = ({
               {files.map((f, idx) => (
                 <div
                   key={`${f.name}-${idx}`}
-                  className="flex items-center gap-2.5 px-3 py-2 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)]"
+                  className="flex items-center gap-3 px-3 py-2.5 rounded-[16px] bg-[color-mix(in_srgb,var(--well)_54%,transparent)]"
                 >
                   {f.mime.startsWith('image/') && (f.stagedPath || f.base64) ? (
                     <img
@@ -157,18 +172,18 @@ export const ShareTargetSheet: React.FC<ShareTargetSheetProps> = ({
                           : `data:${f.mime};base64,${f.base64 ?? ''}`
                       }
                       alt={f.name}
-                      className="w-11 h-11 rounded-xl object-cover shrink-0"
+                      className="w-11 h-11 rounded-[12px] object-cover shrink-0"
                     />
                   ) : (
-                    <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[var(--k-bg-surface-1)] shrink-0">
-                      <Paperclip className="w-5 h-5 text-[var(--k-accent)]" />
+                    <span className="inline-flex items-center justify-center w-11 h-11 rounded-[12px] bg-[var(--k-bg-surface-1)] shrink-0">
+                      <Paperclip className="w-5 h-5 text-[var(--accent)]" />
                     </span>
                   )}
                   <div className="min-w-0 flex-1">
-                    <div className="text-[13px] font-medium text-[var(--k-ink-primary)] truncate">
+                    <div className="text-[14px] font-medium text-[var(--ink)] truncate">
                       {f.name}
                     </div>
-                    <div className="text-[11.5px] text-[var(--k-ink-muted)]">
+                    <div className="text-[12px] text-[var(--ink-3)] k-tabular">
                       {formatFileSize(f.size)}
                     </div>
                   </div>
@@ -182,7 +197,7 @@ export const ShareTargetSheet: React.FC<ShareTargetSheetProps> = ({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder={t('share.titlePlaceholder')}
-            className="w-full h-11 px-3.5 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] outline-none text-[14px] font-medium text-[var(--k-ink-primary)]"
+            className="k-well w-full h-12 px-4 rounded-2xl outline-none text-[16px] font-medium text-[var(--ink)] placeholder:text-[var(--ink-3)]"
           />
 
           <textarea
@@ -190,16 +205,17 @@ export const ShareTargetSheet: React.FC<ShareTargetSheetProps> = ({
             value={body}
             onChange={(e) => setBody(e.target.value)}
             placeholder={t('share.bodyPlaceholder')}
-            className="w-full p-3.5 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] outline-none text-[14px] text-[var(--k-ink-primary)] resize-none"
+            className="k-well w-full px-4 py-3 rounded-2xl outline-none text-[16px] leading-relaxed text-[var(--ink)] placeholder:text-[var(--ink-3)] resize-none"
           />
 
           <div className="grid grid-cols-2 gap-2">
             <PickerTriggerChip
+              className="k-m-picker"
               colorDot={selectedOrbit?.color}
               icon={
                 <FolderSimple
                   className="w-4 h-4 shrink-0"
-                  style={{ color: selectedOrbit?.color || 'var(--k-accent)' }}
+                  style={{ color: selectedOrbit?.color || 'var(--ink-2)' }}
                 />
               }
               label={selectedOrbit?.name || t('common.noOrbit')}
@@ -207,11 +223,12 @@ export const ShareTargetSheet: React.FC<ShareTargetSheetProps> = ({
               onClick={() => setOrbitPickerOpen(true)}
             />
             <PickerTriggerChip
+              className="k-m-picker"
               colorDot={selectedBoard?.color}
               icon={
                 <Swatches
                   className="w-4 h-4 shrink-0"
-                  style={{ color: selectedBoard?.color || 'var(--k-emerald)' }}
+                  style={{ color: selectedBoard?.color || 'var(--ink-2)' }}
                 />
               }
               label={selectedBoard?.name || t('common.noBoard')}
@@ -219,16 +236,6 @@ export const ShareTargetSheet: React.FC<ShareTargetSheetProps> = ({
               onClick={() => setBoardPickerOpen(true)}
             />
           </div>
-
-          <button
-            type="submit"
-            data-testid="share-target-confirm"
-            disabled={saving}
-            className="k-tap w-full h-12 rounded-2xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[14.5px] font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50"
-          >
-            <ShareNetwork weight="bold" className="w-4 h-4" />
-            {t('capture.saveToKapsula')}
-          </button>
         </form>
       </BottomSheet>
 

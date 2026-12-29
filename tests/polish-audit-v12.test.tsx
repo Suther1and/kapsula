@@ -340,7 +340,7 @@ describe('Kapsula Polish Audit v1.2 — Block Context Menu, Keyboard Deletion, T
 
   it('StudioWorkspace keeps feed-select-toggle-btn shrink-0 outside the inner horizontal chip scroll container', () => {
     const src = fs.readFileSync(
-      path.resolve(process.cwd(), 'src/renderer/surfaces/StudioWorkspace.tsx'),
+      path.resolve(process.cwd(), 'src/renderer/components/studio/shell/FeedToolbar.tsx'),
       'utf8'
     );
     const scrollIdx = src.indexOf('data-testid="feed-quick-filters-scroll"');
@@ -348,7 +348,7 @@ describe('Kapsula Polish Audit v1.2 — Block Context Menu, Keyboard Deletion, T
     expect(scrollIdx).toBeGreaterThan(-1);
     expect(toggleIdx).toBeGreaterThan(scrollIdx);
     const between = src.slice(scrollIdx, toggleIdx);
-    expect(between).toContain('{renderQuickFilterChips()}');
+    expect(between).toContain('{quickFilterChips}');
     expect(between).toContain('</div>');
   });
 

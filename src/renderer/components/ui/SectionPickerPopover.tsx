@@ -146,11 +146,7 @@ export const SectionPickerPopover: React.FC<SectionPickerPopoverProps> = ({
           type="button"
           data-testid={testId}
           title={t('cards.sectionChipTitle', { name: selectedOrbit.name })}
-          style={{
-            backgroundColor: `color-mix(in srgb, ${selectedOrbit.color} 13%, transparent)`,
-            borderColor: `color-mix(in srgb, ${selectedOrbit.color} 28%, transparent)`,
-          }}
-          className="k-interactive k-focus-ring inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[7px] border text-[12px] font-medium text-[var(--k-ink-primary)] hover:brightness-105 cursor-pointer min-w-0 max-w-[200px]"
+          className="k-interactive k-focus-ring inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[11px] text-[13px] font-medium text-[var(--ink-2)] hover:bg-[var(--k-bg-surface-3)] cursor-pointer min-w-0 max-w-[200px]"
         >
           <SectionIcon
             name={selectedOrbit.icon}
@@ -164,7 +160,7 @@ export const SectionPickerPopover: React.FC<SectionPickerPopoverProps> = ({
           type="button"
           data-testid={testId}
           title={emptyOptionLabel}
-          className="k-interactive k-focus-ring inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[7px] border border-dashed border-[var(--k-border-strong)]/70 bg-transparent text-[12px] text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)]/70 cursor-pointer min-w-0 max-w-[180px]"
+          className="k-interactive k-focus-ring inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[11px] bg-transparent text-[12px] text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)]/70 cursor-pointer min-w-0 max-w-[180px]"
         >
           <EmptyKindIcon className="w-3.5 h-3.5 shrink-0 opacity-75" />
           <span className="truncate">{emptyOptionLabel}</span>

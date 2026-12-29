@@ -1,3 +1,5 @@
+import { SLIDE_SONA, SPRING_SONA } from '../motion-primitives/sona';
+import { SectionIcon } from './SectionIcon';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Highlight, HighlightItem } from '@animate-ui/react/primitives/effects/highlight';
@@ -88,7 +90,7 @@ const HighlightedText: React.FC<{ text: string; query: string }> = ({ text, quer
         seg.hit ? (
           <mark
             key={i}
-            className="bg-[var(--k-accent-soft)] text-[var(--k-accent)] rounded-[3px] px-[1.5px] font-semibold"
+            className="bg-[var(--k-accent-soft)] text-[var(--k-accent)] font-medium rounded px-0.5"
           >
             {seg.text}
           </mark>
@@ -310,34 +312,29 @@ export const GlobalSearchPopover: React.FC<GlobalSearchPopoverProps> = ({
   const activeEntryId = entries[activeIdx]?.id ?? null;
 
   return (
-    <div className="pointer-events-none absolute top-[calc(100%+6px)] left-1/2 -translate-x-1/2 w-[max(100%,420px)] max-w-[calc(100vw-32px)] z-[110]">
+    <div className="pointer-events-none absolute top-[calc(100%+10px)] left-1/2 -translate-x-1/2 w-[min(540px,calc(100cqw-32px))] z-[110]">
       <AnimatePresence>
         {open ? (
           <motion.div
             key="global-search-popover"
             data-testid="global-search-popover"
+            role="dialog"
+            aria-label={t('workspace.searchPlaceholder')}
             initial={
               prefersReduced
                 ? { opacity: 0 }
                 : { opacity: 0, y: -5 }
             }
-            animate={
-              prefersReduced
-                ? { opacity: 1 }
-                : { opacity: 1, y: 0 }
-            }
-            exit={
-              prefersReduced
-                ? { opacity: 0 }
-                : { opacity: 0, y: -3 }
-            }
-            transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+            animate={{ opacity: 1, y: 0, pointerEvents: 'auto' }}
+            exit={{ opacity: 0, y: prefersReduced ? 0 : -5, pointerEvents: 'none' }}
+            transition={SLIDE_SONA}
             onMouseDown={(e) => e.preventDefault()}
-            className="k-popover-card pointer-events-auto overflow-hidden"
+            style={{ background: 'var(--k-bg-elevated)' }}
+            className="k-popover-card pointer-events-auto overflow-hidden border border-[var(--k-border-strong)] shadow-[var(--k-shadow-sheet)]"
           >
-            <div ref={listRef} className="max-h-[400px] overflow-y-auto p-1.5">
+            <div ref={listRef} className="max-h-[min(480px,calc(100vh-120px))] overflow-y-auto p-2">
               {entries.length === 0 ? (
-                <div className="py-8 text-center text-[12.5px] text-[var(--k-ink-muted)]">
+                <div className="py-8 text-center text-[13px] text-[var(--k-ink-muted)]">
                   {t('ui.searchPop.nothingFound', { query: q })}
                 </div>
               ) : (
@@ -352,12 +349,12 @@ export const GlobalSearchPopover: React.FC<GlobalSearchPopoverProps> = ({
                   }}
                   hover
                   exitDelay={0}
-                  className="rounded-xl bg-[var(--k-accent-soft)]"
+                  className="rounded-xl bg-[var(--k-bg-surface-3)]"
                   containerClassName="space-y-0.5"
                   transition={
                     prefersReduced
                       ? { duration: 0 }
-                      : { type: 'spring', stiffness: 760, damping: 44, mass: 0.42 }
+                      : SPRING_SONA
                   }
                 >
                   {entries.map((entry, idx) => {
@@ -385,9 +382,9 @@ export const GlobalSearchPopover: React.FC<GlobalSearchPopoverProps> = ({
                               onClose();
                               onOpenItem(it);
                             }}
-                            className="relative z-10 w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left text-[var(--k-ink-primary)] cursor-pointer"
+                            className="relative z-10 w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-[var(--k-ink-primary)] cursor-pointer"
                           >
-                            <span className="w-7 h-7 rounded-lg bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] flex items-center justify-center shrink-0 overflow-hidden">
+                            <span className="w-7 h-7 rounded-lg bg-[var(--well)] flex items-center justify-center shrink-0 overflow-hidden">
                               {thumb ? (
                                 <img src={thumb} alt="" className="w-full h-full object-cover" />
                               ) : (
@@ -395,25 +392,22 @@ export const GlobalSearchPopover: React.FC<GlobalSearchPopoverProps> = ({
                               )}
                             </span>
                             <div className="min-w-0 flex-1">
-                              <div className="text-[13px] font-medium truncate">
+                              <div className="text-[14px] font-semibold line-clamp-2 [overflow-wrap:anywhere]">
                                 <HighlightedText text={title} query={q} />
                               </div>
-                              {sub ? (
-                                <div className="text-[11.5px] text-[var(--k-ink-muted)] truncate">
+                              {sub && sub !== title ? (
+                                <div className="text-[12px] text-[var(--k-ink-secondary)] truncate">
                                   <HighlightedText text={sub} query={q} />
                                 </div>
                               ) : null}
                             </div>
-                            {orbit ? (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--k-bg-surface-2)] text-[10.5px] text-[var(--k-ink-secondary)] shrink-0 max-w-[96px] truncate">
-                                <span
-                                  className="w-1.5 h-1.5 rounded-full shrink-0"
-                                  style={{ backgroundColor: orbit.color }}
-                                />
+                            {orbit && orbit.name.toLocaleLowerCase() !== q.toLocaleLowerCase() ? (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--k-bg-surface-2)] text-[11px] text-[var(--k-ink-secondary)] shrink-0 max-w-[96px] truncate">
+                                <SectionIcon name={orbit.icon} color={orbit.color} className="size-3 shrink-0" />
                                 <span className="truncate">{orbit.name}</span>
                               </span>
                             ) : null}
-                            <span className="k-mono text-[10.5px] text-[var(--k-ink-muted)] shrink-0">
+                            <span className="k-mono text-[11px] text-[var(--k-ink-muted)] shrink-0">
                               {formatDateCompact(it.contentUpdatedAt || it.createdAt, locale)}
                             </span>
                           </button>
@@ -432,14 +426,14 @@ export const GlobalSearchPopover: React.FC<GlobalSearchPopoverProps> = ({
                               onClose();
                               onOpenEvent(ev);
                             }}
-                            className="relative z-10 w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left text-[var(--k-ink-primary)] cursor-pointer"
+                            className="relative z-10 w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-[var(--k-ink-primary)] cursor-pointer"
                           >
-                            <span className="w-7 h-7 rounded-lg bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] flex items-center justify-center shrink-0">
+                            <span className="w-7 h-7 rounded-lg bg-[var(--well)] flex items-center justify-center shrink-0">
                               <CalendarBlank className="w-4 h-4" style={{ color: ev.color }} />
                             </span>
                             <div className="min-w-0 flex-1">
-                              <div className="text-[13px] font-medium truncate">{ev.title}</div>
-                              <div className="text-[11.5px] text-[var(--k-ink-muted)] truncate">
+                              <div className="text-[14px] font-semibold line-clamp-2 [overflow-wrap:anywhere]">{ev.title}</div>
+                              <div className="text-[12px] text-[var(--k-ink-secondary)] truncate">
                                 {t('ui.searchPop.eventPrefix')}{' '}
                                 {new Date(ev.startAt).toLocaleDateString(dateLocale, {
                                   day: 'numeric',
@@ -469,18 +463,22 @@ export const GlobalSearchPopover: React.FC<GlobalSearchPopoverProps> = ({
                             type="button"
                             onMouseEnter={() => setActiveIdx(idx)}
                             onClick={() => onToggleTask(taskItem)}
-                            className="relative z-10 w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left text-[var(--k-ink-primary)] cursor-pointer"
+                            className="relative z-10 w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-[var(--k-ink-primary)] cursor-pointer"
                           >
-                            <span className="w-7 h-7 rounded-lg bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] flex items-center justify-center shrink-0">
+                            <span className="w-7 h-7 rounded-lg bg-[var(--well)] flex items-center justify-center shrink-0">
                               <CheckSquare className="w-4 h-4 text-[var(--k-accent)]" />
                             </span>
                             <div className="min-w-0 flex-1">
-                              <div className="text-[13px] font-medium truncate">{taskItem.text}</div>
-                              <div className="text-[11.5px] text-[var(--k-ink-muted)] truncate">
-                                {t('ui.searchPop.taskPrefix', { title: taskItem.itemTitle })}
+                              <div className="text-[14px] font-semibold line-clamp-2 [overflow-wrap:anywhere]">
+                                <HighlightedText text={taskItem.text} query={q} />
                               </div>
+                              {taskItem.itemTitle !== taskItem.text ? (
+                                <div className="text-[12px] text-[var(--k-ink-secondary)] truncate">
+                                  {t('ui.searchPop.taskPrefix', { title: taskItem.itemTitle })}
+                                </div>
+                              ) : null}
                             </div>
-                            <span className="text-[10.5px] text-[var(--k-ink-muted)] shrink-0">
+                            <span className="text-[11px] text-[var(--k-ink-muted)] shrink-0">
                               {t('ui.searchPop.checkTask')}
                             </span>
                           </button>
@@ -503,9 +501,9 @@ export const GlobalSearchPopover: React.FC<GlobalSearchPopoverProps> = ({
                           <span className="w-6 h-6 rounded-md bg-[var(--k-bg-surface-2)] flex items-center justify-center shrink-0">
                             {cmd.icon}
                           </span>
-                          <span className="text-[12.5px] font-medium flex-1 truncate">{cmd.label}</span>
+                          <span className="text-[13px] font-medium flex-1 truncate">{cmd.label}</span>
                           {cmd.hint ? (
-                            <span className="k-mono text-[10.5px] text-[var(--k-ink-muted)] px-1.5 py-0.5 rounded bg-[var(--k-bg-surface-2)]">
+                            <span className="k-mono text-[11px] text-[var(--k-ink-muted)] px-1.5 py-0.5 rounded bg-[var(--k-bg-surface-2)]">
                               {cmd.hint}
                             </span>
                           ) : null}
@@ -516,9 +514,8 @@ export const GlobalSearchPopover: React.FC<GlobalSearchPopoverProps> = ({
                 </Highlight>
               )}
             </div>
-            <div className="px-3 py-1.5 border-t border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/50 flex items-center justify-between text-[11px] text-[var(--k-ink-muted)]">
+            <div className="px-3 py-1.5 border-t border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] flex items-center justify-between text-[11px] text-[var(--k-ink-muted)]">
               <span>{t('ui.searchPop.footerKeys')}</span>
-              <span>{t('ui.searchPop.footerBrand')}</span>
             </div>
           </motion.div>
         ) : null}

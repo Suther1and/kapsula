@@ -1,3 +1,4 @@
+import { SPRING_SONA, QUICK_SONA, SLIDE_SONA } from '../components/motion-primitives/sona';
 import React, {
   Suspense,
   lazy,
@@ -10,36 +11,21 @@ import React, {
 } from 'react';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
-import NumberFlow from '@number-flow/react';
 import { toast } from 'sonner';
 import {
   Archive,
   ArrowCounterClockwise,
-  ArrowDown,
-  ArrowsClockwise,
-  ArrowUp,
-  Check,
   ClipboardText,
-  CloudSlash,
-  CloudWarning,
-  EyeSlash,
   FunnelSimple,
-  GridFour,
   Info,
   ListBullets,
   LockKey,
-  Minus,
   NotePencil,
   PencilSimple,
   Plus,
-  PushPin,
   Sparkle,
-  Square,
-  SquaresFour,
   Stack,
-  Swatches,
   Trash,
-  X,
 } from '@phosphor-icons/react';
 import { extractInlineMediaFilenames, type SyncStatus } from '@shared/sync-contract';
 import type {
@@ -67,11 +53,7 @@ import { formatShortcutCompact, isMacPlatform } from '@shared/shortcuts';
 import { parseMarkdownTasks, toggleMarkdownTaskInBody } from '@shared/task-helpers';
 import { getDnaHumanLabel } from '../lib/format';
 import { playTactileTick } from '../lib/tactileSound';
-import { KapsulaEmblem } from '../components/ui/KapsulaEmblem';
-import { GlobalSearchPopover } from '../components/ui/GlobalSearchPopover';
 import { PopoverSurface } from '../components/ui/PopoverSurface';
-import { SelectMenu } from '../components/ui/SelectMenu';
-import { TooltipHint } from '../components/ui/TooltipHint';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { getSectionIconLabels, SectionIcon } from '../components/ui/SectionIcon';
 import {
@@ -81,26 +63,6 @@ import {
 import { ModalDialog } from '../components/ui/ModalDialog';
 import { OmniComposer } from '../components/studio/OmniComposer';
 import { MemoryCardRouter } from '../components/cards/MemoryCardRouter';
-import { GlowEffect } from '../components/motion-primitives/glow-effect';
-import { ArchiveIcon } from '../components/icons/archive';
-import { CalendarCheck2Icon } from '../components/icons/calendar-check-2';
-import { CalendarDaysIcon } from '../components/icons/calendar-days';
-import { CloudSyncIcon } from '../components/icons/cloud-sync';
-import { DeleteIcon } from '../components/icons/delete';
-import { FileTextIcon } from '../components/icons/file-text';
-import { GalleryThumbnailsIcon } from '../components/icons/gallery-thumbnails';
-import { LayersIcon } from '../components/icons/layers';
-import { LockKeyholeIcon } from '../components/icons/lock-keyhole';
-import { LockKeyholeOpenIcon } from '../components/icons/lock-keyhole-open';
-import { MoonIcon } from '../components/icons/moon';
-import { PanelLeftCloseIcon } from '../components/icons/panel-left-close';
-import { PanelLeftOpenIcon } from '../components/icons/panel-left-open';
-import { SearchIcon } from '../components/icons/search';
-import { SettingsIcon } from '../components/icons/settings';
-import { SlidersHorizontalIcon } from '../components/icons/sliders-horizontal';
-import { SparklesIcon } from '../components/icons/sparkles';
-import { SunIcon } from '../components/icons/sun';
-import { HoverIconProvider, LiveIcon } from '../components/icons/LiveIcon';
 import type { TasksViewMode } from '../components/studio/TasksHubView';
 import type { SettingsTab } from '../components/modals/SettingsModal';
 
@@ -149,8 +111,6 @@ import {
 } from '../lib/appearance';
 import { ScopedAccentContext } from '../lib/scoped-accent';
 import {
-  HIDEABLE_NAV_SECTIONS,
-  HIDEABLE_SECTION_LABEL_KEYS,
   PRIMARY_NAV_SECTIONS,
   readHiddenNavSections,
   readPrimaryNavOrder,
@@ -163,54 +123,25 @@ import {
 } from '../lib/sidebar-prefs';
 import { formatRelativeDate, friendlyErrorMessage, stripMarkdownPreview } from '../lib/format';
 import { usePointerSortableList } from '../lib/use-pointer-sortable';
+import {
+  MASONRY_ROW_UNIT_PX,
+  MasonryCardCell,
+  type NavView,
+  type SectionEditorState,
+  type SortMode,
+} from '../components/studio/shell/WorkspaceShellControls';
+import { WorkspaceSidebar } from '../components/studio/shell/WorkspaceSidebar';
+import { WorkspaceHeader } from '../components/studio/shell/WorkspaceHeader';
+import { FeedToolbar } from '../components/studio/shell/FeedToolbar';
+import { BulkActionDock } from '../components/studio/shell/BulkActionDock';
 
 interface StudioWorkspaceProps {
   settings: SettingsState;
   onSettingsUpdated: (next: SettingsState) => void;
 }
 
-type NavView =
-  | { type: 'flow' }
-  | { type: 'notes' }
-  | { type: 'media' }
-  | { type: 'tasks' }
-  | { type: 'calendar' }
-  | { type: 'secrets' }
-  | { type: 'archive' }
-  | { type: 'trash' }
-  | { type: 'orbit'; orbitId: string }
-  | { type: 'board'; boardId: string };
-
-type SortMode =
-  | 'flow'
-  | 'created_desc'
-  | 'created_asc'
-  | 'updated_desc'
-  | 'title_asc'
-  | 'media_first';
 type QuickDnaFilter = 'all' | 'link' | 'note' | 'task' | 'voice';
 type SecretKindFilter = 'all' | 'bank_card' | 'password' | 'api_key' | 'note';
-
-interface SectionEditorState {
-  kind: 'orbit' | 'board';
-  mode: 'create' | 'edit';
-  id?: string;
-  name: string;
-  description: string;
-  color: string;
-  icon: string;
-}
-
-function hasDragType(e: React.DragEvent, type: string): boolean {
-  return Array.from(e.dataTransfer?.types ?? []).includes(type);
-}
-
-function isSameNav(a: NavView, b: NavView): boolean {
-  if (a.type !== b.type) return false;
-  if (a.type === 'orbit' && b.type === 'orbit') return a.orbitId === b.orbitId;
-  if (a.type === 'board' && b.type === 'board') return a.boardId === b.boardId;
-  return true;
-}
 
 function getChronologyTime(item: VaultItem): number {
   return item.createdAt;
@@ -303,63 +234,8 @@ function applyOptimisticTaskToItem(
   };
 }
 
-const MASONRY_ROW_UNIT_PX = 4;
 const FEED_PAGE_SIZE = 80;
 const SERVER_ITEM_PAGE = 2000;
-
-const masonryMeasureCallbacks = new WeakMap<Element, () => void>();
-let sharedMasonryObserver: ResizeObserver | null = null;
-function getSharedMasonryObserver(): ResizeObserver | null {
-  if (sharedMasonryObserver) return sharedMasonryObserver;
-  if (typeof ResizeObserver === 'undefined') return null;
-  sharedMasonryObserver = new ResizeObserver((entries) => {
-    for (const entry of entries) {
-      masonryMeasureCallbacks.get(entry.target)?.();
-    }
-  });
-  return sharedMasonryObserver;
-}
-
-interface MasonryCardCellProps {
-  children: React.ReactNode;
-}
-
-const MasonryCardCell: React.FC<MasonryCardCellProps> = React.memo(({ children }) => {
-  const outerRef = useRef<HTMLDivElement | null>(null);
-  const innerRef = useRef<HTMLDivElement | null>(null);
-  const [rowSpan, setRowSpan] = useState<number>(36);
-
-  useLayoutEffect(() => {
-    const inner = innerRef.current;
-    if (!inner) return;
-    const measure = () => {
-      const h = Math.ceil(inner.getBoundingClientRect().height);
-      const next = Math.max(1, Math.ceil(h / MASONRY_ROW_UNIT_PX));
-      setRowSpan((prev) => (prev === next ? prev : next));
-    };
-    measure();
-    const ro = getSharedMasonryObserver();
-    if (!ro) return;
-    masonryMeasureCallbacks.set(inner, measure);
-    ro.observe(inner);
-    return () => {
-      masonryMeasureCallbacks.delete(inner);
-      ro.unobserve(inner);
-    };
-  }, []);
-
-  return (
-    <div
-      ref={outerRef}
-      style={{ gridRowEnd: `span ${rowSpan}` }}
-      className="min-w-0"
-    >
-      <div ref={innerRef} style={{ paddingBottom: 'var(--k-grid-gap)' }}>
-        {children}
-      </div>
-    </div>
-  );
-});
 
 function extractTaskLinesSignature(body: string | null | undefined): string {
   if (!body || !body.includes('[') || !body.includes(']')) return '';
@@ -433,315 +309,12 @@ function mergeVaultItemPreservingFull(prev: VaultItem, incoming: VaultItem): Vau
   };
 }
 
-const SidebarSettingsButton: React.FC<{
-  sidebarRail: boolean;
-  label: string;
-  onClick: () => void;
-}> = React.memo(({ sidebarRail, label, onClick }) => {
-  const [hovered, setHovered] = useState(false);
-  return (
-    <TooltipHint label={label} disabled={!sidebarRail} side="right">
-      <button
-        type="button"
-        data-testid="open-settings-btn"
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-        onClick={onClick}
-        className={`k-interactive flex items-center overflow-hidden ${
-          sidebarRail ? 'w-full px-[8px]' : 'flex-1 pl-[7px] pr-[6px] min-w-0'
-        } h-8 rounded-[8px] text-[12.5px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer`}
-      >
-        <HoverIconProvider hovered={hovered}>
-          <span
-            className={`shrink-0 flex items-center justify-center ${
-              sidebarRail ? 'w-[30px] h-[30px]' : 'w-[22px] h-[22px]'
-            }`}
-          >
-            <LiveIcon icon={SettingsIcon} size={16} />
-          </span>
-          {!sidebarRail ? <span className="ml-1.5 truncate">{label}</span> : null}
-        </HoverIconProvider>
-      </button>
-    </TooltipHint>
-  );
-});
-
-const SidebarCustomizePopoverButton: React.FC<{
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  hiddenNavSections: HideableNavSection[];
-  hiddenNavSet: Set<HideableNavSection>;
-  isDefaultPrimaryNavOrder: boolean;
-  onShowAll: () => void;
-  onToggleSection: (sec: HideableNavSection) => void;
-  onResetOrder: () => void;
-}> = React.memo(
-  ({
-    open,
-    onOpenChange,
-    hiddenNavSections,
-    hiddenNavSet,
-    isDefaultPrimaryNavOrder,
-    onShowAll,
-    onToggleSection,
-    onResetOrder,
-  }) => {
-    const { t } = useI18n();
-    const [hovered, setHovered] = useState(false);
-    return (
-      <PopoverSurface
-        open={open}
-        onOpenChange={onOpenChange}
-        side="top"
-        align="start"
-        widthClass="w-[228px] !p-2"
-        trigger={
-          <button
-            type="button"
-            data-testid="customize-sidebar-btn"
-            title={t('nav.customizeSidebar')}
-            aria-label={t('nav.customizeSidebar')}
-            onMouseEnter={() => setHovered(true)}
-            onMouseLeave={() => setHovered(false)}
-            className={`k-interactive relative w-8 h-8 rounded-[8px] flex items-center justify-center cursor-pointer shrink-0 ${
-              hiddenNavSections.length > 0 || !isDefaultPrimaryNavOrder
-                ? 'text-[var(--k-accent)] bg-[var(--k-accent-soft)]/70'
-                : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)]'
-            }`}
-          >
-            <LiveIcon icon={SlidersHorizontalIcon} size={15} active={hovered} />
-          </button>
-        }
-      >
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between px-1 pb-1 border-b border-[var(--k-border-hairline)]">
-            <span className="text-[11.5px] font-semibold text-[var(--k-ink-primary)]">
-              {t('nav.customizeSidebar')}
-            </span>
-            {hiddenNavSections.length > 0 ? (
-              <button
-                type="button"
-                data-testid="customize-sidebar-show-all"
-                onClick={onShowAll}
-                className="text-[11px] font-medium text-[var(--k-accent)] hover:underline cursor-pointer"
-              >
-                {t('nav.showAllSidebar')}
-              </button>
-            ) : null}
-          </div>
-          <div className="space-y-0.5">
-            {HIDEABLE_NAV_SECTIONS.map((sec) => {
-              const visible = !hiddenNavSet.has(sec);
-              return (
-                <button
-                  key={sec}
-                  type="button"
-                  data-testid={`customize-sidebar-toggle-${sec}`}
-                  onClick={() => onToggleSection(sec)}
-                  className="k-interactive w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-[7px] text-[12px] text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer"
-                >
-                  <span>{t(HIDEABLE_SECTION_LABEL_KEYS[sec])}</span>
-                  <span
-                    className={`inline-flex items-center justify-center w-4 h-4 rounded-[5px] border ${
-                      visible
-                        ? 'bg-[var(--k-accent)] border-[var(--k-accent)] text-[var(--k-ink-on-accent)]'
-                        : 'border-[var(--k-border-strong)] bg-[var(--k-bg-surface-1)] text-transparent'
-                    }`}
-                  >
-                    <Check size={11} weight="bold" />
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <div className="pt-1 border-t border-[var(--k-border-hairline)]">
-            <button
-              type="button"
-              data-testid="customize-sidebar-reset-order"
-              disabled={isDefaultPrimaryNavOrder}
-              onClick={onResetOrder}
-              className={`k-interactive w-full flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-[7px] text-[11.5px] font-medium ${
-                isDefaultPrimaryNavOrder
-                  ? 'text-[var(--k-ink-muted)]/60 cursor-default'
-                  : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer'
-              }`}
-            >
-              <ArrowCounterClockwise size={12} />
-              <span>{t('nav.resetOrder')}</span>
-            </button>
-          </div>
-        </div>
-      </PopoverSurface>
-    );
-  }
-);
-
-const SidebarSyncButton: React.FC<{
-  syncStatus: SyncStatus | null;
-  showSyncSpinner: boolean;
-  tooltipLabel: string;
-  ariaLabel: string;
-  onClick: () => void;
-}> = React.memo(({ syncStatus, showSyncSpinner, tooltipLabel, ariaLabel, onClick }) => {
-  const [hovered, setHovered] = useState(false);
-  return (
-    <TooltipHint label={tooltipLabel}>
-      <button
-        type="button"
-        data-testid="sync-status-btn"
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-        onClick={onClick}
-        className="k-interactive relative w-8 h-8 rounded-[8px] flex items-center justify-center text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer shrink-0"
-        aria-label={ariaLabel}
-      >
-        {syncStatus?.state === 'syncing' && showSyncSpinner ? (
-          <ArrowsClockwise size={15} className="animate-spin text-[var(--k-accent)]" />
-        ) : syncStatus?.state === 'offline' ? (
-          <CloudSlash size={15} className="text-[var(--k-amber)]" />
-        ) : syncStatus?.state === 'error' ? (
-          <CloudWarning size={15} className="text-[var(--k-danger)]" />
-        ) : syncStatus?.state === 'synced' || syncStatus?.state === 'syncing' ? (
-          <LiveIcon icon={CloudSyncIcon} size={15} active={hovered} className="text-[var(--k-emerald)]" />
-        ) : (
-          <LiveIcon icon={CloudSyncIcon} size={15} active={hovered} className="opacity-75" />
-        )}
-        {syncStatus &&
-        (syncStatus.state === 'needs_passphrase_setup' ||
-          syncStatus.state === 'needs_passphrase_unlock' ||
-          syncStatus.state === 'awaiting_email_confirm' ||
-          syncStatus.state === 'error') ? (
-          <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[var(--k-accent)]" />
-        ) : null}
-      </button>
-    </TooltipHint>
-  );
-});
-
-const SidebarThemeButton: React.FC<{
-  theme: 'light' | 'dark';
-  prefersReduced: boolean;
-  tooltipLabel: string;
-  ariaLabel: string;
-  onClick: () => void;
-}> = React.memo(({ theme, prefersReduced, tooltipLabel, ariaLabel, onClick }) => {
-  const [hovered, setHovered] = useState(false);
-  return (
-    <TooltipHint label={tooltipLabel}>
-      <button
-        type="button"
-        data-testid="theme-toggle-btn"
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-        onClick={onClick}
-        className="k-interactive w-8 h-8 rounded-[8px] flex items-center justify-center text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer shrink-0"
-        aria-label={ariaLabel}
-      >
-        <AnimatePresence mode="wait" initial={false}>
-          {theme === 'light' ? (
-            <motion.span
-              key="moon"
-              initial={
-                prefersReduced
-                  ? { opacity: 0 }
-                  : { opacity: 0, transform: 'rotate(-25deg) scale(0.85)' }
-              }
-              animate={
-                prefersReduced
-                  ? { opacity: 1 }
-                  : { opacity: 1, transform: 'rotate(0deg) scale(1)' }
-              }
-              exit={
-                prefersReduced
-                  ? { opacity: 0 }
-                  : { opacity: 0, transform: 'rotate(25deg) scale(0.85)' }
-              }
-              transition={{ duration: 0.14, ease: [0.23, 1, 0.32, 1] }}
-            >
-              <LiveIcon icon={MoonIcon} size={15} active={hovered} />
-            </motion.span>
-          ) : (
-            <motion.span
-              key="sun"
-              initial={
-                prefersReduced
-                  ? { opacity: 0 }
-                  : { opacity: 0, transform: 'rotate(25deg) scale(0.85)' }
-              }
-              animate={
-                prefersReduced
-                  ? { opacity: 1 }
-                  : { opacity: 1, transform: 'rotate(0deg) scale(1)' }
-              }
-              exit={
-                prefersReduced
-                  ? { opacity: 0 }
-                  : { opacity: 0, transform: 'rotate(-25deg) scale(0.85)' }
-              }
-              transition={{ duration: 0.14, ease: [0.23, 1, 0.32, 1] }}
-            >
-              <LiveIcon icon={SunIcon} size={15} active={hovered} />
-            </motion.span>
-          )}
-        </AnimatePresence>
-      </button>
-    </TooltipHint>
-  );
-});
-
-const HeaderAssistantButton: React.FC<{
-  assistantOpen: boolean;
-  prefersReduced: boolean;
-  label: string;
-  onToggle: () => void;
-}> = React.memo(({ assistantOpen, prefersReduced, label, onToggle }) => {
-  const [hovered, setHovered] = useState(false);
-  return (
-    <div className="relative shrink-0">
-      {(hovered || assistantOpen) && !prefersReduced ? (
-        <GlowEffect
-          colors={['#d95826', '#7c3aed', '#3b82f6', '#d95826']}
-          mode="rotate"
-          blur="soft"
-          duration={4}
-          scale={1.04}
-          className="rounded-[9px] opacity-40"
-        />
-      ) : null}
-      <button
-        type="button"
-        data-testid="assistant-open-btn"
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-        onClick={onToggle}
-        className={`relative z-10 k-interactive h-7.5 px-2.5 rounded-[8px] flex items-center gap-1.5 text-[12px] font-medium border cursor-pointer ${
-          assistantOpen
-            ? 'bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] border-[var(--k-accent)]'
-            : 'bg-[var(--k-bg-surface-1)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:border-[var(--k-border-strong)] border-[var(--k-border-hairline)]'
-        }`}
-      >
-        <LiveIcon
-          icon={SparklesIcon}
-          size={14}
-          active={hovered || assistantOpen}
-          className={assistantOpen ? '' : 'text-[var(--k-accent)]'}
-        />
-        <span>{label}</span>
-      </button>
-    </div>
-  );
-});
-
 export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   settings,
   onSettingsUpdated,
 }) => {
   const { t, locale, dateLocale } = useI18n();
   const prefersReduced = useReducedMotion();
-  const [feedGridAnimRef, enableFeedGridAnim] = useAutoAnimate<HTMLDivElement>({
-    duration: prefersReduced ? 0 : 180,
-    easing: 'cubic-bezier(0.23, 1, 0.32, 1)',
-  });
   const [feedListAnimRef, enableFeedListAnim] = useAutoAnimate<HTMLDivElement>({
     duration: prefersReduced ? 0 : 170,
     easing: 'cubic-bezier(0.23, 1, 0.32, 1)',
@@ -817,7 +390,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
     } catch {
       // ignore
     }
-    return 244;
+    return 254;
   });
   const [sidebarRail, setSidebarRail] = useState<boolean>(() => {
     try {
@@ -889,7 +462,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       e.stopPropagation();
       const startX = e.clientX;
       const startRail = sidebarRail;
-      const RAIL_W = 62;
+      const RAIL_W = 64;
       const MIN_W = 192;
       const MAX_W = 340;
       // Strict hysteresis: EXPAND_THRESHOLD (164) > COLLAPSE_THRESHOLD (128) prevents oscillation flicker
@@ -1077,10 +650,12 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   const [customizeSidebarOpen, setCustomizeSidebarOpen] = useState(false);
 
   const handleOpenSettingsAppearance = useCallback(() => {
+    toast.dismiss();
     setSettingsInitialTab('appearance');
     setSettingsOpen(true);
   }, []);
   const handleOpenSettingsSync = useCallback(() => {
+    toast.dismiss();
     setSettingsInitialTab('sync');
     setSettingsOpen(true);
   }, []);
@@ -1238,7 +813,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const sidebarElRef = useRef<HTMLElement | null>(null);
   const feedCanvasRef = useRef<HTMLDivElement | null>(null);
-  const feedSentinelRef = useRef<HTMLDivElement | null>(null);
+  const [feedSentinel, setFeedSentinel] = useState<HTMLDivElement | null>(null);
   const studioCloseHandlerRef = useRef<(() => Promise<void>) | null>(null);
   const navRef = useRef(nav);
   navRef.current = nav;
@@ -1276,9 +851,9 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
 
   useLayoutEffect(() => {
     if (feedCanvasRef.current) {
-      feedCanvasRef.current.inert = isNoteDocumentOpen;
+      feedCanvasRef.current.inert = isNoteDocumentOpen || searchFocused;
     }
-  }, [isNoteDocumentOpen]);
+  }, [isNoteDocumentOpen, searchFocused]);
 
   const closeStudioCleanly = useCallback(() => {
     openItemReqRef.current += 1;
@@ -1985,6 +1560,17 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
     return activeScopedAccent.cssVars as React.CSSProperties;
   }, [activeScopedAccent]);
 
+  // Use the original pigment, not the contrast-corrected swatch: a neutral
+  // section must stay graphite instead of picking up the fallback accent hue.
+  const atmosphere = useMemo(() => {
+    const pigment = sectionAccentEnabled && (nav.type === 'orbit'
+      ? orbitMap.get(nav.orbitId)?.color
+      : nav.type === 'board' ? boardMap.get(nav.boardId)?.color : null);
+    if (!pigment || !/^#[0-9a-f]{6}$/i.test(pigment)) return undefined;
+    const rgb = [1, 3, 5].map((i) => parseInt(pigment.slice(i, i + 2), 16));
+    return { '--section-light': Math.max(...rgb) - Math.min(...rgb) < 18 ? '#9095a2' : pigment } as React.CSSProperties;
+  }, [nav, orbitMap, boardMap, sectionAccentEnabled]);
+
   const counts = useMemo(() => {
     const orbitCounts: Record<string, number> = {};
     const boardCounts: Record<string, number> = {};
@@ -2024,17 +1610,28 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
     const linkedIdsInEvents = new Set(
       calendarEvents.map((ev) => ev.linkedItemId).filter((id): id is string => Boolean(id)),
     );
+    const itemsById = new Map(items.map((i) => [i.id, i]));
+    const taskItemIds = new Set(tasks.map((tk) => tk.itemId));
+    const openScheduledTasksCount = tasks.filter((tk) => {
+      if (tk.done) return false;
+      const parent = itemsById.get(tk.itemId);
+      const effectiveDue = tk.dueAt ?? parent?.remindAt ?? null;
+      return effectiveDue !== null && effectiveDue >= startMs && !linkedIdsInEvents.has(tk.itemId);
+    }).length;
+    const openStandaloneRemindersCount = items.filter(
+      (i) =>
+        i.remindAt !== null &&
+        !i.remindedAt &&
+        i.remindAt >= startMs &&
+        !linkedIdsInEvents.has(i.id) &&
+        !taskItemIds.has(i.id),
+    ).length;
     const todayCalendarCount =
       calendarEvents.filter(
         (ev) => !ev.isDone && (ev.endAt >= startMs || ev.startAt >= startMs),
       ).length +
-      items.filter(
-        (i) =>
-          i.remindAt !== null &&
-          !i.remindedAt &&
-          i.remindAt >= startMs &&
-          !linkedIdsInEvents.has(i.id),
-      ).length;
+      openScheduledTasksCount +
+      openStandaloneRemindersCount;
 
     return {
       total: flowTotal,
@@ -2378,9 +1975,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
 
   const enableAutoAnimate = renderedItems.length <= 60 && !prefersReduced;
   useLayoutEffect(() => {
-    enableFeedGridAnim(enableAutoAnimate);
     enableFeedListAnim(enableAutoAnimate);
-  }, [enableAutoAnimate, enableFeedGridAnim, enableFeedListAnim]);
+  }, [enableAutoAnimate, enableFeedListAnim]);
 
   const showFeedPaginationSentinel =
     feedVisibleCount < visibleItems.length ||
@@ -2388,7 +1984,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
 
   useEffect(() => {
     if (!showFeedPaginationSentinel) return;
-    const el = feedSentinelRef.current;
+    const el = feedSentinel;
     if (!el || typeof IntersectionObserver === 'undefined') return;
     const io = new IntersectionObserver(
       (entries) => {
@@ -2403,7 +1999,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [showFeedPaginationSentinel, feedVisibleCount, visibleItems.length, hasMoreServerItems, nav.type, loadMoreServerItems]);
+  }, [feedSentinel, showFeedPaginationSentinel, feedVisibleCount, visibleItems.length, hasMoreServerItems, nav.type, loadMoreServerItems]);
 
   // Handlers
   const handleToggleTheme = async () => {
@@ -3275,15 +2871,11 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       badge: scopedDedicatedNotesCount > 0 ? scopedDedicatedNotesCount : undefined,
       icon: <NotePencil className="w-3.5 h-3.5 shrink-0" weight={activePrimaryMode === 'note' ? 'fill' : 'regular'} />,
       onClick: () => {
-        if (filterDnaQuick === 'note') {
-          setFilterDnaQuick('all');
-        } else {
-          setFilterDnaQuick('note');
-          setFilterPinnedOnly(false);
-          setFilterUnsortedOnly(false);
-          setFilterMediaOnly(false);
-          setSelectedIds([]);
-        }
+        setFilterDnaQuick('note');
+        setFilterPinnedOnly(false);
+        setFilterUnsortedOnly(false);
+        setFilterMediaOnly(false);
+        setSelectedIds([]);
       },
     },
     {
@@ -3293,19 +2885,15 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       badge: scopedOpenTasksCount > 0 ? scopedOpenTasksCount : undefined,
       icon: <ListBullets className="w-3.5 h-3.5 shrink-0" weight={activePrimaryMode === 'task' ? 'bold' : 'regular'} />,
       onClick: () => {
-        if (filterDnaQuick === 'task') {
-          setFilterDnaQuick('all');
-        } else {
-          setFilterDnaQuick('task');
-          setFilterPinnedOnly(false);
-          setFilterUnsortedOnly(false);
-          setFilterMediaOnly(false);
-          setSelectedIds([]);
-          void window.kapsula
-            .listTasks()
-            .then((rows) => setTasks(applyPendingTaskTogglesToTasks(rows)))
-            .catch(() => {});
-        }
+        setFilterDnaQuick('task');
+        setFilterPinnedOnly(false);
+        setFilterUnsortedOnly(false);
+        setFilterMediaOnly(false);
+        setSelectedIds([]);
+        void window.kapsula
+          .listTasks()
+          .then((rows) => setTasks(applyPendingTaskTogglesToTasks(rows)))
+          .catch(() => {});
       },
     },
   ];
@@ -3317,89 +2905,86 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
         ? `board-${nav.boardId}`
         : nav.type;
 
-  const renderQuickFilterChips = (slotKey: 'feed' | 'notes' | 'tasks' = 'feed') => (
-    <div className="inline-flex flex-nowrap items-center gap-1">
-      {/* Primary View-Mode Switcher Capsule: Лента | Заметки | Задачи
-          Scoped per toolbar slot & section so the pill NEVER flies vertically across views/sections. */}
-      <LayoutGroup id={`workspace-mode-${slotKey}-${navPillScopeKey}`}>
-        <div
-          role="tablist"
-          aria-label={t('workspace.filter.feed')}
-          className="inline-flex items-center p-[2px] rounded-full bg-[var(--k-seg-track-bg)] border border-[var(--k-seg-track-border)] shrink-0"
-        >
-          {primaryModeTabs.map((tab) => {
-            const isActive = activePrimaryMode === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                data-no-press-scale="true"
-                data-testid={tab.testId}
-                onClick={tab.onClick}
-                className={`relative h-[25px] px-1.5 rounded-full text-[11.5px] cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors duration-150 ${
-                  isActive
-                    ? 'font-semibold text-[var(--k-ink-primary)]'
-                    : 'font-medium text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)]'
-                }`}
-              >
-                {isActive ? (
-                  <motion.span
-                    layoutId={`workspace-mode-pill-${slotKey}-${navPillScopeKey}`}
-                    transition={{ type: 'spring', stiffness: 580, damping: 38, mass: 0.55 }}
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 rounded-full bg-[var(--k-seg-thumb-bg)] border border-[var(--k-seg-thumb-border)] shadow-[var(--k-seg-thumb-shadow)]"
-                  />
-                ) : null}
-                <span className="relative z-10 inline-flex items-center gap-1">
-                  <span className={isActive ? 'text-[var(--k-accent)]' : ''}>{tab.icon}</span>
-                  <span>{tab.label}</span>
-                  {tab.badge !== undefined ? (
-                    <span
-                      className={`k-tabular text-[10px] px-1 py-[0.5px] rounded-full ${
-                        isActive
-                          ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
-                          : 'bg-[var(--k-bg-surface-3)]/80 text-[var(--k-ink-muted)]'
-                      }`}
-                    >
-                      {tab.badge}
-                    </span>
-                  ) : null}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </LayoutGroup>
+  const sceneKey = isInlineNotesMode ? `notes-${navPillScopeKey}`
+    : isInlineTasksMode ? `tasks-${navPillScopeKey}` : navPillScopeKey;
 
-      {/* Lightweight Feed Filters (only shown while viewing Feed mode) */}
-      {activePrimaryMode === 'feed' ? (
-        <>
-          <span aria-hidden="true" className="w-px h-4 bg-[var(--k-border-hairline)] hidden sm:inline-block shrink-0" />
-          <div className="inline-flex flex-nowrap items-center gap-0.5">
-            {feedSecondaryFilterChips.map((chip) => (
-              <button
-                key={chip.id}
-                type="button"
-                data-no-press-scale="true"
-                data-testid={chip.testId}
-                onClick={chip.onClick}
-                className={`k-interactive relative z-10 h-7 px-1.5 rounded-full text-[11.5px] font-medium cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
-                  chip.active
-                    ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)] border border-[var(--k-accent)]/35'
-                    : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] border border-transparent'
-                }`}
-              >
-                <span>{chip.label}</span>
-                {chip.badge !== undefined ? (
-                  <span className="k-tabular opacity-75 text-[10.5px]">{chip.badge}</span>
+  const renderPrimaryModeTabs = () => (
+    <LayoutGroup id={`workspace-mode-${navPillScopeKey}`}>
+      <div
+        role="tablist"
+        aria-label={t('workspace.filter.feed')}
+        className="inline-flex items-center gap-1 shrink-0"
+      >
+        {primaryModeTabs.map((tab) => {
+          const isActive = activePrimaryMode === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              data-no-press-scale="true"
+              data-testid={tab.testId}
+              aria-label={tab.label}
+              title={tab.label}
+              onClick={tab.onClick}
+              className={`relative h-8 px-2.5 rounded-[10px] text-[13px] font-medium cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors duration-150 ${
+                isActive
+                  ? 'text-[var(--k-ink-primary)]'
+                  : 'text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)]'
+              }`}
+            >
+              {isActive ? (
+                <motion.span
+                  layoutId={`workspace-mode-pill-${navPillScopeKey}`}
+                  transition={SPRING_SONA}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 rounded-[10px] k-raised-tab"
+                />
+              ) : null}
+              <span className="relative z-10 inline-flex items-center gap-1.5">
+                <span className={isActive ? 'text-[var(--k-accent)]' : ''}>{tab.icon}</span>
+                <span>{tab.label}</span>
+                {tab.badge !== undefined ? (
+                  <span
+                    className={`k-tabular text-[11px] px-1.5 rounded-full ${
+                      isActive
+                        ? 'bg-[color-mix(in_srgb,var(--k-accent)_16%,transparent)] text-[var(--k-accent)]'
+                        : 'bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] text-[var(--k-ink-muted)]'
+                    }`}
+                  >
+                    {tab.badge}
+                  </span>
                 ) : null}
-              </button>
-            ))}
-          </div>
-        </>
-      ) : null}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </LayoutGroup>
+  );
+
+  const renderQuickFilterChips = () => (
+    <div className="inline-flex flex-nowrap items-center gap-1.5">
+      {feedSecondaryFilterChips.map((chip) => (
+        <button
+          key={chip.id}
+          type="button"
+          data-no-press-scale="true"
+          data-testid={chip.testId}
+          onClick={chip.onClick}
+          className={`k-interactive relative z-10 h-8 px-2.5 rounded-xl text-[12px] font-medium cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+            chip.active
+              ? 'bg-[color-mix(in_srgb,var(--k-accent)_16%,transparent)] text-[var(--k-accent)]'
+              : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)]'
+          }`}
+        >
+          <span>{chip.label}</span>
+          {chip.badge !== undefined ? (
+            <span className="k-tabular opacity-75 text-[11px]">{chip.badge}</span>
+          ) : null}
+        </button>
+      ))}
     </div>
   );
 
@@ -3515,1098 +3100,127 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   return (
     <div
       data-testid="studio-workspace"
+      data-frame="ledger"
+      data-section={nav.type}
+      style={atmosphere}
       data-modal-open={hasBlockingModalBackdrop ? 'true' : undefined}
       className="relative h-screen w-screen flex flex-row overflow-hidden bg-[var(--k-bg-canvas)] text-[var(--k-ink-primary)] select-none"
     >
       {glassEnabled ? <div aria-hidden="true" className="k-glass-mesh" /> : null}
-      {/* Full-Height Animated Left Sidebar (Linear/Things split-shell: drag-resizable down to 62px Icon-Rail or full collapse) */}
-      <motion.aside
-        ref={sidebarElRef}
-        key="workspace-sidebar"
-        data-testid="workspace-sidebar"
-        data-sidebar-rail={sidebarRail ? 'true' : 'false'}
-        aria-hidden={!sidebarOpen}
-        initial={false}
-        animate={
-          sidebarOpen
-            ? { width: sidebarRail ? 62 : sidebarWidth, opacity: 1 }
-            : { width: 0, opacity: 0 }
-        }
-        transition={
-          sidebarDragging && !sidebarRailSnapping
-            ? { duration: 0 }
-            : prefersReduced
-              ? { duration: 0.08 }
-              : { duration: 0.27, ease: [0.22, 1, 0.36, 1] }
-        }
-        style={{ pointerEvents: sidebarOpen ? 'auto' : 'none' }}
-        className={`relative z-[2] shrink-0 h-full overflow-hidden bg-[var(--k-bg-rail)] flex flex-col ${
-          sidebarOpen ? 'border-r border-[var(--k-border-hairline)]' : ''
-        }`}
-      >
-        <div className="w-full min-w-0 h-full flex flex-col relative">
-          {/* Sidebar Integrated Top Brand Bar (draggable; reserves macOS traffic-light safe zone) */}
-          <div
-            className={`h-[46px] shrink-0 flex items-center justify-between k-drag-region overflow-hidden ${
-              sidebarRail
-                ? 'px-[12px]'
-                : showTrafficLights
-                  ? 'pl-[82px] pr-3'
-                  : 'px-[12px]'
-            }`}
-          >
-            <button
-              type="button"
-              onClick={() => navigateTo({ type: 'flow' })}
-              aria-hidden={sidebarRail && showTrafficLights}
-              tabIndex={sidebarRail && showTrafficLights ? -1 : 0}
-              className={`k-no-drag flex items-center gap-2 min-w-0 rounded-lg px-1 py-1 hover:bg-[var(--k-bg-surface-2)]/70 transition-[opacity,background-color] duration-150 cursor-pointer ${
-                sidebarRail && showTrafficLights ? 'opacity-0 pointer-events-none' : 'opacity-100'
-              }`}
-            >
-              <span className="w-[30px] h-[30px] shrink-0 flex items-center justify-center">
-                <KapsulaEmblem size={19} className="shrink-0 text-[var(--k-ink-primary)]" />
-              </span>
-              <span
-                className={`k-display font-semibold text-[13.5px] tracking-[-0.02em] text-[var(--k-ink-primary)] whitespace-nowrap transition-opacity duration-150 ${
-                  sidebarRail ? 'opacity-0 pointer-events-none' : 'opacity-100'
-                }`}
-              >
-                Kapsula
-              </span>
-            </button>
-
-            <TooltipHint label={t('nav.collapseSidebar')} disabled={sidebarRail}>
-              <button
-                type="button"
-                data-testid="toggle-sidebar-btn"
-                aria-hidden={sidebarRail}
-                tabIndex={sidebarRail ? -1 : 0}
-                onClick={() => setSidebarOpen(false)}
-                className={`k-no-drag k-interactive w-7 h-7 rounded-[7px] flex items-center justify-center text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer shrink-0 transition-opacity duration-150 ${
-                  sidebarRail ? 'opacity-0 pointer-events-none' : 'opacity-100'
-                }`}
-                aria-label={t('nav.collapseSidebar')}
-              >
-                <LiveIcon icon={PanelLeftCloseIcon} size={16} />
-              </button>
-            </TooltipHint>
-          </div>
-
-          <div className="flex-1 min-h-0 flex flex-col px-[8px] pb-2.5 pt-1 gap-3">
-            {/* Core views pinned cleanly above scrollable sections */}
-            <div className="shrink-0 flex flex-col gap-1" data-testid="sidebar-primary-nav-list">
-              {visiblePrimaryNavSections.map((sec, visIdx) => {
-                const navMeta = (() => {
-                  switch (sec) {
-                    case 'flow':
-                      return {
-                        navView: { type: 'flow' } as NavView,
-                        icon: <LiveIcon icon={LayersIcon} size={16} />,
-                        label: t('nav.allItems'),
-                        count: counts.total,
-                        testId: 'nav-flow',
-                      };
-                    case 'notes':
-                      return {
-                        navView: { type: 'notes' } as NavView,
-                        icon: <LiveIcon icon={FileTextIcon} size={16} />,
-                        label: t('nav.notes'),
-                        count: counts.notes,
-                        testId: 'nav-notes',
-                      };
-                    case 'media':
-                      return {
-                        navView: { type: 'media' } as NavView,
-                        icon: <LiveIcon icon={GalleryThumbnailsIcon} size={16} />,
-                        label: t('nav.media'),
-                        count: counts.media,
-                        testId: 'nav-media',
-                      };
-                    case 'tasks':
-                      return {
-                        navView: { type: 'tasks' } as NavView,
-                        icon: <LiveIcon icon={CalendarCheck2Icon} size={16} />,
-                        label: t('nav.tasks'),
-                        count: counts.openTasks,
-                        testId: 'nav-tasks',
-                      };
-                    case 'calendar':
-                      return {
-                        navView: { type: 'calendar' } as NavView,
-                        icon: <LiveIcon icon={CalendarDaysIcon} size={16} />,
-                        label: t('nav.calendar'),
-                        count: counts.todayCalendar,
-                        testId: 'nav-calendar',
-                      };
-                    case 'secrets':
-                      return {
-                        navView: { type: 'secrets' } as NavView,
-                        icon: (
-                          <LiveIcon
-                            icon={vaultLocked ? LockKeyholeIcon : LockKeyholeOpenIcon}
-                            size={16}
-                          />
-                        ),
-                        label: t('nav.vault'),
-                        count: counts.secrets,
-                        testId: 'nav-secrets',
-                      };
-                  }
-                })();
-
-                const navMenu: ContextMenuEntry[] = [
-                  {
-                    type: 'item',
-                    id: `up-${sec}`,
-                    label: t('nav.moveUp'),
-                    icon: <ArrowUp className="w-3.5 h-3.5" />,
-                    disabled: visIdx === 0,
-                    onSelect: () => handleMovePrimaryNavByStep(sec, -1),
-                  },
-                  {
-                    type: 'item',
-                    id: `down-${sec}`,
-                    label: t('nav.moveDown'),
-                    icon: <ArrowDown className="w-3.5 h-3.5" />,
-                    disabled: visIdx === visiblePrimaryNavSections.length - 1,
-                    onSelect: () => handleMovePrimaryNavByStep(sec, 1),
-                  },
-                ];
-                if (sec !== 'flow') {
-                  navMenu.push(
-                    { type: 'separator', id: `sep-hide-${sec}` },
-                    {
-                      type: 'item',
-                      id: `hide-${sec}`,
-                      label: t('nav.hideFromSidebar'),
-                      icon: <EyeSlash className="w-3.5 h-3.5" />,
-                      onSelect: () => handleHideNavSection(sec as HideableNavSection),
-                    }
-                  );
-                }
-
-                const isCardDropOver = sec === 'notes' && cardDropTargetId === 'nav-notes';
-                const isDraggingNav = primaryNavSortable.draggingId === sec;
-
-                const active = isSameNav(nav, navMeta.navView);
-                return (
-                  <div
-                    key={sec}
-                    ref={primaryNavSortable.registerItemRef(sec)}
-                    style={primaryNavSortable.getItemDragStyle(sec, visIdx)}
-                  >
-                    <ContextMenuSurface entries={navMenu}>
-                      <div className="relative z-[1]">
-                        <SidebarNavButton
-                          active={active}
-                          compactRail={sidebarRail}
-                          icon={navMeta.icon}
-                          label={navMeta.label}
-                          count={navMeta.count}
-                          testId={navMeta.testId}
-                          isDragging={isDraggingNav}
-                          isCardDropOver={isCardDropOver}
-                          onPointerDown={(e) => primaryNavSortable.handlePointerDown(sec, e)}
-                          onClick={() => {
-                            if (primaryNavSortable.shouldSuppressClick()) return;
-                            navigateTo(navMeta.navView);
-                          }}
-                          onDragOver={(e) => {
-                            if (sec !== 'notes') return;
-                            if (!hasDragType(e, 'text/kapsula-item-id')) return;
-                            if (hasDragType(e, 'text/kapsula-item-non-note')) return;
-                            e.preventDefault();
-                            e.dataTransfer.dropEffect = 'move';
-                            setCardDropTargetId('nav-notes');
-                          }}
-                          onDragLeave={(e) => {
-                            if (sec !== 'notes') return;
-                            const nextTarget = e.relatedTarget as Node | null;
-                            if (nextTarget && e.currentTarget.contains(nextTarget)) return;
-                            setCardDropTargetId((prev) => (prev === 'nav-notes' ? null : prev));
-                          }}
-                          onDrop={(e) => {
-                            if (sec !== 'notes') return;
-                            const droppedItemId = e.dataTransfer.getData('text/kapsula-item-id');
-                            if (!droppedItemId) return;
-                            e.preventDefault();
-                            clearSidebarDragStates();
-                            void handleDropItemOnNotes(droppedItemId);
-                          }}
-                        />
-                      </div>
-                    </ContextMenuSurface>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Independently scrollable user Sections + Visual Boards */}
-            <div className="flex-1 min-h-0 overflow-y-auto k-scroll-hidden space-y-4">
-              {/* Sections (Orbits) */}
-              <div className="space-y-1">
-                <div className="relative">
-                  <div
-                    aria-hidden={sidebarRail}
-                    className={`flex items-center justify-between px-2 overflow-hidden transition-[max-height,opacity,padding] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                      sidebarRail
-                        ? 'max-h-0 py-0 opacity-0 pointer-events-none'
-                        : 'max-h-8 py-1 opacity-100'
-                    }`}
-                  >
-                    <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)] whitespace-nowrap">
-                      {t('nav.sections')}
-                    </span>
-                    <TooltipHint label={t('nav.newSection')} disabled={sidebarRail}>
-                      <button
-                        type="button"
-                        tabIndex={sidebarRail ? -1 : 0}
-                        data-testid="add-orbit-btn"
-                        onClick={() =>
-                          setSectionEditor({
-                            kind: 'orbit',
-                            mode: 'create',
-                            name: '',
-                            description: '',
-                            color: SECTION_COLOR_PALETTE[0]!,
-                            icon: 'Folder',
-                          })
-                        }
-                        className="k-interactive -mr-[4px] w-5 h-5 rounded-[6px] flex items-center justify-center text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer shrink-0"
-                        aria-label={t('nav.createSection')}
-                      >
-                        <Plus size={13} weight="bold" />
-                      </button>
-                    </TooltipHint>
-                  </div>
-                  <div
-                    aria-hidden={!sidebarRail}
-                    className={`mx-2 h-px bg-[var(--k-border-hairline)]/70 transition-[opacity,margin] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                      sidebarRail ? 'opacity-100 my-1' : 'opacity-0 my-0 pointer-events-none'
-                    }`}
-                  />
-                </div>
-
-                <div data-testid="sidebar-orbits-list">
-                  {orbits.length > 0 ? (
-                    <div className="flex flex-col gap-1">
-                  {orbits.map((orbit, idx) => {
-                    const active = nav.type === 'orbit' && nav.orbitId === orbit.id;
-                    const isDraggingOrbit = orbitSortable.draggingId === orbit.id;
-                    const isCardDropOver = cardDropTargetId === `orbit:${orbit.id}`;
-                    const orbitMenu: ContextMenuEntry[] = [
-                      {
-                        type: 'item',
-                        id: 'edit',
-                        label: t('nav.configureAndRename'),
-                        icon: <PencilSimple className="w-3.5 h-3.5" />,
-                        onSelect: () =>
-                          setSectionEditor({
-                            kind: 'orbit',
-                            mode: 'edit',
-                            id: orbit.id,
-                            name: orbit.name,
-                            description: orbit.description ?? '',
-                            color: orbit.color,
-                            icon: orbit.icon || 'Folder',
-                          }),
-                      },
-                      {
-                        type: 'item',
-                        id: 'up',
-                        label: t('nav.moveUp'),
-                        icon: <ArrowUp className="w-3.5 h-3.5" />,
-                        disabled: idx === 0,
-                        onSelect: () => void handleMoveOrbitByStep(orbit.id, -1),
-                      },
-                      {
-                        type: 'item',
-                        id: 'down',
-                        label: t('nav.moveDown'),
-                        icon: <ArrowDown className="w-3.5 h-3.5" />,
-                        disabled: idx === orbits.length - 1,
-                        onSelect: () => void handleMoveOrbitByStep(orbit.id, 1),
-                      },
-                      { type: 'separator', id: 'sep-del' },
-                      {
-                        type: 'item',
-                        id: 'delete',
-                        label: t('nav.deleteSection'),
-                        icon: <Trash className="w-3.5 h-3.5" />,
-                        danger: true,
-                        onSelect: () => void handleDeleteOrbit(orbit),
-                      },
-                    ];
-
-                    const orbitScopedStyle =
-                      (active && workspaceAccentStyle) ||
-                      (isCardDropOver && sectionAccentEnabled
-                        ? (computeScopedAccentTokens(
-                            settings.theme,
-                            orbit.color,
-                            appearanceConfig
-                          )?.cssVars as React.CSSProperties | undefined)
-                        : undefined);
-
-                    return (
-                      <div
-                        key={orbit.id}
-                        ref={orbitSortable.registerItemRef(orbit.id)}
-                        style={orbitSortable.getItemDragStyle(orbit.id, idx)}
-                      >
-                        <ContextMenuSurface entries={orbitMenu}>
-                          <div
-                            data-testid={`sidebar-orbit-${orbit.id}`}
-                            data-dragging={isDraggingOrbit ? 'true' : undefined}
-                            style={orbitScopedStyle}
-                            onPointerDown={(e) => orbitSortable.handlePointerDown(orbit.id, e)}
-                            onDragOver={(e) => {
-                              if (!hasDragType(e, 'text/kapsula-item-id')) return;
-                              e.preventDefault();
-                              e.dataTransfer.dropEffect = 'move';
-                              setCardDropTargetId(`orbit:${orbit.id}`);
-                            }}
-                            onDragLeave={(e) => {
-                              const nextTarget = e.relatedTarget as Node | null;
-                              if (nextTarget && e.currentTarget.contains(nextTarget)) return;
-                              setCardDropTargetId((prev) =>
-                                prev === `orbit:${orbit.id}` ? null : prev
-                              );
-                            }}
-                            onDrop={async (e) => {
-                              const droppedItemId = e.dataTransfer.getData('text/kapsula-item-id');
-                              if (!droppedItemId) return;
-                              e.preventDefault();
-                              clearSidebarDragStates();
-                              await handleMoveToOrbit(droppedItemId, orbit.id);
-                            }}
-                            onClick={() => {
-                              if (orbitSortable.shouldSuppressClick()) return;
-                              navigateTo({ type: 'orbit', orbitId: orbit.id });
-                            }}
-                            title={sidebarRail ? orbit.name : undefined}
-                            className={`group relative z-[1] flex items-center h-8 rounded-[8px] select-none transition-[background-color,color,box-shadow] duration-140 ease-[var(--k-ease-out)] ${
-                              sidebarRail ? 'px-[8px]' : 'pl-[7px] pr-[6px]'
-                            } ${
-                              isDraggingOrbit
-                                ? 'bg-[var(--k-bg-surface-2)] text-[var(--k-ink-primary)] font-medium shadow-[0_10px_26px_-6px_rgba(0,0,0,0.48)] ring-1 ring-[var(--k-border-strong)] cursor-grabbing'
-                                : active
-                                  ? 'bg-[var(--k-accent-soft)] text-[var(--k-ink-primary)] font-medium cursor-pointer'
-                                  : isCardDropOver
-                                    ? 'bg-[var(--k-accent-soft)]/80 text-[var(--k-ink-primary)] cursor-pointer'
-                                    : orbitSortable.isAnyDragging
-                                      ? 'text-[var(--k-ink-secondary)] cursor-grabbing'
-                                      : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer'
-                            }`}
-                          >
-                            <span
-                              aria-hidden="true"
-                              className={`pointer-events-none absolute left-[3px] top-1/2 -translate-y-1/2 w-[2.5px] rounded-full bg-[var(--k-accent)] transition-[height,opacity] duration-150 ease-[var(--k-ease-out)] ${
-                                active && !isDraggingOrbit ? 'h-[14px] opacity-100' : 'h-0 opacity-0'
-                              }`}
-                            />
-                            <span
-                              className={`relative z-10 shrink-0 flex items-center justify-center ${
-                                sidebarRail ? 'w-[30px] h-[30px]' : 'w-[22px] h-[22px]'
-                              }`}
-                            >
-                              <SectionIcon
-                                name={orbit.icon || 'Folder'}
-                                color={orbit.color}
-                                className="w-[16px] h-[16px]"
-                              />
-                            </span>
-                            <span
-                              title={orbit.name}
-                              className={`relative z-10 flex-1 min-w-0 truncate text-[13px] transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                                sidebarRail ? 'ml-0 opacity-0 pointer-events-none' : 'ml-1.5 opacity-100'
-                              }`}
-                            >
-                              {orbit.name}
-                            </span>
-
-                            <div
-                              className={`relative z-10 shrink-0 h-5 flex items-center justify-end transition-opacity duration-160 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                                sidebarRail
-                                  ? 'w-0 min-w-0 ml-0 opacity-0 pointer-events-none overflow-hidden'
-                                  : 'ml-1 min-w-[16px] opacity-100'
-                              }`}
-                            >
-                              <span
-                                data-testid={`orbit-count-${orbit.id}`}
-                                aria-hidden={sidebarRail}
-                                className={`text-right text-[11.5px] k-tabular text-[var(--k-ink-muted)] transition-opacity duration-120 ${
-                                  orbitSortable.isAnyDragging
-                                    ? 'opacity-100'
-                                    : 'group-hover:opacity-0 group-focus-within:opacity-0'
-                                }`}
-                              >
-                                <NumberFlow value={counts.orbits[orbit.id] ?? 0} />
-                              </span>
-                              <button
-                                type="button"
-                                tabIndex={sidebarRail ? -1 : 0}
-                                onPointerDown={(e) => e.stopPropagation()}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setSectionEditor({
-                                    kind: 'orbit',
-                                    mode: 'edit',
-                                    id: orbit.id,
-                                    name: orbit.name,
-                                    description: orbit.description ?? '',
-                                    color: orbit.color,
-                                    icon: orbit.icon || 'Folder',
-                                  });
-                                }}
-                                className={`absolute right-0 top-1/2 -translate-y-1/2 w-5 h-5 rounded-[5px] flex items-center justify-center text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-3)] transition-opacity duration-120 cursor-pointer ${
-                                  sidebarRail || orbitSortable.isAnyDragging
-                                    ? 'opacity-0 pointer-events-none'
-                                    : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto'
-                                }`}
-                                aria-label={t('nav.configureSection')}
-                              >
-                                <PencilSimple size={12} />
-                              </button>
-                            </div>
-                          </div>
-                        </ContextMenuSurface>
-                      </div>
-                    );
-                  })}
-                    </div>
-                  ) : !sidebarRail ? (
-                    <div className="px-2 py-2 text-[11.5px] text-[var(--k-ink-muted)]">
-                      {t('nav.noSectionsHint')}
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-
-              {/* Visual Boards (Focus Boards) */}
-              {!hiddenNavSet.has('boards') ? (
-              <div className="space-y-1">
-                <ContextMenuSurface
-                  entries={[
-                    {
-                      type: 'item',
-                      id: 'hide-boards',
-                      label: t('nav.hideFromSidebar'),
-                      icon: <EyeSlash className="w-3.5 h-3.5" />,
-                      onSelect: () => handleHideNavSection('boards'),
-                    },
-                  ]}
-                >
-                  {!sidebarRail ? (
-                  <div className="flex items-center justify-between px-2 py-1">
-                    <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
-                      {t('nav.boards')}
-                    </span>
-                    <TooltipHint label={t('nav.newBoard')}>
-                      <button
-                        type="button"
-                        data-testid="add-board-btn"
-                        onClick={() =>
-                          setSectionEditor({
-                            kind: 'board',
-                            mode: 'create',
-                            name: '',
-                            description: '',
-                            color: SECTION_COLOR_PALETTE[2]!,
-                            icon: 'BookmarkSimple',
-                          })
-                        }
-                        className="k-interactive -mr-[4px] w-5 h-5 rounded-[6px] flex items-center justify-center text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer"
-                        aria-label={t('nav.createBoard')}
-                      >
-                        <Plus size={13} weight="bold" />
-                      </button>
-                    </TooltipHint>
-                  </div>
-                  ) : (
-                    <div className="my-1 mx-2 h-px bg-[var(--k-border-hairline)]/70" />
-                  )}
-                </ContextMenuSurface>
-
-                <div data-testid="sidebar-boards-list">
-                  {boards.length > 0 ? (
-                    <div className="flex flex-col gap-1">
-                  {boards.map((board, idx) => {
-                    const active = nav.type === 'board' && nav.boardId === board.id;
-                    const isDraggingBoard = boardSortable.draggingId === board.id;
-                    const isCardDropOver = cardDropTargetId === `board:${board.id}`;
-                    const boardMenu: ContextMenuEntry[] = [
-                      {
-                        type: 'item',
-                        id: 'edit',
-                        label: t('nav.configureAndRename'),
-                        icon: <PencilSimple className="w-3.5 h-3.5" />,
-                        onSelect: () =>
-                          setSectionEditor({
-                            kind: 'board',
-                            mode: 'edit',
-                            id: board.id,
-                            name: board.name,
-                            description: board.description ?? '',
-                            color: board.color || SECTION_COLOR_PALETTE[2]!,
-                            icon: board.icon || 'BookmarkSimple',
-                          }),
-                      },
-                      {
-                        type: 'item',
-                        id: 'up',
-                        label: t('nav.moveUp'),
-                        icon: <ArrowUp className="w-3.5 h-3.5" />,
-                        disabled: idx === 0,
-                        onSelect: () => void handleMoveBoardByStep(board.id, -1),
-                      },
-                      {
-                        type: 'item',
-                        id: 'down',
-                        label: t('nav.moveDown'),
-                        icon: <ArrowDown className="w-3.5 h-3.5" />,
-                        disabled: idx === boards.length - 1,
-                        onSelect: () => void handleMoveBoardByStep(board.id, 1),
-                      },
-                      { type: 'separator', id: 'sep-del' },
-                      {
-                        type: 'item',
-                        id: 'delete',
-                        label: t('nav.deleteBoard'),
-                        icon: <Trash className="w-3.5 h-3.5" />,
-                        danger: true,
-                        onSelect: () => void handleDeleteBoard(board),
-                      },
-                    ];
-
-                    const boardScopedStyle =
-                      (active && workspaceAccentStyle) ||
-                      (isCardDropOver && sectionAccentEnabled
-                        ? (computeScopedAccentTokens(
-                            settings.theme,
-                            board.color || SECTION_COLOR_PALETTE[2]!,
-                            appearanceConfig
-                          )?.cssVars as React.CSSProperties | undefined)
-                        : undefined);
-
-                    return (
-                      <div
-                        key={board.id}
-                        ref={boardSortable.registerItemRef(board.id)}
-                        style={boardSortable.getItemDragStyle(board.id, idx)}
-                      >
-                        <ContextMenuSurface entries={boardMenu}>
-                          <div
-                            data-testid={`sidebar-board-${board.id}`}
-                            data-dragging={isDraggingBoard ? 'true' : undefined}
-                            style={boardScopedStyle}
-                            onPointerDown={(e) => boardSortable.handlePointerDown(board.id, e)}
-                            onDragOver={(e) => {
-                              if (!hasDragType(e, 'text/kapsula-item-id')) return;
-                              e.preventDefault();
-                              e.dataTransfer.dropEffect = 'move';
-                              setCardDropTargetId(`board:${board.id}`);
-                            }}
-                            onDragLeave={(e) => {
-                              const nextTarget = e.relatedTarget as Node | null;
-                              if (nextTarget && e.currentTarget.contains(nextTarget)) return;
-                              setCardDropTargetId((prev) =>
-                                prev === `board:${board.id}` ? null : prev
-                              );
-                            }}
-                            onDrop={async (e) => {
-                              const droppedItemId = e.dataTransfer.getData('text/kapsula-item-id');
-                              if (!droppedItemId) return;
-                              e.preventDefault();
-                              clearSidebarDragStates();
-                              await handleMoveToBoard(droppedItemId, board.id);
-                            }}
-                            onClick={() => {
-                              if (boardSortable.shouldSuppressClick()) return;
-                              setBoardViewOverride(null);
-                              navigateTo({ type: 'board', boardId: board.id });
-                            }}
-                            title={sidebarRail ? board.name : undefined}
-                            className={`group relative z-[1] flex items-center h-8 rounded-[8px] select-none transition-[background-color,color,box-shadow] duration-140 ease-[var(--k-ease-out)] ${
-                              sidebarRail ? 'px-[8px]' : 'pl-[7px] pr-[6px]'
-                            } ${
-                              isDraggingBoard
-                                ? 'bg-[var(--k-bg-surface-2)] text-[var(--k-ink-primary)] font-medium shadow-[0_10px_26px_-6px_rgba(0,0,0,0.48)] ring-1 ring-[var(--k-border-strong)] cursor-grabbing'
-                                : active
-                                  ? 'bg-[var(--k-accent-soft)] text-[var(--k-ink-primary)] font-medium cursor-pointer'
-                                  : isCardDropOver
-                                    ? 'bg-[var(--k-accent-soft)]/80 text-[var(--k-ink-primary)] cursor-pointer'
-                                    : boardSortable.isAnyDragging
-                                      ? 'text-[var(--k-ink-secondary)] cursor-grabbing'
-                                      : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer'
-                            }`}
-                          >
-                            <span
-                              aria-hidden="true"
-                              className={`pointer-events-none absolute left-[3px] top-1/2 -translate-y-1/2 w-[2.5px] rounded-full bg-[var(--k-accent)] transition-[height,opacity] duration-150 ease-[var(--k-ease-out)] ${
-                                active && !isDraggingBoard ? 'h-[14px] opacity-100' : 'h-0 opacity-0'
-                              }`}
-                            />
-                            <span
-                              className={`relative z-10 shrink-0 flex items-center justify-center ${
-                                sidebarRail ? 'w-[30px] h-[30px]' : 'w-[22px] h-[22px]'
-                              }`}
-                            >
-                              <Swatches
-                                size={16}
-                                weight={active ? 'fill' : 'duotone'}
-                                style={{ color: board.color || SECTION_COLOR_PALETTE[2]! }}
-                              />
-                            </span>
-                            <span
-                              title={board.name}
-                              className={`relative z-10 flex-1 min-w-0 truncate text-[13px] transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                                sidebarRail ? 'ml-0 opacity-0 pointer-events-none' : 'ml-1.5 opacity-100'
-                              }`}
-                            >
-                              {board.name}
-                            </span>
-                            <div
-                              className={`relative z-10 shrink-0 h-5 flex items-center justify-end transition-opacity duration-160 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                                sidebarRail
-                                  ? 'w-0 min-w-0 ml-0 opacity-0 pointer-events-none overflow-hidden'
-                                  : 'ml-1 min-w-[16px] opacity-100'
-                              }`}
-                            >
-                              <span
-                                data-testid={`board-count-${board.id}`}
-                                aria-hidden={sidebarRail}
-                                className={`text-right text-[11.5px] k-tabular text-[var(--k-ink-muted)] transition-opacity duration-120 ${
-                                  boardSortable.isAnyDragging
-                                    ? 'opacity-100'
-                                    : 'group-hover:opacity-0 group-focus-within:opacity-0'
-                                }`}
-                              >
-                                <NumberFlow value={counts.boards[board.id] ?? 0} />
-                              </span>
-                              <button
-                                type="button"
-                                tabIndex={sidebarRail ? -1 : 0}
-                                onPointerDown={(e) => e.stopPropagation()}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setSectionEditor({
-                                    kind: 'board',
-                                    mode: 'edit',
-                                    id: board.id,
-                                    name: board.name,
-                                    description: board.description ?? '',
-                                    color: board.color || SECTION_COLOR_PALETTE[2]!,
-                                    icon: board.icon || 'BookmarkSimple',
-                                  });
-                                }}
-                                className={`absolute right-0 top-1/2 -translate-y-1/2 w-5 h-5 rounded-[5px] flex items-center justify-center text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-3)] transition-opacity duration-120 cursor-pointer ${
-                                  sidebarRail || boardSortable.isAnyDragging
-                                    ? 'opacity-0 pointer-events-none'
-                                    : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto'
-                                }`}
-                                aria-label={t('nav.configureBoard')}
-                              >
-                                <PencilSimple size={12} />
-                              </button>
-                            </div>
-                          </div>
-                        </ContextMenuSurface>
-                      </div>
-                    );
-                  })}
-                    </div>
-                  ) : !sidebarRail ? (
-                    <div className="px-2 py-1.5 text-[11.5px] text-[var(--k-ink-muted)]">
-                      {t('nav.noBoards')}
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-              ) : null}
-            </div>
-
-            {/* Secondary Utilities: Archive + Trash pinned neatly near footer */}
-            <div className="shrink-0 pt-1.5 border-t border-[var(--k-border-hairline)]/80 flex flex-col gap-1">
-              {counts.archived > 0 || isSameNav(nav, { type: 'archive' }) ? (
-                <div className="relative z-[1]">
-                  <SidebarNavButton
-                    active={isSameNav(nav, { type: 'archive' })}
-                    compactRail={sidebarRail}
-                    icon={<LiveIcon icon={ArchiveIcon} size={16} />}
-                    label={t('nav.archive')}
-                    count={counts.archived}
-                    testId="nav-archive"
-                    onClick={() => navigateTo({ type: 'archive' })}
-                  />
-                </div>
-              ) : null}
-              <div className="relative z-[1]">
-                <SidebarNavButton
-                  active={isSameNav(nav, { type: 'trash' })}
-                  compactRail={sidebarRail}
-                  icon={<LiveIcon icon={DeleteIcon} size={16} />}
-                  label={t('nav.trash')}
-                  count={counts.trashed}
-                  testId="nav-trash"
-                  onClick={() => navigateTo({ type: 'trash' })}
-                />
-              </div>
-            </div>
-
-            {/* Non-intrusive cloud update pill above sidebar footer */}
-            {!sidebarRail &&
-            updaterState &&
-            (updaterState.status === 'available' || updaterState.status === 'downloaded') &&
-            updaterState.latestVersion &&
-            updaterState.dismissedVersion !== updaterState.latestVersion ? (
-              <div
-                data-testid="sidebar-update-pill"
-                className="shrink-0 mb-1.5 flex items-center gap-1 rounded-[9px] border border-[var(--k-accent)]/30 bg-[var(--k-accent-soft)] px-2 py-1 text-[11.5px] text-[var(--k-accent)]"
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSettingsInitialTab('appearance');
-                    setSettingsOpen(true);
-                  }}
-                  className="flex-1 min-w-0 flex items-center gap-1.5 text-left font-medium cursor-pointer truncate"
-                >
-                  <Sparkle weight="fill" size={12} className="shrink-0" />
-                  <span className="truncate k-tabular">
-                    {updaterState.status === 'downloaded'
-                      ? t('workspace.sidebar.updateReady', { version: updaterState.latestVersion })
-                      : t('workspace.sidebar.updateAvailable', { version: updaterState.latestVersion })}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  title={t('workspace.sidebar.dismissUpdateTitle')}
-                  aria-label={t('workspace.sidebar.dismissUpdateAria')}
-                  onClick={() => {
-                    void window.kapsula
-                      .dismissUpdate(updaterState.latestVersion ?? undefined)
-                      .then((next) => {
-                        if (next) setUpdaterState(next);
-                      })
-                      .catch(() => {});
-                  }}
-                  className="w-4.5 h-4.5 rounded flex items-center justify-center opacity-70 hover:opacity-100 cursor-pointer shrink-0"
-                >
-                  <X size={11} />
-                </button>
-              </div>
-            ) : null}
-
-            {/* Compact Sidebar Footer: Settings + Customize + Sync + Lock + Theme */}
-            <div
-              className={`shrink-0 pt-2 border-t border-[var(--k-border-hairline)] flex ${
-                sidebarRail ? 'flex-col items-center gap-1' : 'items-center gap-1'
-              }`}
-            >
-              <SidebarSettingsButton
-                sidebarRail={sidebarRail}
-                label={t('workspace.sidebar.settings')}
-                onClick={handleOpenSettingsAppearance}
-              />
-
-              {!sidebarRail ? (
-                <SidebarCustomizePopoverButton
-                  open={customizeSidebarOpen}
-                  onOpenChange={setCustomizeSidebarOpen}
-                  hiddenNavSections={hiddenNavSections}
-                  hiddenNavSet={hiddenNavSet}
-                  isDefaultPrimaryNavOrder={isDefaultPrimaryNavOrder}
-                  onShowAll={handleShowAllNavSections}
-                  onToggleSection={handleToggleHiddenNavSection}
-                  onResetOrder={handleResetPrimaryNavOrder}
-                />
-              ) : null}
-
-              <SidebarSyncButton
-                syncStatus={syncStatus}
-                showSyncSpinner={showSyncSpinner}
-                tooltipLabel={
-                  !syncStatus || syncStatus.state === 'signed_out'
-                    ? t('workspace.sidebar.syncDisconnected')
-                    : syncStatus.state === 'syncing' && showSyncSpinner
-                      ? t('workspace.sidebar.syncSyncing')
-                      : syncStatus.state === 'synced' || syncStatus.state === 'syncing'
-                        ? t('workspace.sidebar.syncSynced')
-                        : syncStatus.state === 'offline'
-                          ? t('workspace.sidebar.syncOffline')
-                          : syncStatus.state === 'needs_passphrase_setup' ||
-                              syncStatus.state === 'needs_passphrase_unlock'
-                            ? t('workspace.sidebar.syncNeedsPassphrase')
-                            : syncStatus.state === 'awaiting_email_confirm'
-                              ? t('workspace.sidebar.syncNeedsVerify')
-                              : t('workspace.sidebar.syncError')
-                }
-                ariaLabel={t('workspace.sidebar.syncAria')}
-                onClick={handleOpenSettingsSync}
-              />
-
-              {settings.hasMasterPin ? (
-                <TooltipHint label={vaultLocked ? t('workspace.sidebar.unlockVault') : t('workspace.sidebar.lockVault')}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (vaultLocked) {
-                        setUnlockOpen(true);
-                      } else {
-                        void window.kapsula.lockVaultPin();
-                        toast(t('workspace.sidebar.vaultLockedToast'));
-                      }
-                    }}
-                    className="k-interactive w-8 h-8 rounded-[8px] flex items-center justify-center text-[var(--k-ink-secondary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer shrink-0"
-                    aria-label={vaultLocked ? t('workspace.sidebar.unlockVault') : t('workspace.sidebar.lockVault')}
-                  >
-                    {vaultLocked ? (
-                      <LiveIcon icon={LockKeyholeIcon} size={15} className="text-[var(--k-accent)]" />
-                    ) : (
-                      <LiveIcon icon={LockKeyholeOpenIcon} size={15} className="text-[var(--k-emerald)]" />
-                    )}
-                  </button>
-                </TooltipHint>
-              ) : null}
-
-              <SidebarThemeButton
-                theme={settings.theme}
-                prefersReduced={Boolean(prefersReduced)}
-                tooltipLabel={settings.theme === 'light' ? t('workspace.sidebar.darkTheme') : t('workspace.sidebar.lightTheme')}
-                ariaLabel={t('workspace.sidebar.toggleThemeAria')}
-                onClick={handleToggleTheme}
-              />
-            </div>
-          </div>
-        </div>
-        {sidebarOpen ? (
-          <div
-            role="separator"
-            aria-orientation="vertical"
-            aria-label={t('nav.resizeSidebarAria')}
-            data-testid="sidebar-resize-handle"
-            onPointerDown={handleSidebarResizePointerDown}
-            onDoubleClick={() => {
-              setSidebarRail(false);
-              setSidebarWidth(244);
-            }}
-            className="k-no-drag group/resizer absolute top-0 right-0 w-[6px] h-full cursor-col-resize z-20 flex items-center justify-end"
-          >
-            <div
-              className={`w-[2px] h-full transition-colors duration-120 ${
-                sidebarDragging
-                  ? 'bg-[var(--k-accent)]'
-                  : 'bg-transparent group-hover/resizer:bg-[var(--k-accent)]/55'
-              }`}
-            />
-          </div>
-        ) : null}
-      </motion.aside>
+      <div aria-hidden="true" className="top-aurora" />
+      {/* Full-Height Animated Left Sidebar (Linear/Things split-shell: drag-resizable down to 64px Icon-Rail or full collapse) */}
+      <WorkspaceSidebar
+        sidebarRef={sidebarElRef}
+        sidebarOpen={sidebarOpen}
+        sidebarRail={sidebarRail}
+        sidebarWidth={sidebarWidth}
+        sidebarDragging={sidebarDragging}
+        sidebarRailSnapping={sidebarRailSnapping}
+        showTrafficLights={showTrafficLights}
+        prefersReduced={Boolean(prefersReduced)}
+        nav={nav}
+        counts={counts}
+        orbits={orbits}
+        boards={boards}
+        vaultLocked={vaultLocked}
+        hasMasterPin={Boolean(settings.hasMasterPin)}
+        theme={settings.theme}
+        appearanceConfig={appearanceConfig}
+        sectionAccentEnabled={sectionAccentEnabled}
+        workspaceAccentStyle={workspaceAccentStyle}
+        visiblePrimaryNavSections={visiblePrimaryNavSections}
+        hiddenNavSections={hiddenNavSections}
+        hiddenNavSet={hiddenNavSet}
+        isDefaultPrimaryNavOrder={isDefaultPrimaryNavOrder}
+        customizeSidebarOpen={customizeSidebarOpen}
+        onCustomizeSidebarOpenChange={setCustomizeSidebarOpen}
+        primaryNavSortable={primaryNavSortable}
+        orbitSortable={orbitSortable}
+        boardSortable={boardSortable}
+        cardDropTargetId={cardDropTargetId}
+        onCardDropTargetChange={setCardDropTargetId}
+        onClearSidebarDragStates={clearSidebarDragStates}
+        syncStatus={syncStatus}
+        showSyncSpinner={showSyncSpinner}
+        updaterState={updaterState}
+        onUpdaterStateChange={setUpdaterState}
+        onNavigate={navigateTo}
+        onResetBoardViewOverride={() => setBoardViewOverride(null)}
+        onCollapseSidebar={() => setSidebarOpen(false)}
+        onSidebarResizePointerDown={handleSidebarResizePointerDown}
+        onResetSidebarWidth={() => {
+          setSidebarRail(false);
+          setSidebarWidth(254);
+        }}
+        onMovePrimaryNavByStep={handleMovePrimaryNavByStep}
+        onHideNavSection={handleHideNavSection}
+        onShowAllNavSections={handleShowAllNavSections}
+        onToggleHiddenNavSection={handleToggleHiddenNavSection}
+        onResetPrimaryNavOrder={handleResetPrimaryNavOrder}
+        onDropItemOnNotes={handleDropItemOnNotes}
+        onMoveToOrbit={handleMoveToOrbit}
+        onMoveToBoard={handleMoveToBoard}
+        onMoveOrbitByStep={handleMoveOrbitByStep}
+        onDeleteOrbit={handleDeleteOrbit}
+        onMoveBoardByStep={handleMoveBoardByStep}
+        onDeleteBoard={handleDeleteBoard}
+        onOpenSectionEditor={setSectionEditor}
+        onOpenSettingsAppearance={handleOpenSettingsAppearance}
+        onOpenSettingsSync={handleOpenSettingsSync}
+        onOpenUnlock={() => setUnlockOpen(true)}
+        onToggleTheme={handleToggleTheme}
+      />
 
       {/* Right Main Column: Seamless Slim Chrome + Smoothly Reflowing Workspace */}
       <div
         data-testid="workspace-main-column"
         className="relative z-[1] flex-1 min-w-0 h-full flex flex-col overflow-hidden"
       >
-        {/* Lightweight Integrated Top Canvas Bar (46px, transparent glass over canvas, zero duplicate icons/titles) */}
-        <header className="h-[46px] shrink-0 grid grid-cols-[minmax(112px,1fr)_minmax(220px,400px)_minmax(max-content,1fr)] items-center px-3.5 gap-3 border-b border-[var(--k-border-hairline)] bg-[var(--k-bg-canvas)] k-drag-region">
-          {/* Left: Expand sidebar (smoothly revealed when collapsed) + Clean Breadcrumb Title */}
-          <div
-            data-testid="header-left-group"
-            className={`min-w-0 flex items-center gap-2 justify-self-start ${
-              showTrafficLights ? (!sidebarOpen ? 'pl-[68px]' : sidebarRail ? 'pl-[20px]' : '') : ''
-            }`}
-          >
-            {!sidebarOpen || sidebarRail ? (
-              <motion.div
-                key="expand-sidebar-slot"
-                initial={
-                  prefersReduced
-                    ? { opacity: 0 }
-                    : { opacity: 0, transform: 'translate3d(-6px, 0px, 0px)' }
-                }
-                animate={
-                  prefersReduced
-                    ? { opacity: 1 }
-                    : { opacity: 1, transform: 'translate3d(0px, 0px, 0px)' }
-                }
-                transition={{ duration: 0.13, ease: [0.22, 1, 0.36, 1] }}
-                className="w-[30px] shrink-0 k-no-drag"
-              >
-                <TooltipHint label={t('nav.showPanel')}>
-                  <button
-                    type="button"
-                    data-testid="toggle-sidebar-btn"
-                    onClick={() => {
-                      if (sidebarRail) {
-                        setSidebarRail(false);
-                      } else {
-                        setSidebarOpen(true);
-                      }
-                    }}
-                    className="k-interactive w-7.5 h-7.5 rounded-[8px] flex items-center justify-center text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer shrink-0"
-                    aria-label={t('nav.showSidebar')}
-                  >
-                    <LiveIcon icon={PanelLeftOpenIcon} size={16} />
-                  </button>
-                </TooltipHint>
-              </motion.div>
-            ) : null}
-
-            <div className="flex items-center gap-1.5 min-w-0">
-              {nav.type === 'orbit' ? (
-                <span className="text-[12.5px] text-[var(--k-ink-muted)] shrink-0">{t('nav.sectionsBreadcrumb')}</span>
-              ) : nav.type === 'board' ? (
-                <span className="text-[12.5px] text-[var(--k-ink-muted)] shrink-0">{t('nav.boardsBreadcrumb')}</span>
-              ) : null}
-              <span className="k-display font-semibold text-[14px] tracking-[-0.015em] text-[var(--k-ink-primary)] truncate">
-                {activeNavTitle}
-              </span>
-            </div>
-          </div>
-
-          {/* Center: Global Spotlight Search Bar with Live Cross-App Results */}
-          <div data-testid="header-center-group" className="relative w-full justify-self-center k-no-drag">
-            <div
-              className={`relative flex items-center w-full h-8 rounded-[10px] border transition-colors px-2.5 gap-2 ${
-                searchFocused
-                  ? 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-focus)] shadow-[0_0_0_2px_var(--k-accent-soft)]'
-                  : 'bg-[var(--k-bg-surface-1)]/70 border-[var(--k-border-hairline)] hover:border-[var(--k-border-strong)]'
-              }`}
-            >
-              <LiveIcon
-                icon={SearchIcon}
-                size={14}
-                active={searchFocused}
-                className="text-[var(--k-ink-muted)] shrink-0"
-              />
-              <input
-                ref={searchInputRef}
-                data-testid="global-search-input"
-                type="text"
-                value={searchQuery}
-                onFocus={() => setSearchFocused(true)}
-                onBlur={() => setSearchFocused(false)}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={t('workspace.searchPlaceholder')}
-                className="flex-1 min-w-0 bg-transparent text-[12.5px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] outline-none select-text"
-              />
-              {searchQuery ? (
-                <button
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => setSearchQuery('')}
-                  className="k-interactive w-5 h-5 rounded-[6px] flex items-center justify-center text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-3)] cursor-pointer shrink-0"
-                  aria-label={t('common.clearSearch')}
-                >
-                  <X size={12} weight="bold" />
-                </button>
-              ) : (
-                <span className="k-mono text-[10px] text-[var(--k-ink-muted)] px-1.5 py-0.5 rounded bg-[var(--k-bg-surface-2)]/80 shrink-0 hidden sm:inline">
-                  {isMac ? '⌘F' : 'Ctrl+F'}
-                </span>
-              )}
-            </div>
-
-            <GlobalSearchPopover
-              open={searchFocused}
-              query={searchQuery}
-              items={items}
-              calendarEvents={calendarEvents}
-              tasks={tasks}
-              orbits={orbits}
-              serverSearchIds={serverSearchIds}
-              onClose={() => {
-                setSearchFocused(false);
-                searchInputRef.current?.blur();
-              }}
-              onOpenItem={(it) => handleOpenItem(it)}
-              onOpenEvent={(ev) => {
-                navigateTo({ type: 'calendar' });
-                setFocusCalendarEventId(ev.id);
-              }}
-              onToggleTask={(taskEntry) => {
-                void handleToggleVaultTask(taskEntry).catch(() => {});
-              }}
-              onOpenNewNote={handleOpenBlankDraft}
-              onOpenTriage={() => setTriageOpen(true)}
-              onOpenAssistant={() => setAssistantOpen(true)}
-              onOpenCalendarNew={() => {
-                navigateTo({ type: 'calendar' });
-                setCalendarCreateTrigger((n) => n + 1);
-              }}
-            />
-          </div>
-
-          {/* Right: Quiet Actions + Window Controls */}
-          <div
-            data-testid="header-right-group"
-            className="flex items-center gap-1 justify-self-end k-no-drag shrink-0"
-          >
-            <TooltipHint
-              label={
-                counts.unsorted > 0
-                  ? t('workspace.triageTooltipCount', { count: counts.unsorted })
-                  : t('workspace.triageTooltip')
-              }
-            >
-              <button
-                type="button"
-                data-testid="smart-triage-btn"
-                onClick={() => setTriageOpen(true)}
-                className="k-interactive relative h-7.5 px-2.5 rounded-[8px] flex items-center gap-1.5 text-[12px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer shrink-0"
-              >
-                <FunnelSimple size={14} className="text-[var(--k-ink-secondary)]" />
-                <span className="hidden xl:inline">{t('workspace.triageButton')}</span>
-                {counts.unsorted > 0 ? (
-                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--k-accent)] shrink-0" />
-                ) : null}
-              </button>
-            </TooltipHint>
-
-            <HeaderAssistantButton
-              assistantOpen={assistantOpen}
-              prefersReduced={Boolean(prefersReduced)}
-              label={t('workspace.assistantButton')}
-              onToggle={handleToggleAssistant}
-            />
-
-            {!isMac ? (
-              <>
-                <div className="w-px h-4 bg-[var(--k-border-hairline)] mx-1" />
-
-                <div className="flex items-center gap-0.5">
-                  <button
-                    type="button"
-                    onClick={() => void window.kapsula.windowAction('minimize')}
-                    className="k-interactive w-7 h-7 rounded-[7px] flex items-center justify-center text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer"
-                    aria-label={t('main.menu.minimize')}
-                  >
-                    <Minus size={13.5} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void window.kapsula.windowAction('maximize')}
-                    className="k-interactive w-7 h-7 rounded-[7px] flex items-center justify-center text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer"
-                    aria-label={t('common.expand')}
-                  >
-                    <Square size={11.5} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void window.kapsula.windowAction('close')}
-                    className="k-interactive w-7 h-7 rounded-[7px] flex items-center justify-center text-[var(--k-ink-muted)] hover:text-white hover:bg-[var(--k-danger)] cursor-pointer"
-                    aria-label={t('common.close')}
-                  >
-                    <X size={13.5} />
-                  </button>
-                </div>
-              </>
-            ) : null}
-          </div>
-        </header>
+        {/* Integrated drag strip and search */}
+        <WorkspaceHeader
+          sidebarOpen={sidebarOpen}
+          sidebarRail={sidebarRail}
+          showTrafficLights={showTrafficLights}
+          isMac={isMac}
+          prefersReduced={Boolean(prefersReduced)}
+          nav={nav}
+          activeNavTitle={activeNavTitle}
+          searchInputRef={searchInputRef}
+          searchFocused={searchFocused}
+          onSearchFocusedChange={setSearchFocused}
+          searchQuery={searchQuery}
+          onSearchQueryChange={setSearchQuery}
+          items={items}
+          calendarEvents={calendarEvents}
+          tasks={tasks}
+          orbits={orbits}
+          serverSearchIds={serverSearchIds}
+          unsortedCount={counts.unsorted}
+          assistantOpen={assistantOpen}
+          onExpandSidebar={() => {
+            if (sidebarRail) {
+              setSidebarRail(false);
+            } else {
+              setSidebarOpen(true);
+            }
+          }}
+          onOpenItem={(it) => handleOpenItem(it)}
+          onOpenEvent={(ev) => {
+            navigateTo({ type: 'calendar' });
+            setFocusCalendarEventId(ev.id);
+          }}
+          onToggleTask={(taskEntry) => {
+            void handleToggleVaultTask(taskEntry).catch(() => {});
+          }}
+          onOpenNewNote={handleOpenBlankDraft}
+          onOpenTriage={() => setTriageOpen(true)}
+          onOpenAssistant={() => setAssistantOpen(true)}
+          onOpenCalendarNew={() => {
+            navigateTo({ type: 'calendar' });
+            setCalendarCreateTrigger((n) => n + 1);
+          }}
+          onToggleAssistant={handleToggleAssistant}
+        />
 
         {/* Main Scrollable Workspace Canvas + Seamless Full-Canvas Note Document View */}
         <ScopedAccentContext.Provider value={workspaceAccentStyle}>
@@ -4618,35 +3232,48 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
         >
           <div
             ref={feedCanvasRef}
-            aria-hidden={isNoteDocumentOpen}
+            aria-hidden={isNoteDocumentOpen || searchFocused}
             className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden"
           >
+            {/* Stationary Section Mode Switcher: Лента | Заметки | Задачи
+                Permanently anchored directly under WorkspaceHeader so tabs never teleport. */}
+            {showFeedToolbar ? (
+              <div
+                data-testid="workspace-mode-bar"
+                style={{ paddingLeft: 'var(--k-page-px)', paddingRight: 'var(--k-page-px)' }}
+                className="shrink-0 w-full pt-0.5 pb-2 flex items-center"
+              >
+                {renderPrimaryModeTabs()}
+              </div>
+            ) : null}
             <ContextMenuSurface
               entries={feedBackgroundMenuEntries}
-              className={`flex-1 min-w-0 min-h-0 relative ${
-                isFullHeightCanvas ? 'overflow-hidden' : 'overflow-y-auto k-scroll-stable'
-              }`}
+              className="flex-1 min-w-0 min-h-0 relative overflow-hidden"
             >
-          <main className={isFullHeightCanvas ? 'h-full min-h-0 flex flex-col overflow-hidden' : 'min-h-full'}>
+            <motion.main
+              key={sceneKey}
+              initial={{ opacity: prefersReduced ? 1 : 0.88, y: prefersReduced ? 0 : 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: prefersReduced ? 0.06 : 0.14, ease: [0.23, 1, 0.32, 1] }}
+              className={`h-full min-h-0 ${
+                isFullHeightCanvas
+                  ? 'flex flex-col overflow-hidden pr-[6px]'
+                  : isInlineTasksMode
+                    ? 'flex flex-col overflow-hidden'
+                    : 'overflow-y-auto k-scroll-stable k-scroll-fade'
+              } ${hasSelectionActive ? 'pb-24' : ''}`}
+            >
             {nav.type === 'notes' ? (
-              <motion.div
-                key="nav-notes"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.12, ease: [0.23, 1, 0.32, 1] }}
+              <div
                 className="flex-1 min-h-0 h-full flex overflow-hidden"
               >
                 {renderNotesHubView({
                   viewKey: 'nav-notes-all',
                   scopedItems: items,
                 })}
-              </motion.div>
+              </div>
             ) : nav.type === 'media' ? (
-              <motion.div
-                key="nav-media"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.12, ease: [0.23, 1, 0.32, 1] }}
+              <div
                 style={{ paddingLeft: 'var(--k-page-px)', paddingRight: 'var(--k-page-px)', paddingTop: 'var(--k-page-py)', paddingBottom: 'var(--k-page-py)' }}
                 className="max-w-[1360px] mx-auto"
               >
@@ -4667,15 +3294,11 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                   onDelete={handleDeleteItem}
                   onUpdateCanvasPosition={handleUpdateCanvasPosition}
                 />
-              </motion.div>
+              </div>
             ) : nav.type === 'tasks' ? (
-              <motion.div
-                key="nav-tasks"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.12, ease: [0.23, 1, 0.32, 1] }}
+              <div
                 style={{ paddingLeft: 'var(--k-page-px)', paddingRight: 'var(--k-page-px)', paddingTop: 'var(--k-page-py)', paddingBottom: 'var(--k-page-py)' }}
-                className={`${tasksViewMode === 'board' ? 'max-w-[1520px]' : 'max-w-[1100px]'} mx-auto transition-[max-width] duration-180`}
+                className={`${tasksViewMode === 'board' ? 'max-w-[1520px]' : 'max-w-[1220px]'} mx-auto transition-[max-width] duration-180`}
               >
                 <TasksHubView
                   tasks={tasks}
@@ -4719,13 +3342,9 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                       .catch(() => {});
                   }}
                 />
-              </motion.div>
+              </div>
             ) : nav.type === 'calendar' ? (
-              <motion.div
-                key="nav-calendar"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.12, ease: [0.23, 1, 0.32, 1] }}
+              <div
                 style={{ paddingLeft: 'var(--k-page-px)', paddingRight: 'var(--k-page-px)', paddingTop: 'var(--k-page-py)', paddingBottom: 'var(--k-page-py)' }}
                 className="max-w-[1260px] mx-auto"
               >
@@ -4748,30 +3367,12 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                       .catch(() => {});
                   }}
                 />
-              </motion.div>
+              </div>
             ) : isInlineNotesMode ? (
-              <div className="h-full min-h-0 flex flex-col overflow-hidden">
-                <div
-                  style={{ paddingLeft: 'var(--k-page-px)', paddingRight: 'var(--k-page-px)' }}
-                  className="shrink-0 py-2.5 border-b border-[var(--k-border-hairline)] bg-[var(--k-bg-canvas)]"
-                >
-                  <div className="flex flex-wrap items-center gap-1" data-testid="feed-quick-filters">
-                    {renderQuickFilterChips('notes')}
-                  </div>
-                </div>
-                <motion.div
-                  key={
-                    nav.type === 'orbit'
-                      ? `inline-notes-orbit-${nav.orbitId}`
-                      : nav.type === 'board'
-                        ? `inline-notes-board-${nav.boardId}`
-                        : 'inline-notes-flow'
-                  }
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ duration: 0.12, ease: [0.23, 1, 0.32, 1] }}
-                  className="flex-1 min-h-0 flex overflow-hidden"
-                >
+              <div
+                className="h-full min-h-0 flex-1 flex flex-col overflow-hidden"
+              >
+                <div className="flex-1 min-h-0 flex overflow-hidden">
                   {renderNotesHubView({
                     viewKey:
                       nav.type === 'orbit'
@@ -4783,37 +3384,21 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                     defaultOrbitId: nav.type === 'orbit' ? nav.orbitId : undefined,
                     defaultFocusBoardId: nav.type === 'board' ? nav.boardId : null,
                   })}
-                </motion.div>
+                </div>
               </div>
             ) : isInlineTasksMode ? (
-              <div className="h-full min-h-0 flex flex-col overflow-hidden">
-                <div
-                  style={{ paddingLeft: 'var(--k-page-px)', paddingRight: 'var(--k-page-px)' }}
-                  className="shrink-0 py-2.5 border-b border-[var(--k-border-hairline)] bg-[var(--k-bg-canvas)]"
-                >
-                  <div className="flex flex-wrap items-center gap-1" data-testid="feed-quick-filters">
-                    {renderQuickFilterChips('tasks')}
-                  </div>
-                </div>
-                <div className="flex-1 min-h-0 overflow-y-auto">
-                  <motion.div
-                    key={
-                      nav.type === 'orbit'
-                        ? `inline-tasks-orbit-${nav.orbitId}`
-                        : nav.type === 'board'
-                          ? `inline-tasks-board-${nav.boardId}`
-                          : 'inline-tasks-flow'
-                    }
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ duration: 0.12, ease: [0.23, 1, 0.32, 1] }}
+              <div
+                className="h-full min-h-0 flex-1 flex flex-col overflow-hidden"
+              >
+                <div className="flex-1 min-h-0 overflow-y-auto k-scroll-stable k-scroll-fade">
+                  <div
                     style={{
                       paddingLeft: 'var(--k-page-px)',
                       paddingRight: 'var(--k-page-px)',
-                      paddingTop: 'var(--k-page-py)',
+                      paddingTop: '8px',
                       paddingBottom: 'var(--k-page-py)',
                     }}
-                    className={`${tasksViewMode === 'board' ? 'max-w-[1520px]' : 'max-w-[1100px]'} mx-auto transition-[max-width] duration-180`}
+                    className={`${tasksViewMode === 'board' ? 'max-w-[1520px]' : 'max-w-[1220px]'} mx-auto transition-[max-width] duration-180`}
                   >
                     <TasksHubView
                       tasks={tasks}
@@ -4865,25 +3450,30 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                           .catch(() => {});
                       }}
                     />
-                  </motion.div>
+                  </div>
                 </div>
               </div>
             ) : (
               <div
-                style={{ paddingLeft: 'var(--k-page-px)', paddingRight: 'var(--k-page-px)', paddingTop: 'var(--k-page-py)', paddingBottom: 'var(--k-page-py)' }}
-                className="max-w-[1280px] mx-auto space-y-4 @container"
+                style={{
+                  paddingLeft: 'var(--k-page-px)',
+                  paddingRight: 'var(--k-page-px)',
+                  paddingTop: showFeedToolbar ? '8px' : 'var(--k-page-py)',
+                  paddingBottom: 'var(--k-page-py)',
+                }}
+                className="max-w-[1280px] mx-auto space-y-5 @container"
               >
                 {/* Streamlined Single-Row Secrets Header */}
                 {nav.type === 'secrets' ? (
                   vaultLocked ? (
-                    <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] shadow-[var(--k-shadow-card)]">
+                    <div className="k-card-surface flex flex-wrap items-center justify-between gap-3 p-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-[var(--k-accent-soft)] text-[var(--k-accent)] flex items-center justify-center shrink-0">
+                        <div className="w-10 h-10 rounded-2xl k-well text-[var(--k-accent)] flex items-center justify-center shrink-0">
                           <LockKey size={18} />
                         </div>
                         <div>
-                          <div className="text-[14px] font-semibold">{t('vault.lockedTitle')}</div>
-                          <div className="text-[12px] text-[var(--k-ink-muted)]">
+                          <div className="text-[14.5px] font-semibold">{t('vault.lockedTitle')}</div>
+                          <div className="text-[12.5px] text-[var(--k-ink-muted)]">
                             {t('vault.lockedDesc')}
                           </div>
                         </div>
@@ -4892,7 +3482,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                         type="button"
                         data-testid="unlock-vault-btn"
                         onClick={() => setUnlockOpen(true)}
-                        className="k-interactive h-9 px-4 rounded-xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[13px] font-medium hover:bg-[var(--k-accent-hover)] cursor-pointer"
+                        className="k-cta-primary h-9.5 px-5 text-[13px] font-semibold cursor-pointer"
                       >
                         {t('vault.openButton')}
                       </button>
@@ -4912,7 +3502,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                             { value: 'note', label: t('vault.filter.notes') },
                           ]}
                         />
-                        <span className="text-[11.5px] text-[var(--k-ink-muted)] k-tabular hidden sm:inline">
+                        <span className="text-[12px] text-[var(--k-ink-muted)] k-tabular hidden sm:inline">
                           {wipeSeconds > 0
                             ? t('vault.wipePill', { seconds: wipeSeconds })
                             : t('vault.wipeLocalPill')}
@@ -4929,7 +3519,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                             <button
                               type="button"
                               data-testid="new-secret-btn"
-                              className="k-interactive h-8 px-3.5 rounded-xl bg-[var(--k-accent)] hover:bg-[var(--k-accent-hover)] text-[var(--k-ink-on-accent)] text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                              className="k-cta-primary h-10 px-5 text-[14px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                             >
                               <Plus size={13} weight="bold" />
                               <span>{t('vault.addButton')}</span>
@@ -4966,7 +3556,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                           <button
                             type="button"
                             onClick={() => void window.kapsula.lockVaultPin()}
-                            className="k-interactive h-8 px-2.5 rounded-xl border border-[var(--k-border-hairline)] text-[12px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer"
+                            className="k-pill-raised k-interactive h-9 px-3 text-[12px] font-medium cursor-pointer"
                           >
                             {t('vault.lockButton')}
                           </button>
@@ -4980,7 +3570,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 {nav.type === 'archive' ? (
                   <div
                     data-testid="archive-banner"
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] px-4 py-3 shadow-[var(--k-shadow-card)]"
+                    className="k-card-surface flex flex-wrap items-center justify-between gap-3 px-4 py-3"
                   >
                     <div className="flex items-center gap-2.5 text-[12.5px] text-[var(--k-ink-secondary)]">
                       <Archive weight="duotone" className="w-4.5 h-4.5 text-[var(--k-accent)] shrink-0" />
@@ -4994,7 +3584,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 {nav.type === 'trash' ? (
                   <div
                     data-testid="trash-banner"
-                    className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 rounded-2xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] px-4 py-3 shadow-[var(--k-shadow-card)]"
+                    className="k-card-surface flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 px-4 py-3"
                   >
                     <div className="flex items-center gap-2.5 min-w-0 flex-1 text-[12.5px] text-[var(--k-ink-secondary)]">
                       <Info weight="duotone" className="w-4.5 h-4.5 text-[var(--k-accent)] shrink-0" />
@@ -5007,7 +3597,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                       data-testid="empty-trash-btn"
                       disabled={trashedItems.length === 0 || trashActionBusy}
                       onClick={() => setConfirmEmptyTrashOpen(true)}
-                      className="k-interactive inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border border-[var(--k-danger)]/35 bg-[var(--k-danger-soft)] text-[var(--k-danger)] hover:bg-[var(--k-danger)] hover:text-white text-[12px] font-medium whitespace-nowrap cursor-pointer shrink-0 disabled:opacity-45 disabled:pointer-events-none"
+                      className="k-interactive inline-flex items-center gap-1.5 h-8.5 px-3.5 rounded-full bg-[var(--k-danger-soft)] text-[var(--k-danger)] hover:bg-[var(--k-danger)] hover:text-white text-[12px] font-medium whitespace-nowrap cursor-pointer shrink-0 disabled:opacity-45 disabled:pointer-events-none"
                     >
                       <Trash className="w-3.5 h-3.5 shrink-0" />
                       <span>{t('workspace.emptyTrashButton')}</span>
@@ -5015,8 +3605,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                   </div>
                 ) : null}
 
-                {/* Collapsible Compact OmniComposer */}
-                {nav.type !== 'archive' && nav.type !== 'trash' && nav.type !== 'secrets' ? (
+                {/* Collapsible Compact OmniComposer (hidden in Board mode so Canvas owns the single primary CTA) */}
+                {nav.type !== 'archive' && nav.type !== 'trash' && nav.type !== 'secrets' && effectiveLayoutMode !== 'board' ? (
                   <OmniComposer
                     orbits={orbits}
                     activeOrbitId={nav.type === 'orbit' ? nav.orbitId : null}
@@ -5033,178 +3623,24 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
 
                 {/* Unified Single-Row Feed Controls — right-anchored controls stay locked in place across sections */}
                 {showFeedToolbar ? (
-                  <div
-                    data-testid="feed-toolbar-row"
-                    className="flex flex-nowrap items-center justify-between gap-1.5 min-w-0"
-                  >
-                    <div
-                      className="flex flex-nowrap items-center gap-1 min-w-0 flex-1"
-                      data-testid="feed-quick-filters"
-                    >
-                      <div
-                        data-testid="feed-quick-filters-scroll"
-                        className="flex flex-nowrap items-center gap-0.5 min-w-0 overflow-x-auto k-scroll-hidden py-0.5 -my-0.5"
-                      >
-                        {renderQuickFilterChips()}
-                      </div>
-
-                      {selectableVisibleIds.length > 0 ? (
-                        <button
-                          type="button"
-                          data-testid="feed-select-toggle-btn"
-                          onClick={() => {
-                            if (selectedIds.length === selectableVisibleIds.length) {
-                              setSelectedIds([]);
-                            } else {
-                              setSelectedIds(selectableVisibleIds);
-                            }
-                          }}
-                          className={`k-interactive h-7 px-1.5 rounded-full text-[11.5px] font-medium cursor-pointer whitespace-nowrap shrink-0 ${
-                            selectedIds.length > 0
-                              ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)] border border-[var(--k-accent)]/35 hover:bg-[var(--k-accent)]/20'
-                              : 'text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] border border-transparent'
-                          }`}
-                        >
-                          {selectedIds.length === selectableVisibleIds.length
-                            ? t('workspace.selectToggleOff')
-                            : selectedIds.length > 0
-                              ? t('workspace.selectResetCount', { count: selectedIds.length })
-                              : t('common.select')}
-                        </button>
-                      ) : null}
-                    </div>
-
-                    <div
-                      data-testid="feed-toolbar-controls"
-                      className={`flex items-center gap-1 shrink-0 ml-auto transition-opacity duration-140 ${
-                        assistantOpen ? 'max-[1680px]:opacity-0 max-[1680px]:pointer-events-none' : 'opacity-100'
-                      }`}
-                    >
-                      <span
-                        data-testid="feed-visible-count"
-                        className="w-[22px] text-right text-[11.5px] text-[var(--k-ink-muted)] k-tabular hidden sm:inline-block shrink-0"
-                      >
-                        <NumberFlow value={visibleItems.length} />
-                      </span>
-
-                      <PopoverSurface
-                        align="end"
-                        side="bottom"
-                        widthClass="w-[196px] !p-1.5"
-                        trigger={
-                          <button
-                            type="button"
-                            data-testid="feed-mute-filter-select"
-                            title={
-                              filterMuteMode === 'all'
-                                ? t('workspace.filter.muteAll')
-                                : filterMuteMode === 'active'
-                                  ? t('workspace.filter.muteHide')
-                                  : t('workspace.filter.muteOnly')
-                            }
-                            aria-label={t('workspace.filter.muteAll')}
-                            className={`k-interactive inline-flex items-center justify-center gap-0.5 h-8 rounded-lg border text-[12px] font-medium cursor-pointer shrink-0 ${
-                              filterMuteMode === 'active' ? 'px-2.5' : 'w-[36px] px-1'
-                            } ${
-                              filterMuteMode !== 'all'
-                                ? 'border-[var(--k-accent)]/45 bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
-                                : 'border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:border-[var(--k-border-strong)]'
-                            }`}
-                          >
-                            <EyeSlash
-                              weight={filterMuteMode === 'muted' ? 'fill' : 'regular'}
-                              className="w-3.5 h-3.5 shrink-0"
-                            />
-                            {filterMuteMode === 'muted' && scopedMutedCount > 0 ? (
-                              <span className="k-tabular text-[11px]">{scopedMutedCount}</span>
-                            ) : filterMuteMode === 'active' ? (
-                              <span className="text-[11px] max-w-[72px] truncate">
-                                {t('workspace.filter.muteHide')}
-                              </span>
-                            ) : scopedMutedCount > 0 ? (
-                              <span className="k-tabular text-[11px] opacity-75">{scopedMutedCount}</span>
-                            ) : null}
-                          </button>
-                        }
-                      >
-                        <div className="space-y-0.5 text-[12.5px]">
-                          {(
-                            [
-                              { id: 'all', label: t('workspace.filter.muteAll') },
-                              { id: 'active', label: t('workspace.filter.muteHide') },
-                              {
-                                id: 'muted',
-                                label:
-                                  scopedMutedCount > 0
-                                    ? t('workspace.filter.muteOnlyCount', { count: scopedMutedCount })
-                                    : t('workspace.filter.muteOnly'),
-                              },
-                            ] as const
-                          ).map((opt) => {
-                            const active = filterMuteMode === opt.id;
-                            return (
-                              <button
-                                key={opt.id}
-                                type="button"
-                                onClick={() => setFilterMuteMode(opt.id)}
-                                className={`k-interactive w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-left cursor-pointer ${
-                                  active
-                                    ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)] font-medium'
-                                    : 'text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)]'
-                                }`}
-                              >
-                                <span>{opt.label}</span>
-                                {active ? <Check weight="bold" className="w-3.5 h-3.5 shrink-0" /> : null}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </PopoverSurface>
-
-                      <SelectMenu
-                        value={sortOrder}
-                        onChange={(v) => setSortOrder(v as SortMode)}
-                        options={[
-                          { value: 'flow', label: t('workspace.sort.flow') },
-                          { value: 'created_desc', label: t('workspace.sort.createdDesc') },
-                          { value: 'created_asc', label: t('workspace.sort.createdAsc') },
-                          { value: 'updated_desc', label: t('workspace.sort.updatedDesc') },
-                          { value: 'title_asc', label: t('workspace.sort.titleAsc') },
-                          { value: 'media_first', label: t('workspace.sort.mediaFirst') },
-                        ]}
-                        size="sm"
-                        align="end"
-                        className="w-[118px] !px-2 !gap-1.5"
-                        data-testid="feed-sort-select"
-                      />
-
-                      <SegmentedControl
-                        value={effectiveLayoutMode}
-                        onChange={handleLayoutChange}
-                        size="xs"
-                        options={[
-                          { value: 'grid', label: t('workspace.view.grid'), icon: <GridFour size={13.5} /> },
-                          { value: 'list', label: t('workspace.view.list'), icon: <ListBullets size={13.5} /> },
-                          { value: 'board', label: t('workspace.view.board'), icon: <Swatches size={13.5} /> },
-                        ]}
-                      />
-                    </div>
-                  </div>
+                  <FeedToolbar
+                    quickFilterChips={renderQuickFilterChips()}
+                    selectableVisibleIds={selectableVisibleIds}
+                    selectedIds={selectedIds}
+                    onSelectedIdsChange={setSelectedIds}
+                    assistantOpen={assistantOpen}
+                    visibleCount={visibleItems.length}
+                    filterMuteMode={filterMuteMode}
+                    onFilterMuteModeChange={setFilterMuteMode}
+                    scopedMutedCount={scopedMutedCount}
+                    sortOrder={sortOrder}
+                    onSortOrderChange={setSortOrder}
+                    effectiveLayoutMode={effectiveLayoutMode}
+                    onLayoutChange={handleLayoutChange}
+                  />
                 ) : null}
 
-                {/* Feed Body transitions cleanly on section change */}
-                <motion.div
-                  key={
-                    nav.type === 'orbit'
-                      ? `orbit:${nav.orbitId}`
-                      : nav.type === 'board'
-                        ? `board:${nav.boardId}`
-                        : nav.type
-                  }
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ duration: 0.12, ease: [0.23, 1, 0.32, 1] }}
-                >
+                <div>
                 {loading ? (
                   <div key="feed-loading" className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
                     {[0, 1, 2, 3, 4, 5].map((i) => (
@@ -5238,8 +3674,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                     onCreateBoardNote={handleOpenBlankDraft}
                   />
                 ) : visibleItems.length === 0 ? (
-                  <div key="feed-empty" className="py-16 px-6 text-center rounded-[16px] border border-dashed border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)]/50 space-y-3">
-                    <div className="w-11 h-11 mx-auto rounded-[12px] bg-[var(--k-bg-surface-2)] flex items-center justify-center text-[var(--k-ink-muted)]">
+                  <div key="feed-empty" className="k-empty-stage">
+                    <div className="k-well size-14 mx-auto rounded-[18px] flex items-center justify-center text-[var(--k-accent)]">
                       {nav.type === 'secrets' ? (
                         <LockKey size={22} />
                       ) : nav.type === 'trash' ? (
@@ -5290,24 +3726,12 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                         >
                           {t('workspace.resetSearch')}
                         </button>
-                      ) : nav.type === 'secrets' && !vaultLocked ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setNewSecretKind('password');
-                            setNewSecretOpen(true);
-                          }}
-                          className="k-interactive inline-flex items-center gap-1.5 h-8.5 px-3.5 rounded-xl bg-[var(--k-accent)] hover:bg-[var(--k-accent-hover)] text-[var(--k-ink-on-accent)] text-[12.5px] font-medium cursor-pointer"
-                        >
-                          <Plus size={14} weight="bold" />
-                          <span>{t('vault.addButton')}</span>
-                        </button>
                       ) : nav.type !== 'archive' && nav.type !== 'trash' && nav.type !== 'secrets' ? (
                         <>
                           <button
                             type="button"
                             onClick={handleOpenBlankDraft}
-                            className="k-interactive inline-flex items-center gap-1.5 h-8.5 px-3.5 rounded-xl bg-[var(--k-accent)] hover:bg-[var(--k-accent-hover)] text-[var(--k-ink-on-accent)] text-[12.5px] font-medium cursor-pointer"
+                            className="k-cta-primary inline-flex items-center gap-1.5 h-10 px-5 text-[14px] font-semibold cursor-pointer"
                           >
                             <NotePencil size={14} />
                             <span>{t('workspace.createNote')}</span>
@@ -5563,7 +3987,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                     key="feed-secrets"
                     data-testid="vault-grid-container"
                     style={{ gap: 'var(--k-grid-gap)' }}
-                    className="grid grid-cols-1 @[560px]:grid-cols-2 @[880px]:grid-cols-3 items-start"
+                    className="k-masonry grid grid-cols-1 @[560px]:grid-cols-2 @[880px]:grid-cols-3 items-start"
                   >
                     {renderedItems.map((item) => (
                       <MemoryCardRouter
@@ -5598,10 +4022,9 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 ) : (
                   <div
                     key="feed-grid"
-                    ref={feedGridAnimRef}
                     data-testid="feed-grid-container"
                     style={{ gridAutoRows: `${MASONRY_ROW_UNIT_PX}px`, columnGap: 'var(--k-grid-gap)' }}
-                    className="grid grid-cols-1 @[560px]:grid-cols-2 @[880px]:grid-cols-3 items-start"
+                    className="k-masonry grid grid-cols-1 @[560px]:grid-cols-2 @[880px]:grid-cols-3 items-start"
                   >
                     {renderedItems.map((item) => (
                       <MasonryCardCell key={item.id}>
@@ -5637,158 +4060,31 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                   </div>
                 )}
                 {showFeedPaginationSentinel ? (
-                  <div ref={feedSentinelRef} aria-hidden="true" className="h-4 w-full" />
+                  <div ref={setFeedSentinel} aria-hidden="true" className="h-4 w-full" />
                 ) : null}
-                </motion.div>
+                </div>
               </div>
             )}
-
-            {/* Floating Multi-Select Bulk Action Dock */}
-            <AnimatePresence>
-              {selectedIds.length > 0 ? (
-                <motion.div
-                  key="bulk-action-dock"
-                  data-testid="bulk-action-dock"
-                  initial={
-                    prefersReduced
-                      ? { opacity: 0, transform: 'translate3d(-50%, 0px, 0)' }
-                      : { opacity: 0, transform: 'translate3d(-50%, 16px, 0)' }
-                  }
-                  animate={
-                    prefersReduced
-                      ? { opacity: 1, transform: 'translate3d(-50%, 0px, 0)' }
-                      : { opacity: 1, transform: 'translate3d(-50%, 0px, 0)' }
-                  }
-                  exit={
-                    prefersReduced
-                      ? { opacity: 0, transform: 'translate3d(-50%, 0px, 0)' }
-                      : { opacity: 0, transform: 'translate3d(-50%, 14px, 0)' }
-                  }
-                  transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-                  className="fixed bottom-5 left-1/2 z-40 max-w-[calc(100vw-24px)] overflow-x-auto k-scroll-hidden flex flex-nowrap items-center gap-1 px-2.5 py-1.5 rounded-[14px] bg-[var(--k-bg-surface-1)] border border-[var(--k-border-strong)] shadow-[var(--k-shadow-popover)]"
-                >
-                  <span className="inline-flex items-center gap-1.5 pl-1.5 pr-1 text-[12px] font-medium text-[var(--k-ink-secondary)] whitespace-nowrap shrink-0 k-tabular">
-                    <span>{t('workspace.bulk.selected')}</span>
-                    <span
-                      data-testid="bulk-selected-count"
-                      className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-[6px] bg-[var(--k-bg-surface-2)] text-[var(--k-ink-primary)] font-semibold text-[11.5px]"
-                    >
-                      {selectedIds.length}
-                    </span>
-                  </span>
-
-                  <div className="w-px h-4 mx-0.5 bg-[var(--k-border-hairline)] shrink-0" />
-
-                  {selectedIds.length >= 2 ? (
-                    <button
-                      type="button"
-                      data-testid="bulk-synthesize-btn"
-                      onClick={() => {
-                        setSynthesizeSeedIds(null);
-                        setSynthesizeOpen(true);
-                      }}
-                      className="k-interactive h-8 px-3 rounded-[9px] bg-[var(--k-accent-soft)] border border-[var(--k-accent)]/35 text-[var(--k-accent)] hover:bg-[var(--k-accent)] hover:text-[var(--k-ink-on-accent)] hover:border-transparent text-[12.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      <Sparkle size={14} weight="fill" className="shrink-0" />
-                      <span>{t('workspace.bulk.synthesize')}</span>
-                    </button>
-                  ) : null}
-
-                  <PopoverSurface
-                    open={bulkOrbitMenuOpen}
-                    onOpenChange={setBulkOrbitMenuOpen}
-                    align="center"
-                    side="top"
-                    widthClass="w-[220px] !p-1.5"
-                    trigger={
-                      <button
-                        type="button"
-                        data-no-press-scale="true"
-                        className="k-interactive h-8 px-2.5 rounded-[9px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] text-[12.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-                      >
-                        <SquaresFour size={14} className="shrink-0" />
-                        <span>{t('workspace.bulk.toSection')}</span>
-                      </button>
-                    }
-                  >
-                    <div className="space-y-0.5 max-h-[260px] overflow-y-auto">
-                      <button
-                        type="button"
-                        onClick={() => void handleBulkMoveOrbit('')}
-                        className="k-interactive w-full text-left px-2.5 py-1.5 rounded-[7px] text-[12.5px] text-[var(--k-ink-muted)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer"
-                      >
-                        {t('nav.noSection')}
-                      </button>
-                      {orbits.map((o) => (
-                        <button
-                          key={o.id}
-                          type="button"
-                          onClick={() => void handleBulkMoveOrbit(o.id)}
-                          className="k-interactive w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[7px] text-[12.5px] hover:bg-[var(--k-bg-surface-2)] cursor-pointer"
-                        >
-                          <SectionIcon
-                            name={o.icon || 'Folder'}
-                            color={o.color}
-                            className="w-3.5 h-3.5 shrink-0"
-                          />
-                          <span className="truncate">{o.name}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </PopoverSurface>
-
-                  <button
-                    type="button"
-                    onClick={() => void handleBulkPin(true)}
-                    className="k-interactive h-8 px-2.5 rounded-[9px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] text-[12.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <PushPin size={14} className="shrink-0" />
-                    <span>{t('workspace.bulk.pin')}</span>
-                  </button>
-
-                  {(() => {
-                    const allSelectedMuted =
-                      selectedIds.length > 0 &&
-                      selectedIds.every((id) => items.find((it) => it.id === id)?.isMuted);
-                    return (
-                      <button
-                        type="button"
-                        data-testid="bulk-mute-btn"
-                        onClick={() => void handleBulkMute(!allSelectedMuted)}
-                        className="k-interactive h-8 px-2.5 rounded-[9px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] text-[12.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-                      >
-                        <EyeSlash size={14} weight={allSelectedMuted ? 'fill' : 'regular'} className="shrink-0" />
-                        <span>
-                          {t(allSelectedMuted ? 'workspace.bulk.unmute' : 'workspace.bulk.mute')}
-                        </span>
-                      </button>
-                    );
-                  })()}
-
-                  <div className="w-px h-4 mx-0.5 bg-[var(--k-border-hairline)] shrink-0" />
-
-                  <button
-                    type="button"
-                    onClick={() => void handleBulkDelete()}
-                    className="k-interactive h-8 px-2.5 rounded-[9px] hover:bg-[var(--k-danger-soft)] text-[var(--k-danger)] text-[12.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <Trash size={14} className="shrink-0" />
-                    <span>{t('common.delete')}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setSelectedIds([])}
-                    className="k-icon-toggle w-7 h-7 rounded-[8px] flex items-center justify-center shrink-0 text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer"
-                    aria-label={t('workspace.bulk.clear')}
-                  >
-                    <X size={14} />
-                  </button>
-                </motion.div>
-              ) : null}
-            </AnimatePresence>
-          </main>
+            </motion.main>
             </ContextMenuSurface>
+            {/* Anchor to the workspace, outside the masked scroller. */}
+            <BulkActionDock
+              selectedIds={selectedIds}
+              items={items}
+              orbits={orbits}
+              prefersReduced={Boolean(prefersReduced)}
+              bulkOrbitMenuOpen={bulkOrbitMenuOpen}
+              onBulkOrbitMenuOpenChange={setBulkOrbitMenuOpen}
+              onOpenSynthesize={() => {
+                setSynthesizeSeedIds(null);
+                setSynthesizeOpen(true);
+              }}
+              onBulkMoveOrbit={handleBulkMoveOrbit}
+              onBulkPin={handleBulkPin}
+              onBulkMute={handleBulkMute}
+              onBulkDelete={handleBulkDelete}
+              onClearSelection={() => setSelectedIds([])}
+            />
           </div>
         </div>
         </ScopedAccentContext.Provider>
@@ -5832,13 +4128,13 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                   opacity: 1,
                   transition: prefersReduced
                     ? { duration: 0.1 }
-                    : { duration: 0.2, ease: [0.22, 1, 0.36, 1] },
+                    : { duration: 0.13, ease: [0.22, 1, 0.36, 1] },
                 }}
                 exit={{
                   opacity: 0,
                   transition: prefersReduced
                     ? { duration: 0.08 }
-                    : { duration: 0.14, ease: [0.32, 0.72, 0, 1] },
+                    : { duration: 0.16, ease: [0.36, 0, 0.55, 1] },
                 }}
                 style={{ transform: 'translateZ(0)' }}
                 className={`k-modal-backdrop fixed inset-0 bg-[var(--k-bg-backdrop)] will-change-[opacity] ${
@@ -5855,23 +4151,20 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 initial={
                   prefersReduced
                     ? { opacity: 0 }
-                    : {
-                        opacity: 0,
-                        transform: 'perspective(1100px) translate3d(0, 14px, 0) rotateX(-5.5deg) scale(0.955)',
-                      }
+                    : { opacity: 0, y: 16, scale: 0.955 }
                 }
                 animate={
                   prefersReduced
                     ? { opacity: 1, transition: { duration: 0.12 } }
                     : {
                         opacity: 1,
-                        transform: 'perspective(1100px) translate3d(0, 0px, 0) rotateX(0deg) scale(1)',
+                        y: 0,
+                        scale: 1,
                         transition: {
                           type: 'spring',
-                          stiffness: 490,
-                          damping: 34,
-                          mass: 0.68,
-                          opacity: { duration: 0.14, ease: [0.22, 1, 0.36, 1] },
+                          duration: 0.42,
+                          bounce: 0.14,
+                          opacity: { duration: 0.2, ease: [0.22, 1, 0.36, 1] },
                         },
                       }
                 }
@@ -5880,13 +4173,14 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                     ? { opacity: 0, transition: { duration: 0.1 } }
                     : {
                         opacity: 0,
-                        transform: 'perspective(1100px) translate3d(0, 8px, 0) rotateX(-3deg) scale(0.97)',
-                        transition: { duration: 0.14, ease: [0.32, 0.72, 0, 1] },
+                        y: 8,
+                        scale: 0.975,
+                        transition: { duration: 0.16, ease: [0.36, 0, 0.55, 1] },
                       }
                 }
                 onClick={(e) => e.stopPropagation()}
-                style={{ transformOrigin: '50% 24%' }}
-                className={`relative z-10 rounded-2xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-strong)] shadow-[var(--k-shadow-sheet)] overflow-hidden flex flex-col will-change-transform transition-[width,height] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                style={{ transformOrigin: '50% 44%' }}
+                className={`k-sheet-surface relative z-10 overflow-hidden flex flex-col will-change-transform ${
                   studioExpandedModal
                     ? 'w-[min(1180px,96vw)] h-[min(93vh,960px)]'
                     : 'w-[min(860px,93vw)] h-[min(86vh,860px)]'
@@ -6369,107 +4663,5 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
         </Suspense>
       ) : null}
     </div>
-  );
-};
-
-interface SidebarNavButtonProps {
-  active: boolean;
-  compactRail?: boolean;
-  icon: React.ReactNode;
-  label: string;
-  count: number;
-  testId?: string;
-  isDragging?: boolean;
-  isCardDropOver?: boolean;
-  onClick: () => void;
-  onPointerDown?: (e: React.PointerEvent<HTMLDivElement>) => void;
-  onDragOver?: (e: React.DragEvent<HTMLDivElement>) => void;
-  onDragLeave?: (e: React.DragEvent<HTMLDivElement>) => void;
-  onDrop?: (e: React.DragEvent<HTMLDivElement>) => void;
-}
-
-const SidebarNavButton: React.FC<SidebarNavButtonProps> = ({
-  active,
-  compactRail = false,
-  icon,
-  label,
-  count,
-  testId,
-  isDragging = false,
-  isCardDropOver = false,
-  onClick,
-  onPointerDown,
-  onDragOver,
-  onDragLeave,
-  onDrop,
-}) => {
-  const [hovered, setHovered] = useState(false);
-  return (
-    <TooltipHint label={label} disabled={!compactRail || isDragging} side="right">
-      <div
-        role="button"
-        tabIndex={0}
-        data-testid={testId}
-        data-dragging={isDragging ? 'true' : undefined}
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-        onPointerDown={onPointerDown}
-        onClick={onClick}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            e.stopPropagation();
-            onClick();
-          }
-        }}
-        onDragOver={onDragOver}
-        onDragLeave={onDragLeave}
-        onDrop={onDrop}
-        className={`group relative z-[1] w-full flex items-center h-8 rounded-[8px] select-none transition-[background-color,color,box-shadow] duration-140 ease-[var(--k-ease-out)] ${
-          compactRail ? 'px-[8px]' : 'pl-[7px] pr-[6px]'
-        } ${
-          isDragging
-            ? 'bg-[var(--k-bg-surface-2)] text-[var(--k-ink-primary)] font-medium shadow-[0_10px_26px_-6px_rgba(0,0,0,0.48)] ring-1 ring-[var(--k-border-strong)] cursor-grabbing'
-            : active
-              ? 'bg-[var(--k-accent-soft)] text-[var(--k-ink-primary)] font-medium cursor-pointer'
-              : isCardDropOver
-                ? 'bg-[var(--k-accent-soft)]/80 text-[var(--k-ink-primary)] cursor-pointer'
-                : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-2)] cursor-pointer'
-        }`}
-      >
-        <HoverIconProvider hovered={hovered && !isDragging}>
-          <span
-            aria-hidden="true"
-            className={`pointer-events-none absolute left-[3px] top-1/2 -translate-y-1/2 w-[2.5px] rounded-full bg-[var(--k-accent)] transition-[height,opacity] duration-150 ease-[var(--k-ease-out)] ${
-              active && !isDragging ? 'h-[14px] opacity-100' : 'h-0 opacity-0'
-            }`}
-          />
-          <span
-            className={`relative z-10 shrink-0 flex items-center justify-center text-[var(--k-accent)]/85 ${
-              compactRail ? 'w-[30px] h-[30px]' : 'w-[22px] h-[22px]'
-            }`}
-          >
-            {icon}
-          </span>
-          <span
-            title={label}
-            className={`relative z-10 flex-1 min-w-0 text-left truncate text-[13px] transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-              compactRail ? 'ml-0 opacity-0 pointer-events-none' : 'ml-1.5 opacity-100'
-            }`}
-          >
-            {label}
-          </span>
-          <span
-            data-count={count}
-            aria-hidden={compactRail}
-            className={`relative z-10 ml-1 shrink-0 min-w-[16px] text-right text-[11.5px] k-tabular text-[var(--k-ink-muted)] transition-opacity duration-160 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-              compactRail ? 'opacity-0 pointer-events-none w-0 ml-0 overflow-hidden' : 'opacity-100'
-            }`}
-          >
-            <NumberFlow value={count} />
-          </span>
-        </HoverIconProvider>
-      </div>
-    </TooltipHint>
   );
 };

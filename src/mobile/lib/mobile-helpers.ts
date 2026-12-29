@@ -18,7 +18,7 @@ export function stripMobileInlineMarkdown(raw: string): string {
     .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
     .replace(/\[\[([^\]]+)\]\]/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
-  return stripMarkdownPreview(cleaned);
+  return stripMarkdownPreview(cleaned).replace(/\.\s+(?=[\p{Lu}\d])/gu, ' · ');
 }
 
 export function filterItemsByQuery(items: VaultItem[], rawQuery: string): VaultItem[] {

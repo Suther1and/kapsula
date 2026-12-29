@@ -559,9 +559,9 @@ export const TaskRichContentSection: React.FC<TaskRichContentSectionProps> = ({
 
               <form
                 onSubmit={(e) => void handleCreateLabelSubmit(e)}
-                className="pt-2 border-t border-[var(--k-border-hairline)] space-y-2"
+                className="pt-2 space-y-2"
               >
-                <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
+                <div className="text-[11px] font-medium text-[var(--k-ink-muted)]">
                   {t('tasks.labels.createHeading')}
                 </div>
                 <input
@@ -570,7 +570,7 @@ export const TaskRichContentSection: React.FC<TaskRichContentSectionProps> = ({
                   value={newLabelName}
                   onChange={(e) => setNewLabelName(e.target.value)}
                   placeholder={t('tasks.labels.namePlaceholder')}
-                  className="w-full h-7.5 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[12px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] outline-none focus:border-[var(--k-border-focus)]"
+                  className="k-well w-full h-8 px-2.5 rounded-[10px] text-[12px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] outline-none"
                 />
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {TASK_LABEL_COLOR_SWATCHES.map((hex) => (
@@ -604,7 +604,7 @@ export const TaskRichContentSection: React.FC<TaskRichContentSectionProps> = ({
                   type="submit"
                   data-testid={`task-label-create-submit-${task.id}`}
                   disabled={!newLabelName.trim()}
-                  className="k-interactive w-full h-7 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[11.5px] font-medium cursor-pointer disabled:opacity-45"
+                  className="k-cta-primary w-full h-7.5 text-[11.5px] font-semibold cursor-pointer disabled:opacity-45"
                 >
                   {t('tasks.labels.createBtn')}
                 </button>
@@ -661,10 +661,10 @@ export const TaskRichContentSection: React.FC<TaskRichContentSectionProps> = ({
                 }
               }}
               placeholder={t('tasks.tags.placeholder')}
-              className="h-6 w-[84px] focus:w-[120px] px-2 rounded-full bg-[var(--k-bg-surface-2)]/70 border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] text-[11px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] outline-none transition-[width,border-color] duration-150"
+              className="k-well h-6.5 w-[88px] focus:w-[126px] px-2.5 rounded-full text-[11px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] outline-none transition-[width,box-shadow] duration-150"
             />
             {tagFocused && tagSuggestions.length > 0 ? (
-              <div className="absolute left-0 top-7 z-30 min-w-[140px] rounded-xl border border-[var(--k-border-strong)] bg-[var(--k-bg-elevated)] p-1 shadow-[var(--k-shadow-sheet)] flex flex-col gap-0.5">
+              <div className="k-popover-card absolute left-0 top-7.5 z-30 min-w-[146px] p-1 flex flex-col gap-0.5">
                 {tagSuggestions.map((sug) => (
                   <button
                     key={sug}
@@ -687,10 +687,10 @@ export const TaskRichContentSection: React.FC<TaskRichContentSectionProps> = ({
 
       {/* 2. File & Image Attachments */}
       <div
-        className={`rounded-xl border transition-colors ${compact ? 'p-2 space-y-1.5' : 'p-2.5 space-y-2'} ${
+        className={`k-well rounded-[16px] transition-[box-shadow,background-color] ${compact ? 'p-2.5 space-y-2' : 'p-3 space-y-2.5'} ${
           dropActive
-            ? 'border-[var(--k-accent)] bg-[var(--k-accent-soft)]/35 border-dashed'
-            : 'border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/50'
+            ? 'ring-2 ring-dashed ring-[var(--k-accent)] bg-[var(--k-accent-soft)]/30'
+            : ''
         }`}
       >
         <div className="flex items-center justify-between gap-2">
@@ -698,7 +698,7 @@ export const TaskRichContentSection: React.FC<TaskRichContentSectionProps> = ({
             <Paperclip size={13} />
             <span>{t('tasks.attachments.heading')}</span>
             {attachments.length > 0 ? (
-              <span className="px-1.5 py-0.2 rounded-full bg-[var(--k-bg-surface-2)] text-[10px] k-tabular text-[var(--k-ink-secondary)]">
+              <span className="px-1.5 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] text-[10px] k-tabular text-[var(--k-ink-secondary)]">
                 {attachments.length}
               </span>
             ) : null}
@@ -709,7 +709,7 @@ export const TaskRichContentSection: React.FC<TaskRichContentSectionProps> = ({
             data-testid={`task-attach-btn-${task.id}`}
             disabled={uploading}
             onClick={() => void handlePickAttachments()}
-            className="k-interactive h-6.5 px-2.5 rounded-lg bg-[var(--k-bg-surface-1)] hover:bg-[var(--k-bg-surface-3)] border border-[var(--k-border-hairline)] text-[11px] font-medium text-[var(--k-ink-primary)] inline-flex items-center gap-1 cursor-pointer disabled:opacity-55"
+            className="k-pill-raised h-7 px-2.5 rounded-[10px] text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-55"
           >
             {uploading ? (
               <SpinnerGap className="w-3 h-3 animate-spin text-[var(--k-accent)]" />
@@ -724,7 +724,7 @@ export const TaskRichContentSection: React.FC<TaskRichContentSectionProps> = ({
           <button
             type="button"
             onClick={() => void handlePickAttachments()}
-            className="w-full py-2.5 px-3 rounded-lg border border-dashed border-[var(--k-border-hairline)] hover:border-[var(--k-border-strong)] text-[11.5px] text-[var(--k-ink-muted)] hover:text-[var(--k-ink-secondary)] text-center cursor-pointer transition-colors"
+            className="w-full py-2.5 px-3 rounded-[12px] hover:bg-[color-mix(in_srgb,var(--ink)_4%,transparent)] text-[11.5px] text-[var(--k-ink-muted)] hover:text-[var(--k-ink-secondary)] text-center cursor-pointer transition-colors"
           >
             {dropActive ? t('tasks.expand.dropFilesOverlay') : t('tasks.attachments.empty')}
           </button>
@@ -739,7 +739,7 @@ export const TaskRichContentSection: React.FC<TaskRichContentSectionProps> = ({
                     <div
                       key={att.id}
                       data-testid={`task-attachment-img-${att.id}`}
-                      className={`group relative ${compact ? 'w-[84px] h-[60px]' : 'w-[92px] h-[70px]'} rounded-xl overflow-hidden border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] shrink-0`}
+                      className={`group relative ${compact ? 'w-[84px] h-[60px]' : 'w-[92px] h-[70px]'} rounded-[13px] overflow-hidden bg-[var(--k-bg-surface-1)] shadow-sm shrink-0`}
                     >
                       {thumbSrc ? (
                         <img
@@ -785,7 +785,7 @@ export const TaskRichContentSection: React.FC<TaskRichContentSectionProps> = ({
                   <div
                     key={att.id}
                     data-testid={`task-attachment-file-${att.id}`}
-                    className="group max-w-full inline-flex items-center gap-1.5 h-8 pl-2 pr-1 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] hover:border-[var(--k-border-strong)] transition-colors"
+                    className="k-pill-raised group max-w-full inline-flex items-center gap-1.5 h-8 pl-2.5 pr-1 rounded-[11px]"
                   >
                     <button
                       type="button"
@@ -828,13 +828,13 @@ export const TaskRichContentSection: React.FC<TaskRichContentSectionProps> = ({
       </div>
 
       {/* 3. Rich Links inside Task */}
-      <div className={`rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)]/50 ${compact ? 'p-2 space-y-1.5' : 'p-2.5 space-y-2'}`}>
+      <div className={`k-well rounded-[16px] ${compact ? 'p-2.5 space-y-2' : 'p-3 space-y-2.5'}`}>
         <div className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--k-ink-muted)]">
             <LinkSimple size={13} />
             <span>{t('tasks.links.heading')}</span>
             {links.length > 0 ? (
-              <span className="px-1.5 py-0.2 rounded-full bg-[var(--k-bg-surface-2)] text-[10px] k-tabular text-[var(--k-ink-secondary)]">
+              <span className="px-1.5 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] text-[10px] k-tabular text-[var(--k-ink-secondary)]">
                 {links.length}
               </span>
             ) : null}
@@ -849,7 +849,7 @@ export const TaskRichContentSection: React.FC<TaskRichContentSectionProps> = ({
                 <div
                   key={lnk.id}
                   data-testid={`task-link-card-${lnk.id}`}
-                  className="group flex items-center justify-between gap-2 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] hover:border-[var(--k-border-strong)] px-2.5 py-1.5 transition-colors"
+                  className="k-card-surface group flex items-center justify-between gap-2 rounded-[12px] px-2.5 py-2"
                 >
                   <button
                     type="button"
@@ -930,13 +930,13 @@ export const TaskRichContentSection: React.FC<TaskRichContentSectionProps> = ({
               }
             }}
             placeholder={t('tasks.links.placeholder')}
-            className="flex-1 min-w-0 h-7.5 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[12px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] outline-none focus:border-[var(--k-border-focus)]"
+            className="flex-1 min-w-0 h-8 px-3 rounded-[11px] bg-[var(--k-bg-surface-1)] text-[12px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] outline-none focus:ring-1 focus:ring-[var(--k-border-strong)]"
           />
           <button
             type="submit"
             data-testid={`task-link-add-btn-${task.id}`}
             disabled={!linkDraft.trim()}
-            className="k-interactive h-7.5 px-2.5 rounded-lg bg-[var(--k-bg-surface-1)] hover:bg-[var(--k-bg-surface-3)] border border-[var(--k-border-hairline)] text-[11.5px] font-medium text-[var(--k-ink-primary)] cursor-pointer disabled:opacity-45 shrink-0"
+            className="k-pill-raised h-8 px-3 rounded-[11px] text-[11.5px] font-medium cursor-pointer disabled:opacity-45 shrink-0"
           >
             {t('tasks.links.addBtn')}
           </button>
@@ -962,7 +962,7 @@ export const TaskRichContentSection: React.FC<TaskRichContentSectionProps> = ({
                     onClick={(e) => e.stopPropagation()}
                     className="max-w-[90vw] max-h-[86vh] flex flex-col items-center gap-3"
                   >
-                    <div className="w-full flex items-center justify-between gap-4 px-3 py-2 rounded-xl bg-[var(--k-bg-surface-1)]/90 border border-[var(--k-border-strong)]">
+                    <div className="k-popover-card w-full flex items-center justify-between gap-4 px-4 py-2.5 rounded-[16px]">
                       <div className="min-w-0">
                         <div className="text-[13px] font-semibold text-[var(--k-ink-primary)] truncate">
                           {previewImage.originalName}

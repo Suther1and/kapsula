@@ -4,10 +4,11 @@
     <meta charset="UTF-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
     />
-    <meta name="theme-color" content="#0e0e11" />
+    <meta name="theme-color" content="#0d0e11" />
     <meta name="color-scheme" content="dark light" />
+    <link rel="icon" href="data:," />
     <title>Kapsula</title>
     <script>
       (function () {
@@ -31,7 +32,7 @@
           if (t === 'light' || t === 'dark') {
             root.setAttribute('data-theme', t);
             var meta = document.querySelector('meta[name="theme-color"]');
-            if (meta) meta.setAttribute('content', t === 'light' ? '#f7f7f9' : '#0e0e11');
+            if (meta) meta.setAttribute('content', t === 'light' ? '#f7f7f9' : '#0d0e11');
           }
           var acc = localStorage.getItem('kapsula.ui.accent');
           var validAcc = ['terracotta', 'cobalt', 'emerald', 'violet', 'amber', 'rose'];

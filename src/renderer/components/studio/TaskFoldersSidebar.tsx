@@ -1,5 +1,6 @@
+import { SPRING_SONA } from '../motion-primitives/sona';
 import React, { useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowDown,
   ArrowUp,
@@ -250,7 +251,7 @@ export const TaskFoldersSidebar: React.FC<TaskFoldersSidebarProps> = ({
   }) => (
     <form onSubmit={opts.onSubmit} className="space-y-2.5">
       <div className="flex items-center justify-between">
-        <span className="text-[11.5px] font-semibold text-[var(--k-ink-primary)]">
+        <span className="text-[12px] font-semibold text-[var(--k-ink-primary)]">
           {opts.title}
         </span>
         <button
@@ -279,7 +280,7 @@ export const TaskFoldersSidebar: React.FC<TaskFoldersSidebarProps> = ({
             if (e.key === 'Escape') opts.onCancel();
           }}
           placeholder={t('tasks.folders.namePlaceholder')}
-          className="flex-1 min-w-0 h-7.5 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[12.5px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] outline-none focus:border-[var(--k-border-focus)]"
+          className="flex-1 min-w-0 h-7.5 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[13px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] outline-none focus:border-[var(--k-border-focus)]"
         />
       </div>
 
@@ -329,7 +330,7 @@ export const TaskFoldersSidebar: React.FC<TaskFoldersSidebarProps> = ({
         <button
           type="button"
           onClick={opts.onCancel}
-          className="k-interactive h-7 px-2.5 rounded-lg text-[11.5px] text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] cursor-pointer"
+          className="k-interactive h-7 px-2.5 rounded-lg text-[12px] text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] cursor-pointer"
         >
           {t('common.cancel')}
         </button>
@@ -337,7 +338,7 @@ export const TaskFoldersSidebar: React.FC<TaskFoldersSidebarProps> = ({
           type="submit"
           data-testid={`${opts.testIdPrefix}-submit-btn`}
           disabled={!opts.name.trim() || submitting}
-          className="k-interactive h-7 px-3 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[11.5px] font-medium cursor-pointer disabled:opacity-45"
+          className="k-interactive h-7 px-3 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12px] font-medium cursor-pointer disabled:opacity-45"
         >
           {opts.submitLabel}
         </button>
@@ -367,17 +368,17 @@ export const TaskFoldersSidebar: React.FC<TaskFoldersSidebarProps> = ({
               onDragLeave={() => setDragHoverId(null)}
               onDrop={item.dropFolderId ? (e) => handleNativeDrop(e, null) : undefined}
               onClick={() => onSelect(item.key)}
-              className={`k-interactive h-7.5 px-2.5 rounded-xl text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap border shrink-0 cursor-pointer transition-colors ${
+              className={`k-interactive h-7.5 px-2.5 rounded-xl text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 isDropHot
                   ? 'border-[var(--k-accent)] bg-[var(--k-accent-soft)] text-[var(--k-accent)] ring-1 ring-[var(--k-accent)]/40'
                   : active
-                    ? 'border-[var(--k-accent)]/45 bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
-                    : 'border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
+                    ? 'k-well text-[var(--k-ink-primary)]'
+                    : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
               }`}
             >
               {item.icon}
               <span>{item.label}</span>
-              <span className="text-[10.5px] opacity-70 k-tabular">{item.count}</span>
+              <span className="text-[11px] opacity-70 k-tabular">{item.count}</span>
             </button>
           );
         })}
@@ -401,17 +402,17 @@ export const TaskFoldersSidebar: React.FC<TaskFoldersSidebarProps> = ({
                 onDragLeave={() => setDragHoverId(null)}
                 onDrop={(e) => handleNativeDrop(e, folder.id)}
                 onClick={() => onSelect(key)}
-                className={`k-interactive h-7.5 px-2.5 rounded-xl text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap border shrink-0 cursor-pointer transition-colors ${
+                className={`k-interactive h-7.5 px-2.5 rounded-xl text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   isDropHot
                     ? 'border-[var(--k-accent)] bg-[var(--k-accent-soft)] text-[var(--k-accent)] ring-1 ring-[var(--k-accent)]/40'
                     : active
                       ? 'border-[var(--k-accent)]/45 bg-[var(--k-accent-soft)] text-[var(--k-ink-primary)]'
-                      : 'border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
+                      : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
                 }`}
               >
                 <TaskFolderIcon icon={folder.icon} color={folder.color} className="w-3.5 h-3.5 shrink-0" />
                 <span className="max-w-[140px] truncate">{folder.name}</span>
-                <span className="text-[10.5px] opacity-70 k-tabular">{count}</span>
+                <span className="text-[11px] opacity-70 k-tabular">{count}</span>
               </button>
             </ContextMenuSurface>
           );
@@ -452,9 +453,10 @@ export const TaskFoldersSidebar: React.FC<TaskFoldersSidebarProps> = ({
   }
 
   return (
+    <LayoutGroup id="task-folders-sidebar">
     <aside
       data-testid="task-folders-sidebar"
-      className="w-[214px] shrink-0 rounded-2xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-rail)]/80 p-2.5 flex flex-col gap-3 self-start sticky top-0"
+      className="w-[168px] shrink-0 flex flex-col gap-3 self-start sticky top-3"
     >
       {/* Smart Built-in Views */}
       <nav className="flex flex-col gap-0.5">
@@ -473,7 +475,7 @@ export const TaskFoldersSidebar: React.FC<TaskFoldersSidebarProps> = ({
               onDragLeave={() => setDragHoverId(null)}
               onDrop={item.dropFolderId ? (e) => handleNativeDrop(e, null) : undefined}
               onClick={() => onSelect(item.key)}
-              className={`relative w-full h-8.5 px-2.5 rounded-xl flex items-center justify-between gap-2 text-[12.5px] font-medium cursor-pointer select-none transition-colors ${
+              className={`relative w-full h-10 px-2.5 rounded-xl flex items-center justify-between gap-2 text-[13px] font-medium cursor-pointer select-none transition-colors ${
                 isDropHot
                   ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)] ring-1 ring-[var(--k-accent)]'
                   : active
@@ -484,12 +486,8 @@ export const TaskFoldersSidebar: React.FC<TaskFoldersSidebarProps> = ({
               {active && !isDropHot ? (
                 <motion.span
                   layoutId="task-folder-active-pill"
-                  transition={
-                    prefersReduced
-                      ? { duration: 0 }
-                      : { type: 'spring', stiffness: 520, damping: 36, mass: 0.7 }
-                  }
-                  className="pointer-events-none absolute inset-0 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] shadow-[var(--k-shadow-thumb)]"
+                  transition={SPRING_SONA}
+                  className="pointer-events-none absolute inset-0 rounded-xl k-well"
                 />
               ) : null}
               <span className="relative z-10 flex items-center gap-2 min-w-0">
@@ -497,7 +495,11 @@ export const TaskFoldersSidebar: React.FC<TaskFoldersSidebarProps> = ({
                 <span className="truncate">{item.label}</span>
               </span>
               <span className="relative z-10 text-[11px] k-tabular text-[var(--k-ink-muted)] shrink-0">
-                <NumberFlow value={item.count} />
+                <NumberFlow
+                  value={item.count}
+                  spinTiming={{ duration: 200, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }}
+                  transformTiming={{ duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }}
+                />
               </span>
             </button>
           );
@@ -505,9 +507,9 @@ export const TaskFoldersSidebar: React.FC<TaskFoldersSidebarProps> = ({
       </nav>
 
       {/* Divider + Custom Folders Heading */}
-      <div className="border-t border-[var(--k-border-hairline)] pt-2.5 flex flex-col gap-1.5">
+      <div className="pt-2.5 flex flex-col gap-1.5">
         <div className="flex items-center justify-between px-1.5">
-          <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--k-ink-muted)]">
+          <span className="text-[12px] font-semibold text-[var(--k-ink-muted)]">
             {t('tasks.folders.heading')}
           </span>
           <button
@@ -581,10 +583,10 @@ export const TaskFoldersSidebar: React.FC<TaskFoldersSidebarProps> = ({
           <button
             type="button"
             onClick={() => setCreatingOpen(true)}
-            className="k-interactive rounded-xl border border-dashed border-[var(--k-border-hairline)] hover:border-[var(--k-border-strong)] px-2.5 py-3 text-left flex items-start gap-2 text-[11.5px] text-[var(--k-ink-muted)] hover:text-[var(--k-ink-secondary)] cursor-pointer transition-colors"
+            className="k-interactive rounded-xl hover:bg-[var(--k-bg-surface-2)] px-2.5 py-2 text-left flex items-start gap-2 text-[12px] text-[var(--k-ink-muted)] hover:text-[var(--k-ink-secondary)] cursor-pointer transition-colors"
           >
             <FolderPlus weight="duotone" className="w-4 h-4 shrink-0 mt-0.5 text-[var(--k-accent)]" />
-            <span className="leading-snug">{t('tasks.folders.emptyHint')}</span>
+            <span className="leading-snug">{t('tasks.folders.addBtn')}</span>
           </button>
         ) : (
           <div className="flex flex-col gap-0.5">
@@ -614,7 +616,7 @@ export const TaskFoldersSidebar: React.FC<TaskFoldersSidebarProps> = ({
                         onSelect(key);
                       }
                     }}
-                    className={`group relative w-full h-8.5 px-2 rounded-xl flex items-center justify-between gap-1.5 text-[12.5px] font-medium cursor-pointer select-none transition-colors ${
+                    className={`group relative w-full h-8.5 px-2 rounded-xl flex items-center justify-between gap-1.5 text-[13px] font-medium cursor-pointer select-none transition-colors ${
                       isDropHot
                         ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)] ring-1 ring-[var(--k-accent)]'
                         : active
@@ -625,12 +627,8 @@ export const TaskFoldersSidebar: React.FC<TaskFoldersSidebarProps> = ({
                     {active && !isDropHot ? (
                       <motion.span
                         layoutId="task-folder-active-pill"
-                        transition={
-                          prefersReduced
-                            ? { duration: 0 }
-                            : { type: 'spring', stiffness: 520, damping: 36, mass: 0.7 }
-                        }
-                        className="pointer-events-none absolute inset-0 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] shadow-[var(--k-shadow-thumb)]"
+                        transition={SPRING_SONA}
+                        className="pointer-events-none absolute inset-0 rounded-xl k-well"
                       />
                     ) : null}
 
@@ -648,12 +646,18 @@ export const TaskFoldersSidebar: React.FC<TaskFoldersSidebarProps> = ({
                       <span className="truncate">{folder.name}</span>
                     </span>
 
-                    <div className="relative z-10 flex items-center gap-0.5 shrink-0">
-                      <span className="text-[11px] k-tabular text-[var(--k-ink-muted)] group-hover:hidden">
-                        <NumberFlow value={count} />
+                    <div className="relative z-10 flex items-center gap-1 shrink-0">
+                      <span className="text-[11px] k-tabular text-[var(--k-ink-muted)]">
+                        <NumberFlow
+                          value={count}
+                          spinTiming={{ duration: 200, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }}
+                          transformTiming={{ duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }}
+                        />
                       </span>
                       <div
-                        className="hidden group-hover:flex items-center"
+                        className={`${
+                          openMenuId === folder.id ? 'flex' : 'hidden group-hover:flex group-focus-within:flex'
+                        } items-center`}
                         onClick={(e) => e.stopPropagation()}
                       >
                         <PopoverSurface
@@ -723,5 +727,6 @@ export const TaskFoldersSidebar: React.FC<TaskFoldersSidebarProps> = ({
         )}
       </div>
     </aside>
+    </LayoutGroup>
   );
 };

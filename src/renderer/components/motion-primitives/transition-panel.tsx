@@ -1,3 +1,4 @@
+import { SLIDE_SONA } from './sona';
 import {
   AnimatePresence,
   Transition,
@@ -18,7 +19,7 @@ export type TransitionPanelProps = {
 export function TransitionPanel({
   children,
   className,
-  transition,
+  transition = SLIDE_SONA,
   variants,
   activeIndex,
   ...motionProps

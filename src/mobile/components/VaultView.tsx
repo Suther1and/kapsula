@@ -41,6 +41,7 @@ import { filterItemsByQuery, getCardBrandLabel } from '../lib/mobile-helpers';
 import { useMobileI18n } from '../lib/mobile-i18n';
 import { pushBackHandler } from '../lib/back-stack';
 import { mobileBridge } from '../native/bridge';
+import { QUICK_SONA, SPRING_SOFT } from './motion-primitives';
 import { BottomSheet } from './BottomSheet';
 import { ItemActionSheet, type ActionSheetEntry } from './ItemActionSheet';
 import { MobilePickerSheet, PickerTriggerChip } from './MobilePickerSheet';
@@ -72,7 +73,7 @@ const TotpRing: React.FC<{ remainingSec: number; period: number; size?: number }
         cy={size / 2}
         r={r}
         fill="none"
-        stroke="var(--k-border-strong)"
+        stroke="color-mix(in srgb, var(--ink) 12%, transparent)"
         strokeWidth={2.5}
       />
       <circle
@@ -80,7 +81,7 @@ const TotpRing: React.FC<{ remainingSec: number; period: number; size?: number }
         cy={size / 2}
         r={r}
         fill="none"
-        stroke={urgent ? 'var(--k-amber)' : 'var(--k-accent)'}
+        stroke={urgent ? 'var(--k-amber)' : 'var(--accent)'}
         strokeWidth={2.5}
         strokeLinecap="round"
         strokeDasharray={circ}
@@ -93,7 +94,7 @@ const TotpRing: React.FC<{ remainingSec: number; period: number; size?: number }
         y="53%"
         textAnchor="middle"
         dominantBaseline="middle"
-        fill={urgent ? 'var(--k-amber)' : 'var(--k-ink-primary)'}
+        fill={urgent ? 'var(--k-amber)' : 'var(--ink)'}
         fontSize={size <= 24 ? 8.5 : 9.5}
         fontWeight={600}
         className="k-mono"
@@ -138,43 +139,46 @@ const MobileTotpCardBlock: React.FC<{
   if (!snap) return null;
   const isCopied = copyBadge?.key === `${itemId}:totp`;
   return (
-    <div
+    <button
+      type="button"
       data-testid={`mobile-totp-row-${itemId}`}
       onClick={(e) => onCopy(e, itemId)}
-      className="relative mb-2.5 flex items-center justify-between gap-2 rounded-xl bg-[var(--k-bg-surface-2)]/85 border border-[var(--k-border-hairline)] px-3 py-2 cursor-pointer"
+      className="k-tap relative mb-2.5 w-full min-h-[52px] flex items-center justify-between gap-2.5 rounded-[14px] bg-[color-mix(in_srgb,var(--well)_68%,transparent)] px-3 py-2 text-left"
     >
       <div className="flex items-center gap-2.5 min-w-0">
-        <TotpRing remainingSec={snap.remainingSec} period={snap.period} size={26} />
+        <TotpRing remainingSec={snap.remainingSec} period={snap.period} size={28} />
         <div className="min-w-0">
-          <div className="text-[10px] uppercase tracking-wider text-[var(--k-ink-muted)]">
+          <div className="text-[11.5px] font-medium text-[var(--ink-3)]">
             {t('vault.totpBadge')}
           </div>
-          <div className="k-mono text-[16.5px] font-bold tracking-[0.14em] text-[var(--k-ink-primary)]">
+          <div className="k-mono k-tabular text-[17px] font-bold tracking-[0.12em] text-[var(--ink)]">
             {formatTotpCode(snap.code)}
           </div>
         </div>
       </div>
       <span
         data-testid={`mobile-copy-totp-${itemId}`}
-        className={`inline-flex items-center gap-1 px-2 h-7 rounded-lg text-[11px] font-medium border shrink-0 ${
+        className={`inline-flex items-center justify-center gap-1.5 px-3 min-h-[36px] rounded-[11px] text-[12px] font-semibold shrink-0 transition-colors ${
           isCopied
-            ? 'bg-[var(--k-emerald-soft)] border-[var(--k-emerald)]/55 text-[var(--k-emerald)]'
-            : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-primary)]'
+            ? 'bg-[var(--k-emerald-soft)] text-[var(--k-emerald)]'
+            : 'bg-[var(--k-bg-surface-1)] text-[var(--ink)]'
         }`}
       >
         {isCopied ? (
           <>
-            <Check weight="bold" className="w-3 h-3" />
-            <span className="k-mono">{t('common.secondsShort', { count: copyBadge.remainingSec })}</span>
+            <Check weight="bold" className="w-3.5 h-3.5" />
+            <span className="k-mono k-tabular">
+              {t('common.secondsShort', { count: copyBadge.remainingSec })}
+            </span>
           </>
         ) : (
           <>
-            <Copy className="w-3 h-3" />
+            <Copy className="w-3.5 h-3.5" />
             <span>2FA</span>
           </>
         )}
       </span>
-    </div>
+    </button>
   );
 });
 
@@ -201,12 +205,12 @@ const MobileTotpDetailBlock: React.FC<{
   }
   if (!totpSnap) return null;
   return (
-    <div className="rounded-2xl p-3 bg-[var(--k-bg-surface-2)] border border-[var(--k-border-focus)] flex items-center justify-between gap-3">
+    <div className="rounded-[16px] p-3.5 bg-[color-mix(in_srgb,var(--well)_66%,transparent)] flex items-center justify-between gap-3">
       <div className="flex items-center gap-3 min-w-0">
-        <TotpRing remainingSec={totpSnap.remainingSec} period={totpSnap.period} size={32} />
+        <TotpRing remainingSec={totpSnap.remainingSec} period={totpSnap.period} size={34} />
         <div className="min-w-0">
-          <div className="text-[11px] text-[var(--k-ink-muted)]">{t('vault.totpBadge')}</div>
-          <div className="k-mono text-[19px] font-bold tracking-[0.14em] text-[var(--k-ink-primary)]">
+          <div className="text-[12px] font-medium text-[var(--ink-3)]">{t('vault.totpBadge')}</div>
+          <div className="k-mono k-tabular text-[19px] font-bold tracking-[0.12em] text-[var(--ink)]">
             {formatTotpCode(totpSnap.code)}
           </div>
         </div>
@@ -214,9 +218,9 @@ const MobileTotpDetailBlock: React.FC<{
       <button
         type="button"
         onClick={(e) => onCopy(e, itemId)}
-        className="k-tap inline-flex items-center gap-1 px-3 h-9 rounded-xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12.5px] font-semibold shrink-0"
+        className="k-tap inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[44px] rounded-[13px] bg-[var(--k-accent-soft)] text-[var(--accent)] text-[13px] font-semibold shrink-0"
       >
-        <Copy className="w-3.5 h-3.5" />
+        <Copy className="w-4 h-4" />
         {t('vault.copyWord')}
       </button>
     </div>
@@ -231,7 +235,7 @@ const MobileTotpFormPreview: React.FC<{ uriOrSecret: string }> = ({ uriOrSecret 
   const parsed = parseOtpAuthUri(raw);
   if (!parsed) {
     return (
-      <div className="text-[11.5px] text-[var(--k-danger)] px-1">{t('vault.formTotpInvalid')}</div>
+      <div className="text-[12px] text-[var(--k-danger)] px-1">{t('vault.formTotpInvalid')}</div>
     );
   }
   let snap: ReturnType<typeof generateTotp> | null = null;
@@ -242,13 +246,13 @@ const MobileTotpFormPreview: React.FC<{ uriOrSecret: string }> = ({ uriOrSecret 
   }
   if (!snap) {
     return (
-      <div className="text-[11.5px] text-[var(--k-danger)] px-1">{t('vault.formTotpInvalid')}</div>
+      <div className="text-[12px] text-[var(--k-danger)] px-1">{t('vault.formTotpInvalid')}</div>
     );
   }
   return (
-    <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-[var(--k-emerald-soft)] text-[12px] text-[var(--k-emerald)]">
+    <div className="flex items-center justify-between px-3.5 py-2 rounded-[14px] bg-[var(--k-emerald-soft)] text-[12.5px] text-[var(--k-emerald)]">
       <span>{t('vault.formTotpNow')}</span>
-      <span className="k-mono font-bold tracking-[0.12em]">
+      <span className="k-mono k-tabular font-bold tracking-[0.12em]">
         {formatTotpCode(snap.code)} · {t('common.secondsShort', { count: snap.remainingSec })}
       </span>
     </div>
@@ -348,10 +352,10 @@ export const VaultView: React.FC<VaultViewProps> = ({
 
   useEffect(() => {
     if (liveLockoutSec <= 0) return;
-    const t = setInterval(() => {
+    const timer = setInterval(() => {
       setLiveLockoutSec((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
-    return () => clearInterval(t);
+    return () => clearInterval(timer);
   }, [liveLockoutSec > 0]);
 
   useEffect(() => {
@@ -388,7 +392,6 @@ export const VaultView: React.FC<VaultViewProps> = ({
       list = list.filter((it) => (it.secretMeta?.kind ?? 'note') === kindFilter);
     }
     if (!effectiveQuery) return list;
-    // Also match decrypted bank card comments / logins when unlocked
     const matchedBase = new Set(filterItemsByQuery(list, effectiveQuery).map((i) => i.id));
     const qLower = effectiveQuery.toLowerCase();
     return list.filter((it) => {
@@ -406,7 +409,6 @@ export const VaultView: React.FC<VaultViewProps> = ({
   const pendingCreateSignalRef = useRef(openCreateSignal);
   const wantCreateAfterUnlockRef = useRef(false);
 
-  // Targeted single timeout for 30s auto-re-mask on revealed secrets (no 1Hz VaultView re-renders)
   useEffect(() => {
     if (vaultLocked) return;
     const entries = Object.entries(revealUntilById);
@@ -486,8 +488,6 @@ export const VaultView: React.FC<VaultViewProps> = ({
 
   useEffect(() => {
     if (vaultLocked) {
-      // Clear decrypted secrets from memory on lock, but keep unsaved editor form intact across
-      // brief background switches (e.g. copying 2FA/card details from a banking app).
       setRevealUntilById({});
       setPayloadCache({});
       setLocalSearch('');
@@ -585,8 +585,6 @@ export const VaultView: React.FC<VaultViewProps> = ({
     mobileBridge.haptic('success');
     const isCountdownField = field !== 'expiry' && field !== 'login' && wipe > 0;
     triggerCopyBadge(`${itemId}:${field}`, label, isCountdownField ? wipe : 0);
-    // For sensitive countdown fields, the live top progress banner + green button badge already
-    // confirm copy without spawning a bottom toast that covers adjacent 08/29 & CVV buttons!
     if (!isCountdownField) {
       toast.success(t('vault.copiedBadge', { label }), { duration: 1800 });
     }
@@ -689,7 +687,11 @@ export const VaultView: React.FC<VaultViewProps> = ({
           [saved.id]: { rev: saved.updatedAt, data: freshDec },
         }));
       }
-      onSelectSecret(saved.id);
+      if (isExpanded) {
+        onSelectSecret(saved.id);
+      } else {
+        onSelectSecret(null);
+      }
       setEditorMode('closed');
       mobileBridge.haptic('success');
       toast.success(editId ? t('vault.secretUpdated') : t('vault.secretSaved'));
@@ -702,6 +704,13 @@ export const VaultView: React.FC<VaultViewProps> = ({
     () => (selectedSecretId ? secrets.find((s) => s.id === selectedSecretId) ?? null : null),
     [secrets, selectedSecretId]
   );
+
+  // On unfolded Fold, auto-select the first secret so the right master-detail pane is immediately alive
+  useEffect(() => {
+    if (!vaultLocked && isExpanded && editorMode === 'closed' && !selectedSecret && secrets.length > 0) {
+      onSelectSecret(secrets[0]!.id);
+    }
+  }, [vaultLocked, isExpanded, editorMode, selectedSecret, secrets, onSelectSecret]);
 
   // NOTE: every hook MUST stay above the `if (vaultLocked) return` early exit below —
   // otherwise locking/unlocking the Vault changes hook order and React throws #300/#310.
@@ -763,23 +772,28 @@ export const VaultView: React.FC<VaultViewProps> = ({
     return (
       <div
         data-testid="mobile-vault-locked"
-        className="h-full flex flex-col items-center justify-center p-6 pb-24 text-center bg-[var(--k-bg-canvas)]"
+        className="h-full flex flex-col items-center justify-center p-6 pb-28 text-center"
       >
-        <div className="w-full max-w-sm rounded-3xl p-6 bg-[var(--k-bg-surface-1)] border border-[var(--k-border-strong)] shadow-[var(--k-shadow-card)] space-y-5">
-          <div className="mx-auto w-16 h-16 rounded-2xl bg-[var(--k-accent-soft)] border border-[var(--k-border-focus)] flex items-center justify-center">
+        <motion.div
+          initial={{ opacity: 0, y: 12, scale: 0.985 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={SPRING_SOFT}
+          className="w-full max-w-sm rounded-[24px] p-6 bg-[image:var(--face)] shadow-[var(--rise)] space-y-5"
+        >
+          <div className="mx-auto w-16 h-16 rounded-[20px] bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] flex items-center justify-center">
             {pinModeActive ? (
-              <LockKey weight="duotone" className="w-9 h-9 text-[var(--k-accent)]" />
+              <LockKey weight="duotone" className="w-8 h-8 text-[var(--accent)]" />
             ) : (
-              <Fingerprint weight="duotone" className="w-9 h-9 text-[var(--k-accent)]" />
+              <Fingerprint weight="duotone" className="w-8 h-8 text-[var(--accent)]" />
             )}
           </div>
 
           <div className="space-y-1.5">
-            <h2 className="text-[19px] font-bold text-[var(--k-ink-primary)]">{t('vault.lockedTitle')}</h2>
-            <p className="text-[13.5px] leading-relaxed text-[var(--k-ink-secondary)]">
-              {pinModeActive
-                ? t('vault.lockedHintPin')
-                : t('vault.lockedHintBio')}
+            <h2 className="k-display text-[21px] font-extrabold text-[var(--ink)]">
+              {t('vault.lockedTitle')}
+            </h2>
+            <p className="text-[14px] leading-relaxed text-[var(--ink-2)]">
+              {pinModeActive ? t('vault.lockedHintPin') : t('vault.lockedHintBio')}
             </p>
           </div>
 
@@ -797,34 +811,35 @@ export const VaultView: React.FC<VaultViewProps> = ({
                 }}
                 disabled={pinBusy || liveLockoutSec > 0}
                 placeholder={t('vault.masterPinPlaceholder')}
-                className="w-full h-12 px-4 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] outline-none text-center k-mono text-[16px] tracking-[0.22em] placeholder:tracking-normal text-[var(--k-ink-primary)] disabled:opacity-50"
+                className="k-well w-full h-12 px-4 rounded-2xl outline-none text-center k-mono text-[16px] tracking-[0.22em] placeholder:tracking-normal text-[var(--ink)] placeholder:text-[var(--ink-3)] disabled:opacity-50"
               />
               {liveLockoutSec > 0 ? (
-                <div className="rounded-xl px-3 py-2 bg-[var(--k-danger-soft)] text-[12px] text-[var(--k-danger)] text-center">
+                <div className="rounded-[14px] px-3.5 py-2.5 bg-[var(--k-danger-soft)] text-[12.5px] text-[var(--k-danger)] text-center">
                   {t('vault.tooManyAttemptsWait', { sec: liveLockoutSec })}
                 </div>
               ) : pinError ? (
-                <div className="text-[12.5px] text-[var(--k-danger)] text-center">{pinError}</div>
+                <div className="text-[13px] text-[var(--k-danger)] text-center">{pinError}</div>
               ) : null}
               <button
                 type="submit"
                 data-testid="vault-pin-unlock-btn"
                 disabled={pinBusy || liveLockoutSec > 0 || pinDraft.trim().length < 4}
-                className="k-tap w-full h-12 rounded-2xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[14.5px] font-semibold inline-flex items-center justify-center gap-2 shadow-sm disabled:opacity-45"
+                className="k-cta-primary w-full h-12 text-[15px] font-bold inline-flex items-center justify-center gap-2"
               >
-                <LockOpen weight="bold" className="w-4 h-4" />
+                <LockOpen weight="bold" className="w-4.5 h-4.5" />
                 {pinBusy ? t('vault.unlocking') : t('vault.unlockVault')}
               </button>
               {biometricEnabled ? (
                 <button
                   type="button"
                   onClick={() => {
+                    mobileBridge.haptic('light');
                     setShowPinInput(false);
                     void runUnlockVault();
                   }}
-                  className="k-tap w-full h-10 rounded-xl bg-[var(--k-bg-surface-2)] text-[13px] font-medium text-[var(--k-ink-secondary)] inline-flex items-center justify-center gap-1.5"
+                  className="k-tap w-full h-11 rounded-2xl bg-[color-mix(in_srgb,var(--well)_65%,transparent)] text-[13.5px] font-semibold text-[var(--ink-2)] inline-flex items-center justify-center gap-2"
                 >
-                  <Fingerprint className="w-4 h-4 text-[var(--k-accent)]" />
+                  <Fingerprint className="w-4.5 h-4.5 text-[var(--accent)]" />
                   {t('vault.unlockBiometric')}
                 </button>
               ) : null}
@@ -834,10 +849,13 @@ export const VaultView: React.FC<VaultViewProps> = ({
               <button
                 type="button"
                 data-testid="vault-biometric-unlock-btn"
-                onClick={() => void runUnlockVault()}
-                className="k-tap w-full h-12 rounded-2xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[14.5px] font-semibold inline-flex items-center justify-center gap-2 shadow-sm"
+                onClick={() => {
+                  mobileBridge.haptic('light');
+                  void runUnlockVault();
+                }}
+                className="k-cta-primary w-full h-12 text-[15px] font-bold inline-flex items-center justify-center gap-2"
               >
-                <LockOpen weight="bold" className="w-4 h-4" />
+                <LockOpen weight="bold" className="w-4.5 h-4.5" />
                 {t('vault.unlockAction')}
               </button>
 
@@ -845,24 +863,30 @@ export const VaultView: React.FC<VaultViewProps> = ({
                 <button
                   type="button"
                   data-testid="vault-switch-to-pin-btn"
-                  onClick={() => setShowPinInput(true)}
-                  className="k-tap w-full h-10 rounded-xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[13px] font-medium text-[var(--k-ink-primary)] inline-flex items-center justify-center gap-1.5"
+                  onClick={() => {
+                    mobileBridge.haptic('light');
+                    setShowPinInput(true);
+                  }}
+                  className="k-tap w-full h-11 rounded-2xl bg-[color-mix(in_srgb,var(--well)_65%,transparent)] text-[13.5px] font-semibold text-[var(--ink)] inline-flex items-center justify-center gap-2"
                 >
-                  <LockKey className="w-4 h-4 text-[var(--k-accent)]" />
+                  <LockKey className="w-4.5 h-4.5 text-[var(--accent)]" />
                   {t('vault.enterMasterPin')}
                 </button>
               ) : null}
 
               {noBiometricNotice ? (
-                <div className="rounded-2xl p-3 bg-[var(--k-amber-soft)] border border-[var(--k-amber)]/30 text-left space-y-2">
-                  <p className="text-[12px] leading-relaxed text-[var(--k-amber)]">
+                <div className="rounded-[16px] p-3.5 bg-[var(--k-amber-soft)] text-left space-y-2.5">
+                  <p className="text-[12.5px] leading-relaxed text-[var(--k-amber)]">
                     {t('vault.noDeviceLockHint')}
                   </p>
                   {onOpenSecuritySettings ? (
                     <button
                       type="button"
-                      onClick={onOpenSecuritySettings}
-                      className="k-tap w-full h-9 rounded-xl bg-[var(--k-bg-surface-1)] text-[12.5px] font-semibold text-[var(--k-ink-primary)]"
+                      onClick={() => {
+                        mobileBridge.haptic('light');
+                        onOpenSecuritySettings();
+                      }}
+                      className="k-tap w-full h-11 rounded-[13px] bg-[var(--k-bg-surface-1)] text-[13px] font-semibold text-[var(--ink)]"
                     >
                       {t('vault.setupMasterPinBtn')}
                     </button>
@@ -872,12 +896,12 @@ export const VaultView: React.FC<VaultViewProps> = ({
             </div>
           )}
 
-          <p className="text-[11.5px] text-[var(--k-ink-muted)]">
+          <p className="text-[12px] text-[var(--ink-3)] k-tabular">
             {t('vault.inVaultPrefix')}{' '}
             {plural('secretEntry', allSecrets.length)}{' '}
             · {t('vault.wipeSuffix', { sec: wipeSeconds })}
           </p>
-        </div>
+        </motion.div>
       </div>
     );
   }
@@ -896,16 +920,16 @@ export const VaultView: React.FC<VaultViewProps> = ({
         type="button"
         data-testid={testId}
         onClick={(e) => void handleCopy(e, itemId, field, label)}
-        className={`k-tap inline-flex items-center justify-center gap-1 px-2.5 h-8 rounded-xl text-[12px] font-medium border transition-colors ${
+        className={`k-tap inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[44px] min-w-[44px] rounded-[14px] text-[13px] font-semibold transition-colors ${
           isActive
-            ? 'bg-[var(--k-emerald-soft)] border-[var(--k-emerald)]/55 text-[var(--k-emerald)]'
-            : 'bg-[var(--k-bg-surface-2)] border-[var(--k-border-hairline)] text-[var(--k-ink-primary)] hover:border-[var(--k-border-strong)]'
+            ? 'bg-[var(--k-emerald-soft)] text-[var(--k-emerald)]'
+            : 'bg-[var(--well)] text-[var(--ink)]'
         }`}
       >
         {isActive ? (
           <>
             <Check weight="bold" className="w-3.5 h-3.5 shrink-0" />
-            <span className="k-mono text-[11.5px]">
+            <span className="k-mono k-tabular text-[12px]">
               {copyBadge.remainingSec > 0
                 ? t('common.secondsShort', { count: copyBadge.remainingSec })
                 : t('vault.clipboardReady')}
@@ -928,6 +952,12 @@ export const VaultView: React.FC<VaultViewProps> = ({
     const revealed = isRevealed(item.id);
     const revealUntil = revealUntilById[item.id] ?? 0;
     const isSelected = selectedSecretId === item.id;
+    const selectedStyle =
+      isSelected && isExpanded
+        ? {
+            boxShadow: 'var(--rise), inset 0 0 0 1px color-mix(in srgb, var(--accent) 44%, transparent)',
+          }
+        : undefined;
 
     if (itemKind === 'bank_card') {
       const brand = getCardBrandLabel(meta?.cardBrand, locale);
@@ -963,27 +993,25 @@ export const VaultView: React.FC<VaultViewProps> = ({
           <article
             data-testid={`mobile-secret-card-${item.id}`}
             onClick={() => onSelectSecret(item.id)}
-            style={{ background: 'var(--k-secret-bg)' }}
-            className={`relative rounded-2xl p-4 text-[var(--k-ink-primary)] border overflow-hidden cursor-pointer shadow-[var(--k-shadow-card)] transition-colors ${
-              isSelected && isExpanded ? 'border-[var(--k-accent)]' : 'border-[var(--k-border-strong)]'
-            }`}
+            style={selectedStyle}
+            className="k-m-card relative rounded-[18px] bg-[image:var(--face)] shadow-[var(--rise)] text-[var(--ink)] overflow-hidden cursor-pointer active:scale-[0.992] transition-transform"
           >
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -right-10 -top-10 w-36 h-36 rounded-full blur-2xl"
+              className="pointer-events-none absolute -right-12 -top-12 w-40 h-40 rounded-full blur-3xl opacity-75"
               style={{ background: 'var(--k-secret-sheen)' }}
             />
 
             <div className="relative flex items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] shrink-0">
-                  <CreditCard weight="duotone" className="w-4 h-4 text-[var(--k-accent)]" />
+                <span className="inline-flex items-center justify-center w-10 h-10 rounded-[13px] bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] shrink-0">
+                  <CreditCard weight="duotone" className="w-5 h-5 text-[var(--accent)]" />
                 </span>
                 <div className="min-w-0">
-                  <div className="text-[14px] font-semibold leading-tight truncate text-[var(--k-ink-primary)]">
+                  <div className="text-[15.5px] font-bold leading-tight truncate text-[var(--ink)]">
                     {item.title || meta?.service || t('vault.kindBankCard')}
                   </div>
-                  <div className="text-[10.5px] uppercase tracking-wider text-[var(--k-ink-secondary)] truncate">
+                  <div className="text-[12px] text-[var(--ink-2)] truncate">
                     {brand}
                     {dec?.cardHolder || meta?.loginHint
                       ? ` · ${dec?.cardHolder || meta?.loginHint}`
@@ -992,9 +1020,9 @@ export const VaultView: React.FC<VaultViewProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center gap-1 shrink-0">
+              <div className="flex items-center gap-1 shrink-0 -mr-1.5 -my-1">
                 {revealed && revealUntil > 0 ? (
-                  <span className="k-mono text-[10.5px] px-1.5 py-0.5 rounded-md bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]">
+                  <span className="k-mono k-tabular text-[11.5px] px-2 py-0.5 rounded-[8px] bg-[var(--well)] text-[var(--ink-2)]">
                     <MobileRevealCountdown
                       untilMs={revealUntil}
                       renderText={(sec) => t('common.secondsShort', { count: sec })}
@@ -1006,9 +1034,9 @@ export const VaultView: React.FC<VaultViewProps> = ({
                   data-testid={`mobile-secret-reveal-${item.id}`}
                   onClick={(e) => void handleToggleReveal(e, item.id)}
                   aria-label={revealed ? t('vault.hideCardAria') : t('vault.showCardAria')}
-                  className="k-tap inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[var(--k-ink-primary)]"
+                  className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-full text-[var(--ink-2)] hover:text-[var(--ink)] active:bg-[var(--well)]"
                 >
-                  {revealed ? <EyeSlash className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  {revealed ? <EyeSlash className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                 </button>
                 <button
                   type="button"
@@ -1018,25 +1046,27 @@ export const VaultView: React.FC<VaultViewProps> = ({
                     setActionSecret(item);
                   }}
                   aria-label={t('vault.cardActionsAria')}
-                  className="k-tap inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[var(--k-bg-surface-2)]/70 text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]"
+                  className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-full text-[var(--ink-3)] hover:text-[var(--ink)] active:bg-[var(--well)]"
                 >
-                  <DotsThree weight="bold" className="w-4 h-4" />
+                  <DotsThree weight="bold" className="w-5 h-5" />
                 </button>
               </div>
             </div>
 
-            <div className="relative k-mono text-[15.5px] tracking-[0.06em] font-medium text-[var(--k-ink-primary)] mb-2.5">
+            <div className="relative k-mono k-tabular text-[16.5px] tracking-[0.06em] font-semibold text-[var(--ink)] mb-2.5">
               {panDisplay}
             </div>
 
-            <div className="relative flex items-center justify-between gap-2 text-[12px] text-[var(--k-ink-secondary)] mb-2.5">
-              <span className="k-mono">
-                <span className="text-[10px] text-[var(--k-ink-muted)] mr-1">{t('vault.cardExpiryHeader')}</span>
+            <div className="relative flex items-center justify-between gap-2 text-[13px] text-[var(--ink-2)] mb-3">
+              <span className="k-mono k-tabular">
+                <span className="text-[11.5px] text-[var(--ink-3)] mr-1.5">
+                  {t('vault.cardExpiryHeader')}
+                </span>
                 {expiryDisplay || '—'}
               </span>
               {hasCvv ? (
-                <span className="k-mono">
-                  <span className="text-[10px] text-[var(--k-ink-muted)] mr-1">CVV</span>
+                <span className="k-mono k-tabular">
+                  <span className="text-[11.5px] text-[var(--ink-3)] mr-1.5">CVV</span>
                   {revealed && dec?.cvv ? dec.cvv : '•••'}
                 </span>
               ) : null}
@@ -1052,13 +1082,13 @@ export const VaultView: React.FC<VaultViewProps> = ({
             {comment ? (
               <div
                 data-testid={`mobile-card-notes-${item.id}`}
-                className="relative mb-3 rounded-xl bg-[var(--k-bg-surface-2)]/75 border border-[var(--k-border-hairline)] px-2.5 py-2 text-[12px] leading-snug text-[var(--k-ink-secondary)] line-clamp-2"
+                className="relative mb-3 rounded-[14px] bg-[color-mix(in_srgb,var(--well)_56%,transparent)] px-3 py-2 text-[12.5px] leading-snug text-[var(--ink-2)] line-clamp-2"
               >
                 {comment}
               </div>
             ) : null}
 
-            <div className="relative flex items-center gap-1.5 flex-wrap pt-2.5 border-t border-[var(--k-border-hairline)]">
+            <div className="relative flex items-center gap-2 flex-wrap pt-1">
               {renderCopyBtn(item.id, 'secretValue', t('vault.panShort'), `mobile-copy-pan-${item.id}`)}
               {expiryDisplay
                 ? renderCopyBtn(item.id, 'expiry', expiryDisplay, `mobile-copy-expiry-${item.id}`)
@@ -1110,29 +1140,27 @@ export const VaultView: React.FC<VaultViewProps> = ({
         <article
           data-testid={`mobile-secret-card-${item.id}`}
           onClick={() => onSelectSecret(item.id)}
-          style={{ background: 'var(--k-secret-bg)' }}
-          className={`relative rounded-2xl p-4 text-[var(--k-ink-primary)] border overflow-hidden cursor-pointer shadow-[var(--k-shadow-card)] transition-colors ${
-            isSelected && isExpanded ? 'border-[var(--k-accent)]' : 'border-[var(--k-border-strong)]'
-          }`}
+          style={selectedStyle}
+          className="k-m-card relative rounded-[18px] bg-[image:var(--face)] shadow-[var(--rise)] text-[var(--ink)] overflow-hidden cursor-pointer active:scale-[0.992] transition-transform"
         >
           <div className="flex items-center justify-between gap-2 mb-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] shrink-0">
-                <KindIcon weight="duotone" className="w-4 h-4 text-[var(--k-accent)]" />
+              <span className="inline-flex items-center justify-center w-10 h-10 rounded-[13px] bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] shrink-0">
+                <KindIcon weight="duotone" className="w-5 h-5 text-[var(--accent)]" />
               </span>
               <div className="min-w-0">
-                <div className="text-[14px] font-semibold truncate text-[var(--k-ink-primary)]">
+                <div className="text-[15.5px] font-bold truncate text-[var(--ink)]">
                   {item.title || meta?.service || kindLabel}
                 </div>
-                <div className="text-[11px] text-[var(--k-ink-muted)] truncate">
+                <div className="text-[12px] text-[var(--ink-2)] truncate">
                   {dec?.login || meta?.loginHint || kindLabel}
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-1 shrink-0">
+            <div className="flex items-center gap-1 shrink-0 -mr-1.5 -my-1">
               {revealed && revealUntil > 0 ? (
-                <span className="k-mono text-[10.5px] px-1.5 py-0.5 rounded-md bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]">
+                <span className="k-mono k-tabular text-[11.5px] px-2 py-0.5 rounded-[8px] bg-[var(--well)] text-[var(--ink-2)]">
                   <MobileRevealCountdown
                     untilMs={revealUntil}
                     renderText={(sec) => t('common.secondsShort', { count: sec })}
@@ -1144,9 +1172,9 @@ export const VaultView: React.FC<VaultViewProps> = ({
                 data-testid={`mobile-secret-reveal-${item.id}`}
                 onClick={(e) => void handleToggleReveal(e, item.id)}
                 aria-label={revealed ? t('vault.hideWord') : t('vault.showWord')}
-                className="k-tap inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[var(--k-ink-primary)]"
+                className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-full text-[var(--ink-2)] hover:text-[var(--ink)] active:bg-[var(--well)]"
               >
-                {revealed ? <EyeSlash className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                {revealed ? <EyeSlash className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
               </button>
               <button
                 type="button"
@@ -1156,14 +1184,14 @@ export const VaultView: React.FC<VaultViewProps> = ({
                   setActionSecret(item);
                 }}
                 aria-label={t('vault.actionsWord')}
-                className="k-tap inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[var(--k-bg-surface-2)]/70 text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]"
+                className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-full text-[var(--ink-3)] hover:text-[var(--ink)] active:bg-[var(--well)]"
               >
-                <DotsThree weight="bold" className="w-4 h-4" />
+                <DotsThree weight="bold" className="w-5 h-5" />
               </button>
             </div>
           </div>
 
-          <div className="k-mono text-[13px] text-[var(--k-ink-primary)] bg-[var(--k-bg-surface-2)]/85 border border-[var(--k-border-hairline)] rounded-xl px-3 py-2 mb-2.5 truncate">
+          <div className="k-mono text-[13.5px] text-[var(--ink)] bg-[color-mix(in_srgb,var(--well)_68%,transparent)] rounded-[14px] px-3.5 py-2.5 mb-2.5 truncate">
             {revealed && dec?.secretValue ? dec.secretValue : '••••••••••••••••'}
           </div>
 
@@ -1175,10 +1203,10 @@ export const VaultView: React.FC<VaultViewProps> = ({
           />
 
           {comment ? (
-            <div className="mb-2.5 text-[12px] text-[var(--k-ink-secondary)] line-clamp-2">{comment}</div>
+            <div className="mb-2.5 text-[12.5px] text-[var(--ink-2)] line-clamp-2">{comment}</div>
           ) : null}
 
-          <div className="flex items-center gap-1.5 flex-wrap pt-2 border-t border-[var(--k-border-hairline)]">
+          <div className="flex items-center gap-2 flex-wrap pt-1">
             {dec?.login || meta?.loginHint
               ? renderCopyBtn(item.id, 'login', t('vault.loginLabel'), `mobile-copy-login-${item.id}`)
               : null}
@@ -1195,8 +1223,8 @@ export const VaultView: React.FC<VaultViewProps> = ({
   };
 
   const renderSecretForm = () => (
-    <form onSubmit={(e) => void handleSubmitSecret(e)} className="p-4 space-y-3.5">
-      <div className="flex items-center gap-1.5 overflow-x-auto k-no-scrollbar">
+    <form onSubmit={(e) => void handleSubmitSecret(e)} className="px-4 pt-2 pb-4 space-y-3">
+      <div className="flex items-center gap-1 overflow-x-auto k-no-scrollbar k-scroll-fade-r pr-4">
         {(
           [
             { id: 'bank_card', labelKey: 'vault.formTabCard' },
@@ -1209,12 +1237,12 @@ export const VaultView: React.FC<VaultViewProps> = ({
           <button
             key={k.id}
             type="button"
-            onClick={() => setKind(k.id)}
-            className={`k-tap px-3 py-1.5 rounded-xl text-[12.5px] font-medium shrink-0 border ${
-              kind === k.id
-                ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-accent)]'
-                : 'bg-[var(--k-bg-surface-2)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
-            }`}
+            aria-pressed={kind === k.id}
+            onClick={() => {
+              mobileBridge.haptic('light');
+              setKind(k.id);
+            }}
+            className="k-feed-filter"
           >
             {t(k.labelKey)}
           </button>
@@ -1230,7 +1258,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
         placeholder={
           kind === 'bank_card' ? t('vault.formCardTitlePlaceholder') : t('vault.formServicePlaceholder')
         }
-        className="w-full h-11 px-3.5 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] outline-none text-[14px] text-[var(--k-ink-primary)]"
+        className="k-well w-full h-12 px-4 rounded-2xl outline-none text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
       />
 
       {kind === 'bank_card' ? (
@@ -1242,17 +1270,17 @@ export const VaultView: React.FC<VaultViewProps> = ({
             value={secretValue}
             onChange={(e) => setSecretValue(formatCardPanGroups(e.target.value))}
             placeholder={t('vault.formPanPlaceholder')}
-            className="w-full h-11 px-3.5 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] outline-none k-mono text-[14.5px] text-[var(--k-ink-primary)]"
+            className="k-well w-full h-12 px-4 rounded-2xl outline-none k-mono text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
           />
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             <input
               type="text"
               inputMode="numeric"
               value={expiry}
               onChange={(e) => setExpiry(formatCardExpiryDraft(e.target.value))}
               placeholder={t('vault.formExpiryPlaceholder')}
-              className="h-11 px-3.5 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] outline-none k-mono text-[14px] text-[var(--k-ink-primary)]"
+              className="k-well h-12 px-4 rounded-2xl outline-none k-mono text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
             />
             <input
               type="password"
@@ -1261,7 +1289,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
               value={cvv}
               onChange={(e) => setCvv(e.target.value.replace(/\D/g, '').slice(0, 4))}
               placeholder="CVV / CVC"
-              className="h-11 px-3.5 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] outline-none k-mono text-[14px] text-[var(--k-ink-primary)]"
+              className="k-well h-12 px-4 rounded-2xl outline-none k-mono text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
             />
           </div>
 
@@ -1270,7 +1298,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
             value={login}
             onChange={(e) => setLogin(e.target.value)}
             placeholder={t('vault.formHolderPlaceholder')}
-            className="w-full h-11 px-3.5 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] outline-none text-[14px] text-[var(--k-ink-primary)]"
+            className="k-well w-full h-12 px-4 rounded-2xl outline-none text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
           />
         </>
       ) : (
@@ -1283,7 +1311,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
               placeholder={
                 kind === 'password' ? t('vault.formLoginPlaceholder') : t('vault.formAccountPlaceholder')
               }
-              className="w-full h-11 px-3.5 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] outline-none text-[14px] text-[var(--k-ink-primary)]"
+              className="k-well w-full h-12 px-4 rounded-2xl outline-none text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
             />
           ) : null}
 
@@ -1301,7 +1329,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                     ? t('vault.formSeedPlaceholder')
                     : t('vault.formNotePlaceholder')
             }
-            className="w-full p-3.5 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] outline-none k-mono text-[13.5px] text-[var(--k-ink-primary)] resize-none"
+            className="k-well w-full px-4 py-3 rounded-2xl outline-none k-mono text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)] resize-none"
           />
         </>
       )}
@@ -1314,7 +1342,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
             value={totpUriOrSecret}
             onChange={(e) => setTotpUriOrSecret(e.target.value)}
             placeholder={t('vault.formTotpPlaceholder')}
-            className="w-full h-11 px-3.5 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] outline-none k-mono text-[13px] text-[var(--k-ink-primary)]"
+            className="k-well w-full h-12 px-4 rounded-2xl outline-none k-mono text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
           />
           <MobileTotpFormPreview uriOrSecret={totpUriOrSecret} />
         </div>
@@ -1330,30 +1358,30 @@ export const VaultView: React.FC<VaultViewProps> = ({
             ? t('vault.formCardNotesPlaceholder')
             : t('vault.formNotesPlaceholder')
         }
-        className="w-full p-3.5 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] outline-none text-[13.5px] text-[var(--k-ink-primary)] resize-none"
+        className="k-well w-full px-4 py-3 rounded-2xl outline-none text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)] resize-none"
       />
 
       {orbits.length > 0 ? (
         <PickerTriggerChip
+          className="k-m-picker w-full"
           colorDot={selectedFormOrbit?.color}
           icon={
             <FolderSimple
               className="w-4 h-4 shrink-0"
-              style={{ color: selectedFormOrbit?.color || 'var(--k-accent)' }}
+              style={{ color: selectedFormOrbit?.color || 'var(--ink-2)' }}
             />
           }
           label={selectedFormOrbit?.name || t('common.noOrbit')}
           placeholder={!selectedFormOrbit}
           onClick={() => setOrbitPickerOpen(true)}
-          className="w-full"
         />
       ) : null}
 
-      <div className="flex items-center gap-2 pt-1">
+      <div className="flex items-center gap-2.5 pt-1">
         <button
           type="submit"
           disabled={saving}
-          className="k-tap flex-1 h-11 rounded-2xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[14px] font-semibold disabled:opacity-50"
+          className="k-cta-primary flex-1 h-12 text-[15px] font-bold"
         >
           {editId ? t('common.saveChanges') : t('vault.saveToVaultBtn')}
         </button>
@@ -1366,9 +1394,9 @@ export const VaultView: React.FC<VaultViewProps> = ({
               onSelectSecret(null);
             }}
             aria-label={t('common.delete')}
-            className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-[var(--k-bg-surface-2)] text-[var(--k-danger)]"
+            className="k-tap inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-[var(--k-danger-soft)] text-[var(--k-danger)] shrink-0"
           >
-            <Trash className="w-4 h-4" />
+            <Trash className="w-5 h-5" />
           </button>
         ) : null}
       </div>
@@ -1384,34 +1412,34 @@ export const VaultView: React.FC<VaultViewProps> = ({
 
     return (
       <div className="p-4 space-y-4">
-        <div className="space-y-2.5">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              <div className="text-[11px] uppercase tracking-wider text-[var(--k-accent)] font-semibold">
-                {isCard ? getCardBrandLabel(meta?.cardBrand, locale) : t('nav.vault')}
+        <div className="space-y-3">
+          {isExpanded ? (
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="text-[12px] font-semibold text-[var(--accent)]">
+                  {isCard ? getCardBrandLabel(meta?.cardBrand, locale) : t('nav.vault')}
+                </div>
+                <h3 className="k-display text-[19px] font-extrabold leading-snug text-[var(--ink)] break-words mt-0.5">
+                  {item.title}
+                </h3>
               </div>
-              <h3 className="text-[17px] font-bold leading-snug text-[var(--k-ink-primary)] break-words">
-                {item.title}
-              </h3>
-            </div>
-            {isExpanded ? (
               <button
                 type="button"
                 onClick={() => onSelectSecret(null)}
                 aria-label={t('common.closePanel')}
-                className="k-tap inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)] shrink-0"
+                className="k-m-circle shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
-            ) : null}
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
+            </div>
+          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={(e) => void handleToggleReveal(e, item.id)}
-              className="k-tap inline-flex items-center gap-1.5 px-3 h-9 rounded-xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[12.5px] font-medium text-[var(--k-ink-primary)]"
+              className="k-pill-raised inline-flex items-center gap-1.5 px-3.5 h-11 rounded-[14px] text-[13px] font-semibold text-[var(--ink)]"
             >
-              {revealed ? <EyeSlash className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+              {revealed ? <EyeSlash className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               <span>
                 {revealed && revealUntil > 0 ? (
                   <MobileRevealCountdown
@@ -1426,9 +1454,9 @@ export const VaultView: React.FC<VaultViewProps> = ({
             <button
               type="button"
               onClick={() => void openEditForm(item)}
-              className="k-tap inline-flex items-center gap-1.5 px-3 h-9 rounded-xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[12.5px] font-medium text-[var(--k-ink-primary)]"
+              className="k-pill-raised inline-flex items-center gap-1.5 px-3.5 h-11 rounded-[14px] text-[13px] font-semibold text-[var(--ink)]"
             >
-              <PencilSimple className="w-3.5 h-3.5" />
+              <PencilSimple className="w-4 h-4" />
               {t('common.edit')}
             </button>
           </div>
@@ -1441,13 +1469,13 @@ export const VaultView: React.FC<VaultViewProps> = ({
             onCopy={(e, id) => void handleCopy(e, id, 'totp', t('vault.totpLabel'))}
           />
 
-          <div className="rounded-2xl p-3 bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)]">
+          <div className="rounded-[16px] p-3.5 bg-[color-mix(in_srgb,var(--well)_66%,transparent)]">
             <div className="flex items-center justify-between gap-2 mb-1">
-              <span className="text-[11px] text-[var(--k-ink-muted)]">
+              <span className="text-[12px] text-[var(--ink-3)]">
                 {isCard ? t('vault.cardPanLabel') : t('vault.valueLabel')}
               </span>
               {revealed && revealUntil > 0 ? (
-                <span className="text-[10.5px] text-[var(--k-ink-muted)] k-mono">
+                <span className="text-[11.5px] text-[var(--ink-3)] k-mono k-tabular">
                   <MobileRevealCountdown
                     untilMs={revealUntil}
                     renderText={(sec) => t('vault.willHideIn', { sec })}
@@ -1455,7 +1483,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                 </span>
               ) : null}
             </div>
-            <div className="k-mono text-[14.5px] text-[var(--k-ink-primary)] break-all k-selectable">
+            <div className="k-mono k-tabular text-[15px] text-[var(--ink)] break-all k-selectable">
               {revealed && dec?.secretValue
                 ? isCard
                   ? formatCardPanGroups(dec.secretValue)
@@ -1467,17 +1495,17 @@ export const VaultView: React.FC<VaultViewProps> = ({
           </div>
 
           {isCard ? (
-            <div className="grid grid-cols-2 gap-2">
-              <div className="rounded-2xl p-3 bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)]">
-                <div className="text-[11px] text-[var(--k-ink-muted)] mb-0.5">{t('vault.expiryLabel')}</div>
-                <div className="k-mono text-[14px] text-[var(--k-ink-primary)]">
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="rounded-[16px] p-3.5 bg-[color-mix(in_srgb,var(--well)_66%,transparent)]">
+                <div className="text-[12px] text-[var(--ink-3)] mb-0.5">{t('vault.expiryLabel')}</div>
+                <div className="k-mono k-tabular text-[15px] text-[var(--ink)]">
                   {dec?.expiry || meta?.expiry || '—'}
                 </div>
               </div>
-              <div className="rounded-2xl p-3 bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] flex items-center justify-between gap-2">
+              <div className="rounded-[16px] p-3.5 bg-[color-mix(in_srgb,var(--well)_66%,transparent)] flex items-center justify-between gap-2">
                 <div>
-                  <div className="text-[11px] text-[var(--k-ink-muted)] mb-0.5">CVV</div>
-                  <div className="k-mono text-[14px] text-[var(--k-ink-primary)]">
+                  <div className="text-[12px] text-[var(--ink-3)] mb-0.5">CVV</div>
+                  <div className="k-mono k-tabular text-[15px] text-[var(--ink)]">
                     {revealed && dec?.cvv ? dec.cvv : dec?.cvv || meta?.hasCvv ? '•••' : '—'}
                   </div>
                 </div>
@@ -1486,9 +1514,9 @@ export const VaultView: React.FC<VaultViewProps> = ({
                     type="button"
                     onClick={(e) => void handleCopy(e, item.id, 'cvv', 'CVV')}
                     aria-label={t('vault.copyCvvAria')}
-                    className="k-tap inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[var(--k-bg-surface-1)] text-[var(--k-ink-secondary)]"
+                    className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-[12px] bg-[var(--k-bg-surface-1)] text-[var(--ink-2)] shrink-0 -mr-1.5"
                   >
-                    <Copy className="w-3.5 h-3.5" />
+                    <Copy className="w-4 h-4" />
                   </button>
                 ) : null}
               </div>
@@ -1496,12 +1524,12 @@ export const VaultView: React.FC<VaultViewProps> = ({
           ) : null}
 
           {dec?.login || dec?.cardHolder ? (
-            <div className="rounded-2xl p-3 bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] flex items-center justify-between gap-2">
+            <div className="rounded-[16px] p-3.5 bg-[color-mix(in_srgb,var(--well)_66%,transparent)] flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <div className="text-[11px] text-[var(--k-ink-muted)] mb-0.5">
+                <div className="text-[12px] text-[var(--ink-3)] mb-0.5">
                   {isCard ? t('vault.holderLabel') : t('vault.loginLabel')}
                 </div>
-                <div className="text-[14px] text-[var(--k-ink-primary)] truncate k-selectable">
+                <div className="text-[15px] text-[var(--ink)] truncate k-selectable">
                   {dec?.cardHolder || dec?.login}
                 </div>
               </div>
@@ -1516,30 +1544,30 @@ export const VaultView: React.FC<VaultViewProps> = ({
                   )
                 }
                 aria-label={t('vault.copyLoginAria')}
-                className="k-tap inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[var(--k-bg-surface-1)] text-[var(--k-ink-secondary)] shrink-0"
+                className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-[12px] bg-[var(--k-bg-surface-1)] text-[var(--ink-2)] shrink-0 -mr-1.5"
               >
-                <Copy className="w-3.5 h-3.5" />
+                <Copy className="w-4 h-4" />
               </button>
             </div>
           ) : null}
 
-          <div className="rounded-2xl p-3 bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)]">
+          <div className="rounded-[16px] p-3.5 bg-[color-mix(in_srgb,var(--well)_66%,transparent)]">
             <div className="flex items-center justify-between gap-2 mb-1">
-              <span className="text-[11px] text-[var(--k-ink-muted)]">
+              <span className="text-[12px] text-[var(--ink-3)]">
                 {t('vault.encryptedNotesLabel')}
               </span>
               {dec?.notes?.trim() ? (
                 <button
                   type="button"
                   onClick={(e) => void handleCopy(e, item.id, 'notes', t('vault.commentLabel'))}
-                  className="k-tap inline-flex items-center gap-1 px-2 h-6 rounded-lg bg-[var(--k-bg-surface-1)] text-[11px] font-medium text-[var(--k-ink-secondary)]"
+                  className="k-tap inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded-[12px] bg-[var(--k-bg-surface-1)] text-[12.5px] font-medium text-[var(--ink-2)]"
                 >
-                  <Copy className="w-3 h-3" />
+                  <Copy className="w-3.5 h-3.5" />
                   {t('vault.copyWord')}
                 </button>
               ) : null}
             </div>
-            <div className="text-[13.5px] leading-relaxed text-[var(--k-ink-primary)] whitespace-pre-wrap k-selectable">
+            <div className="text-[14px] leading-relaxed text-[var(--ink)] whitespace-pre-wrap k-selectable">
               {dec?.notes?.trim() || t('vault.noComment')}
             </div>
           </div>
@@ -1555,9 +1583,9 @@ export const VaultView: React.FC<VaultViewProps> = ({
               isCard ? t('vault.cardPanLabel') : t('vault.valueLabel')
             )
           }
-          className="k-tap w-full h-11 rounded-2xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[13.5px] font-semibold inline-flex items-center justify-center gap-2"
+          className="k-tap w-full h-12 rounded-2xl bg-[var(--k-accent-soft)] text-[var(--accent)] text-[14.5px] font-semibold inline-flex items-center justify-center gap-2"
         >
-          <Copy className="w-4 h-4" />
+          <Copy className="w-4.5 h-4.5" />
           {isCard ? t('vault.copyPanFullBtn') : t('vault.copyValueFullBtn')}
         </button>
       </div>
@@ -1567,130 +1595,147 @@ export const VaultView: React.FC<VaultViewProps> = ({
   return (
     <div data-testid="mobile-vault-view" className="flex h-full min-h-0">
       <div className="flex-1 min-w-0 flex flex-col h-full min-h-0">
-        {/* Vault Header, Local Search & Filters */}
-        <div className="px-4 pt-2.5 pb-2 space-y-2 border-b border-[var(--k-border-hairline)] shrink-0">
+        {/* Vault Header, Search & Borderless Filters */}
+        <div className="px-4 pt-2 pb-1.5 space-y-2 shrink-0">
           <div className="flex items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-1.5 text-[12.5px] text-[var(--k-emerald)] font-medium whitespace-nowrap truncate">
-              <ShieldCheck weight="duotone" className="w-4 h-4 shrink-0" />
-              <span>
+            <div className="inline-flex items-center gap-2 text-[13px] text-[var(--k-emerald)] font-semibold whitespace-nowrap truncate">
+              <ShieldCheck weight="duotone" className="w-4.5 h-4.5 shrink-0" />
+              <span className="k-tabular">
                 {isExpanded
                   ? t('vault.headerUnlockedFull', { sec: wipeSeconds })
                   : t('vault.headerUnlockedCompact', { sec: wipeSeconds })}
               </span>
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                data-testid="vault-add-btn"
-                onClick={() => openCreateForm('bank_card')}
-                className="k-tap inline-flex items-center gap-1 px-2.5 h-8 rounded-xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12px] font-semibold"
-              >
-                <Plus weight="bold" className="w-3.5 h-3.5" />
-                {t('common.add')}
-              </button>
+            <div className="flex items-center gap-2 shrink-0">
+              {!isExpanded ? (
+                <button
+                  type="button"
+                  data-testid="vault-add-btn"
+                  onClick={() => {
+                    mobileBridge.haptic('light');
+                    openCreateForm('bank_card');
+                  }}
+                  className="k-pill-raised k-m-round inline-flex items-center gap-1.5 px-4 h-11 text-[13.5px] font-semibold"
+                >
+                  <Plus weight="bold" className="w-4 h-4" />
+                  {t('common.add')}
+                </button>
+              ) : null}
               <button
                 type="button"
                 data-testid="vault-lock-btn"
-                onClick={onLockVault}
+                onClick={() => {
+                  mobileBridge.haptic('light');
+                  onLockVault();
+                }}
                 aria-label={t('vault.lockVaultAria')}
-                className="k-tap inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)]"
+                className="k-m-circle"
               >
-                <Lock className="w-4 h-4" />
+                <Lock className="w-4.5 h-4.5" />
               </button>
             </div>
           </div>
 
-          {/* Isolated Vault Search */}
-          <div className="relative">
-            <MagnifyingGlass className="w-3.5 h-3.5 text-[var(--k-ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="search"
-              data-testid="vault-local-search"
-              value={localSearch}
-              onChange={(e) => setLocalSearch(e.target.value)}
-              placeholder={t('vault.searchPlaceholder')}
-              className="w-full h-9 pl-8 pr-8 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] outline-none text-[13px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)]"
-            />
-            {localSearch ? (
-              <button
-                type="button"
-                onClick={() => setLocalSearch('')}
-                aria-label={t('vault.clearSearchAria')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[var(--k-ink-muted)]"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            ) : null}
-          </div>
+          {/* Carved Vault Search — compact phone only; Fold uses the unified shell search bar */}
+          {!isExpanded ? (
+            <div className="k-well relative h-11 rounded-full flex items-center">
+              <MagnifyingGlass className="w-4.5 h-4.5 text-[var(--ink-3)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                data-testid="vault-local-search"
+                value={localSearch}
+                onChange={(e) => setLocalSearch(e.target.value)}
+                placeholder={t('vault.searchPlaceholder')}
+                className="w-full h-full bg-transparent pl-10 pr-11 outline-none text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
+              />
+              {localSearch ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    mobileBridge.haptic('light');
+                    setLocalSearch('');
+                  }}
+                  aria-label={t('vault.clearSearchAria')}
+                  className="k-tap absolute right-0 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-11 h-11 rounded-full text-[var(--ink-3)] hover:text-[var(--ink)]"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              ) : null}
+            </div>
+          ) : null}
 
-          <div className="flex items-center gap-1.5 overflow-x-auto k-no-scrollbar k-scroll-fade-r pr-6 pb-0.5">
+          {/* Borderless Category Pills */}
+          <div className="flex items-center gap-0.5 overflow-x-auto k-no-scrollbar k-scroll-fade-r pr-10">
             {SECRET_FILTERS.map((f) => (
               <button
                 key={f.id}
                 type="button"
-                onClick={() => setKindFilter(f.id)}
-                className={`k-tap px-2.5 py-1 rounded-xl text-[12px] font-medium shrink-0 border ${
-                  kindFilter === f.id
-                    ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-accent)]'
-                    : 'bg-[var(--k-bg-surface-1)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
-                }`}
+                aria-pressed={kindFilter === f.id}
+                onClick={() => {
+                  mobileBridge.haptic('light');
+                  setKindFilter(f.id);
+                }}
+                className="k-feed-filter !px-2.5"
               >
                 {t(f.labelKey)}
               </button>
             ))}
           </div>
 
-          {/* Live Clipboard Wipe Countdown Bar */}
+          {/* GPU-Composited Live Clipboard Wipe Countdown Bar */}
           <AnimatePresence>
             {copyBadge && copyBadge.totalSec > 0 && copyBadge.remainingSec > 0 ? (
               <motion.div
-                initial={{ opacity: 0, gridTemplateRows: '0fr' }}
-                animate={{ opacity: 1, gridTemplateRows: '1fr' }}
-                exit={{ opacity: 0, gridTemplateRows: '0fr' }}
-                transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
-                className="grid overflow-hidden"
+                key="vault-wipe-banner"
+                initial={{ opacity: 0, y: -6, scale: 0.985 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -6, scale: 0.985 }}
+                transition={QUICK_SONA}
+                className="rounded-[16px] px-3.5 py-2.5 bg-[var(--k-emerald-soft)] space-y-1.5"
               >
-                <div className="min-h-0 overflow-hidden">
-                <div className="rounded-xl px-3 py-2 bg-[var(--k-emerald-soft)] border border-[var(--k-emerald)]/30 space-y-1.5">
-                  <div className="flex items-center justify-between text-[11.5px] font-medium text-[var(--k-emerald)]">
-                    <span>{t('vault.inClipboard', { label: copyBadge.label })}</span>
-                    <span className="k-mono">{t('vault.clipboardWipe', { sec: copyBadge.remainingSec })}</span>
-                  </div>
-                  <div className="w-full h-1 rounded-full bg-[var(--k-emerald)]/20 overflow-hidden">
-                    <div
-                      style={{
-                        width: `${Math.round((copyBadge.remainingSec / copyBadge.totalSec) * 100)}%`,
-                        transition: 'width 900ms linear',
-                      }}
-                      className="h-full rounded-full bg-[var(--k-emerald)]"
-                    />
-                  </div>
+                <div className="flex items-center justify-between text-[12.5px] font-medium text-[var(--k-emerald)]">
+                  <span>{t('vault.inClipboard', { label: copyBadge.label })}</span>
+                  <span className="k-mono k-tabular">
+                    {t('vault.clipboardWipe', { sec: copyBadge.remainingSec })}
+                  </span>
                 </div>
+                <div className="w-full h-1.5 rounded-full bg-[var(--k-emerald)]/20 overflow-hidden">
+                  <div
+                    style={{
+                      transform: `scaleX(${Math.max(0, Math.min(1, copyBadge.remainingSec / copyBadge.totalSec))})`,
+                      transformOrigin: 'left',
+                      transition: 'transform 900ms linear',
+                    }}
+                    className="w-full h-full rounded-full bg-[var(--k-emerald)] will-change-transform"
+                  />
                 </div>
               </motion.div>
             ) : null}
           </AnimatePresence>
         </div>
 
-        {/* 1-col Compact / 2-col Expanded Fold Grid */}
-        <div className="flex-1 min-h-0 k-scroll p-3.5 pb-28">
+        {/* 1-col Compact / 2-col Expanded Fold Grid (drops to 1 spacious col when detail pane open) */}
+        <div className="flex-1 min-h-0 k-scroll k-scroll-fade px-4 pt-2 pb-28">
           {secrets.length === 0 ? (
-            <div className="flex flex-col items-center justify-center text-center py-14 px-6">
-              <ShieldCheck weight="duotone" className="w-10 h-10 text-[var(--k-ink-muted)] mb-2.5" />
-              <div className="text-[15px] font-semibold text-[var(--k-ink-primary)]">
+            <div className="min-h-full flex flex-col items-center justify-center text-center py-10 px-6">
+              <div className="k-m-empty grid place-items-center size-16 mb-4">
+                <ShieldCheck weight="duotone" className="w-8 h-8" />
+              </div>
+              <div className="k-display text-[19px] font-extrabold text-[var(--ink)]">
                 {effectiveQuery ? t('vault.emptySearchTitle') : t('vault.emptyTitle')}
               </div>
-              <p className="text-[13px] text-[var(--k-ink-muted)] mt-1 max-w-xs">
-                {effectiveQuery
-                  ? t('vault.emptySearchHint')
-                  : t('vault.emptyHint')}
+              <p className="text-[14px] text-[var(--ink-2)] mt-1.5 max-w-xs">
+                {effectiveQuery ? t('vault.emptySearchHint') : t('vault.emptyHint')}
               </p>
               {!effectiveQuery ? (
                 <button
                   type="button"
-                  onClick={() => openCreateForm('bank_card')}
-                  className="k-tap mt-4 inline-flex items-center gap-1.5 px-4 h-10 rounded-2xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[13px] font-semibold"
+                  onClick={() => {
+                    mobileBridge.haptic('light');
+                    openCreateForm('bank_card');
+                  }}
+                  className="k-pill-raised k-m-round mt-5 inline-flex items-center gap-2 px-5 h-11 text-[14px] font-bold"
                 >
                   <Plus weight="bold" className="w-4 h-4" />
                   {t('vault.emptyAddBtn')}
@@ -1703,7 +1748,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
               className={`grid gap-3 ${
                 isExpanded
                   ? editorMode !== 'closed' || Boolean(selectedSecret)
-                    ? 'grid-cols-1 min-[1080px]:grid-cols-2'
+                    ? 'grid-cols-1 min-[1120px]:grid-cols-2'
                     : 'grid-cols-2'
                   : 'grid-cols-1'
               }`}
@@ -1714,33 +1759,41 @@ export const VaultView: React.FC<VaultViewProps> = ({
         </div>
       </div>
 
-      {/* Expanded Right Side Inspector / Editor */}
-      {isExpanded && (editorMode !== 'closed' || selectedSecret) ? (
-        <aside
-          data-testid="vault-detail-pane"
-          className="w-[335px] lg:w-[375px] shrink-0 border-l border-[var(--k-border-hairline)] bg-[var(--k-bg-rail)] h-full min-h-0 k-scroll"
-        >
-          {editorMode !== 'closed' ? (
-            <div>
-              <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--k-border-hairline)]">
-                <h3 className="text-[15px] font-semibold text-[var(--k-ink-primary)]">
-                  {editorMode === 'edit' ? t('vault.editSheetTitle') : t('vault.newSheetTitle')}
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setEditorMode('closed')}
-                  className="k-tap inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[var(--k-bg-surface-2)] text-[var(--k-ink-secondary)]"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+      {/* Expanded Right Floating Sculptural Detail / Editor Sheet */}
+      <AnimatePresence mode="wait">
+        {isExpanded && (editorMode !== 'closed' || selectedSecret) ? (
+          <motion.aside
+            key={editorMode !== 'closed' ? `editor-${editId ?? 'new'}` : `detail-${selectedSecret?.id}`}
+            data-testid="vault-detail-pane"
+            initial={{ x: 22, opacity: 0.35 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={{ x: 18, opacity: 0 }}
+            transition={SPRING_SOFT}
+            className="w-[335px] lg:w-[375px] shrink-0 my-2 mr-3 rounded-[22px] bg-[image:var(--face)] shadow-[var(--rise)] min-h-0 k-scroll"
+          >
+            {editorMode !== 'closed' ? (
+              <div>
+                <div className="flex items-center justify-between px-4 pt-4 pb-1">
+                  <h3 className="k-display text-[19px] font-extrabold text-[var(--ink)]">
+                    {editorMode === 'edit' ? t('vault.editSheetTitle') : t('vault.newSheetTitle')}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setEditorMode('closed')}
+                    aria-label={t('common.closePanel')}
+                    className="k-m-circle"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                {renderSecretForm()}
               </div>
-              {renderSecretForm()}
-            </div>
-          ) : selectedSecret ? (
-            renderDetailPane(selectedSecret)
-          ) : null}
-        </aside>
-      ) : null}
+            ) : selectedSecret ? (
+              renderDetailPane(selectedSecret)
+            ) : null}
+          </motion.aside>
+        ) : null}
+      </AnimatePresence>
 
       {/* Compact Mode Bottom Sheets */}
       {!isExpanded ? (
@@ -1757,6 +1810,13 @@ export const VaultView: React.FC<VaultViewProps> = ({
           <BottomSheet
             open={editorMode === 'closed' && Boolean(selectedSecret)}
             title={selectedSecret?.title || t('nav.vault')}
+            subtitle={
+              selectedSecret?.secretMeta?.kind === 'bank_card'
+                ? getCardBrandLabel(selectedSecret.secretMeta?.cardBrand, locale)
+                : selectedSecret?.secretMeta?.kind === 'password'
+                  ? t('vault.kindPassword')
+                  : t('nav.vault')
+            }
             isExpanded={false}
             onClose={() => onSelectSecret(null)}
           >

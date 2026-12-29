@@ -1,3 +1,4 @@
+import { SPRING_SOFT } from './sona';
 import React, { useRef, useState, useCallback, useEffect } from 'react';
 import { motion, useSpring, useTransform, SpringOptions } from 'motion/react';
 import { cn } from '../../lib/cn';
@@ -11,7 +12,7 @@ export type SpotlightProps = {
 export function Spotlight({
   className,
   size = 200,
-  springOptions = { bounce: 0 },
+  springOptions = SPRING_SOFT,
 }: SpotlightProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isHovered, setIsHovered] = useState(false);

@@ -68,16 +68,6 @@ const FILE_TEXT = forwardRef<FileTextIconHandle, FileTextIconProps>(
           strokeLinecap="round"
           strokeLinejoin="round"
           strokeWidth="2"
-          variants={{
-            normal: { scale: 1 },
-            animate: {
-              scale: 1.05,
-              transition: {
-                duration: 0.3,
-                ease: "easeOut",
-              },
-            },
-          }}
           viewBox="0 0 24 24"
           width={size}
           xmlns="http://www.w3.org/2000/svg"

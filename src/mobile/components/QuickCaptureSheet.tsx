@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { LayoutGroup, motion } from 'motion/react';
 import {
   Camera,
   FolderSimple,
@@ -18,6 +18,7 @@ import { formatDurationMmSs } from '@renderer/lib/format';
 import { extractFirstUrlFromText, makeSafeUploadName } from '../lib/mobile-helpers';
 import { useMobileI18n } from '../lib/mobile-i18n';
 import { mobileBridge, type PickedFilePayload } from '../native/bridge';
+import { SPRING_SONA } from './motion-primitives';
 import { BottomSheet } from './BottomSheet';
 import { MobilePickerSheet, PickerTriggerChip } from './MobilePickerSheet';
 
@@ -70,7 +71,6 @@ export const QuickCaptureSheet: React.FC<QuickCaptureSheetProps> = ({
   onOpenVaultAdd,
 }) => {
   const { t } = useMobileI18n();
-  const prefersReduced = useReducedMotion();
   const [tab, setTab] = useState<QuickCaptureTab>(initialTab);
   const [text, setText] = useState('');
   const [title, setTitle] = useState('');
@@ -88,10 +88,21 @@ export const QuickCaptureSheet: React.FC<QuickCaptureSheetProps> = ({
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const textAreaRef = useRef<HTMLTextAreaElement | null>(null);
 
+  // Resize only the scrollable drawer content when the IME reduces the viewport.
+  useEffect(() => {
+    if (!open || tab !== 'text') return;
+    const reveal = () => {
+      const field = textAreaRef.current;
+      if (field && field === document.activeElement) field.scrollIntoView({ block: 'nearest' });
+    };
+    window.addEventListener('resize', reveal);
+    return () => window.removeEventListener('resize', reveal);
+  }, [open, tab]);
+
   const recordingRef = useRef(false);
   recordingRef.current = recording;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (open) {
       setTab(initialTab);
       setText('');
@@ -272,30 +283,31 @@ export const QuickCaptureSheet: React.FC<QuickCaptureSheetProps> = ({
       <BottomSheet
         open={open}
         title={t('capture.title')}
-        subtitle={t('capture.subtitle')}
         isExpanded={isExpanded}
         hingeRightOffsetPx={hingeRightOffsetPx}
         onClose={onClose}
         footer={
           tab === 'text' ? (
-            <div className="px-4 py-2.5">
+            <div className="px-4 pt-1 pb-4">
               <button
                 type="submit"
                 form="k-quick-capture-text-form"
                 data-testid="capture-text-submit"
                 disabled={!text.trim() || saving}
-                className="k-tap w-full h-11 rounded-2xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[14.5px] font-semibold disabled:bg-[var(--k-bg-surface-2)] disabled:text-[var(--k-ink-muted)] disabled:border disabled:border-[var(--k-border-hairline)]"
+                className="k-cta-primary w-full h-12 text-[16px] font-bold"
               >
-                {t('capture.saveToKapsula')}
+                {t('common.save')}
               </button>
             </div>
           ) : undefined
         }
       >
-        <div data-testid="quick-capture-sheet" className="p-3.5 space-y-3">
-          {/* 5-column flagship mode selector: ALL 5 modes fit on 360px Fold with zero clipping */}
+        <div
+          data-testid="quick-capture-sheet"
+          className={`k-quick-capture px-4 pt-2 pb-3 space-y-3 ${tab === 'text' ? '' : 'min-h-[372px]'}`}
+        >
           <LayoutGroup id="k-quick-capture-tabs">
-            <div className="grid grid-cols-5 gap-1.5">
+            <div className="grid grid-cols-5 gap-1 text-[12px] font-semibold">
               {captureTabs.map((item) => {
                 const Icon = item.icon;
                 const active = tab === item.id;
@@ -305,27 +317,20 @@ export const QuickCaptureSheet: React.FC<QuickCaptureSheetProps> = ({
                     type="button"
                     data-testid={`capture-tab-${item.id}`}
                     onClick={() => handleSelectTab(item.id)}
-                    className={`group relative flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-2xl border text-[11px] font-semibold min-w-0 transition-colors ${
-                      active
-                        ? 'border-[var(--k-border-focus)] text-[var(--k-accent)]'
-                        : 'bg-[var(--k-bg-surface-2)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)]'
-                    }`}
+                    aria-pressed={active}
+                    className="k-m-tab"
                   >
                     {active ? (
                       <motion.span
                         layoutId="k-capture-mode-pill"
                         style={{ borderRadius: 16 }}
-                        transition={
-                          prefersReduced
-                            ? { duration: 0.01 }
-                            : { type: 'spring', stiffness: 560, damping: 38, mass: 0.65 }
-                        }
-                        className="pointer-events-none absolute inset-0 bg-[var(--k-accent-soft)]"
+                        transition={SPRING_SONA}
+                        className="pointer-events-none absolute inset-0 k-m-inset"
                       />
                     ) : null}
                     <Icon
-                      weight={active ? 'duotone' : 'regular'}
-                      className="relative z-10 w-[18px] h-[18px] shrink-0 transition-transform duration-100 group-active:scale-[0.94]"
+                      weight={active ? 'fill' : 'regular'}
+                      className="relative size-[21px]"
                     />
                     <span className="relative z-10 whitespace-nowrap leading-none">{item.label}</span>
                   </button>
@@ -340,26 +345,26 @@ export const QuickCaptureSheet: React.FC<QuickCaptureSheetProps> = ({
                   onClose();
                   onOpenVaultAdd();
                 }}
-                className="k-tap flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-2xl border bg-[var(--k-bg-surface-2)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)] text-[11px] font-semibold min-w-0"
+                className="k-m-tab"
               >
                 <ShieldCheck
                   weight="duotone"
-                  className="w-[18px] h-[18px] text-[var(--k-emerald)] shrink-0"
+                  className="size-[21px] shrink-0"
                 />
                 <span className="whitespace-nowrap leading-none">{t('nav.vault')}</span>
               </button>
             </div>
           </LayoutGroup>
 
-          {/* Branded Picker Chips for Section & Canvas (NO ugly native <select>!) */}
           <div className="grid grid-cols-2 gap-2">
             <PickerTriggerChip
+              className="k-m-picker"
               testId="capture-orbit-picker"
               colorDot={selectedOrbit?.color}
               icon={
                 <FolderSimple
                   className="w-4 h-4 shrink-0"
-                  style={{ color: selectedOrbit?.color || 'var(--k-accent)' }}
+                  style={{ color: selectedOrbit?.color || 'var(--ink-2)' }}
                 />
               }
               label={selectedOrbit?.name || t('common.noOrbit')}
@@ -367,12 +372,13 @@ export const QuickCaptureSheet: React.FC<QuickCaptureSheetProps> = ({
               onClick={() => setOrbitPickerOpen(true)}
             />
             <PickerTriggerChip
+              className="k-m-picker"
               testId="capture-board-picker"
               colorDot={selectedBoard?.color}
               icon={
                 <Swatches
                   className="w-4 h-4 shrink-0"
-                  style={{ color: selectedBoard?.color || 'var(--k-emerald)' }}
+                  style={{ color: selectedBoard?.color || 'var(--ink-2)' }}
                 />
               }
               label={selectedBoard?.name || t('common.noBoard')}
@@ -392,7 +398,7 @@ export const QuickCaptureSheet: React.FC<QuickCaptureSheetProps> = ({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder={t('capture.titleOptional')}
-                className="w-full h-10 px-3.5 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] outline-none text-[14px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)]"
+                className="k-well rounded-2xl block w-full h-12 px-4 text-[16px] outline-none placeholder:text-[var(--ink-3)]"
               />
               <textarea
                 ref={textAreaRef}
@@ -400,28 +406,31 @@ export const QuickCaptureSheet: React.FC<QuickCaptureSheetProps> = ({
                 data-testid="capture-text-input"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder={t('capture.bodyPlaceholder')}
-                className="w-full p-3.5 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] outline-none text-[14.5px] leading-relaxed text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] resize-none"
+                placeholder={t('capture.quickBody')}
+                className="k-well rounded-2xl block w-full px-4 py-3 text-[16px] leading-relaxed outline-none placeholder:text-[var(--ink-3)] resize-none"
               />
             </form>
           ) : null}
 
           {tab === 'voice' ? (
-            <div className="rounded-3xl p-5 bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-center space-y-4">
-              <div className="h-14 flex items-end justify-center gap-1 px-4">
-                {levels.map((lvl, idx) => (
-                  <span
-                    key={idx}
-                    style={{ transform: `scaleY(${Math.max(0.12, lvl).toFixed(3)})` }}
-                    className={`w-1.5 h-full origin-bottom rounded-full transition-[transform,background-color] duration-100 ${
-                      recording ? 'bg-[var(--k-accent)]' : 'bg-[var(--k-border-strong)]'
-                    }`}
-                  />
-                ))}
-              </div>
-
-              <div className="k-mono text-[22px] font-semibold text-[var(--k-ink-primary)]">
-                {formatDurationMmSs(recordSec)}
+            <div className="py-4 text-center space-y-4">
+              <div className="h-[108px] flex flex-col items-center justify-center gap-3">
+                {recording ? (
+                  <>
+                    <div className="h-14 flex items-end justify-center gap-1 px-4">
+                      {levels.map((level, idx) => (
+                        <span
+                          key={idx}
+                          style={{ scale: `1 ${level}` }}
+                          className="w-1.5 h-full origin-bottom rounded-full bg-[var(--accent)] transition-[scale] duration-100"
+                        />
+                      ))}
+                    </div>
+                    <div className="k-tabular text-[24px] font-semibold">{formatDurationMmSs(recordSec)}</div>
+                  </>
+                ) : (
+                  <Microphone weight="duotone" className="size-12 text-[var(--ink-2)]" />
+                )}
               </div>
 
               {recording ? (
@@ -433,7 +442,7 @@ export const QuickCaptureSheet: React.FC<QuickCaptureSheetProps> = ({
                       setRecording(false);
                       setRecordSec(0);
                     }}
-                    className="k-tap inline-flex items-center justify-center w-12 h-12 rounded-full bg-[var(--k-bg-surface-1)] border border-[var(--k-border-strong)] text-[var(--k-danger)]"
+                    className="k-tap inline-flex items-center justify-center w-12 h-12 rounded-full bg-[var(--well)] text-[var(--k-danger)]"
                     aria-label={t('capture.cancelRecordAria')}
                   >
                     <Trash className="w-5 h-5" />
@@ -441,7 +450,7 @@ export const QuickCaptureSheet: React.FC<QuickCaptureSheetProps> = ({
                   <button
                     type="button"
                     onClick={() => void handleStopVoice()}
-                    className="k-tap inline-flex items-center gap-2 px-6 h-12 rounded-full bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[14px] font-semibold"
+                    className="k-cta-primary inline-flex items-center gap-2 px-6 h-12 text-[14px] font-semibold"
                   >
                     <Stop weight="fill" className="w-4 h-4" />
                     {t('capture.saveRecord')}
@@ -452,9 +461,8 @@ export const QuickCaptureSheet: React.FC<QuickCaptureSheetProps> = ({
                   type="button"
                   disabled={saving}
                   onClick={() => void handleStartVoice()}
-                  className="k-tap inline-flex items-center gap-2 px-6 h-12 rounded-full bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[14.5px] font-semibold"
+                  className="k-cta-primary inline-flex items-center gap-2 px-6 h-12 text-[15px] font-semibold"
                 >
-                  <Microphone weight="fill" className="w-5 h-5" />
                   {t('capture.startVoice')}
                 </button>
               )}
@@ -468,7 +476,7 @@ export const QuickCaptureSheet: React.FC<QuickCaptureSheetProps> = ({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder={t('capture.photoCaptionPlaceholder')}
-                className="w-full h-11 px-3.5 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] outline-none text-[14px] text-[var(--k-ink-primary)]"
+                className="k-well rounded-2xl block w-full h-12 px-4 text-[16px] outline-none placeholder:text-[var(--ink-3)]"
               />
               <div className="grid grid-cols-2 gap-2.5">
                 <button
@@ -478,7 +486,7 @@ export const QuickCaptureSheet: React.FC<QuickCaptureSheetProps> = ({
                     const file = await mobileBridge.capturePhoto();
                     if (file) await persistPickedFiles([file], 'shot');
                   }}
-                  className="k-tap flex flex-col items-center justify-center gap-2 py-6 rounded-2xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] font-semibold text-[14px]"
+                  className="k-tap flex flex-col items-center justify-center gap-2 py-6 rounded-2xl bg-[var(--well)] text-[var(--ink)] font-semibold text-[14px]"
                 >
                   <Camera weight="duotone" className="w-7 h-7" />
                   <span>{t('common.camera')}</span>
@@ -490,7 +498,7 @@ export const QuickCaptureSheet: React.FC<QuickCaptureSheetProps> = ({
                     const res = await mobileBridge.pickFileWithMeta('image/*', true);
                     await persistPickedFiles(res.files, 'shot', res.truncated);
                   }}
-                  className="k-tap flex flex-col items-center justify-center gap-2 py-6 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-strong)] text-[var(--k-ink-primary)] font-semibold text-[14px]"
+                  className="k-tap flex flex-col items-center justify-center gap-2 py-6 rounded-2xl bg-[var(--well)] text-[var(--k-ink-primary)] font-semibold text-[14px]"
                 >
                   <ImageIcon weight="duotone" className="w-7 h-7 text-[var(--k-accent)]" />
                   <span>{t('common.gallery')}</span>
@@ -506,7 +514,7 @@ export const QuickCaptureSheet: React.FC<QuickCaptureSheetProps> = ({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder={t('capture.fileCommentPlaceholder')}
-                className="w-full h-11 px-3.5 rounded-2xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] outline-none text-[14px] text-[var(--k-ink-primary)]"
+                className="k-well rounded-2xl block w-full h-12 px-4 text-[16px] outline-none placeholder:text-[var(--ink-3)]"
               />
               <button
                 type="button"
@@ -515,7 +523,7 @@ export const QuickCaptureSheet: React.FC<QuickCaptureSheetProps> = ({
                   const res = await mobileBridge.pickFileWithMeta('*/*', true);
                   await persistPickedFiles(res.files, 'doc', res.truncated);
                 }}
-                className="k-tap w-full flex flex-col items-center justify-center gap-2 py-7 rounded-2xl bg-[var(--k-bg-surface-2)] border border-dashed border-[var(--k-border-strong)] text-[var(--k-ink-primary)] font-semibold text-[14px]"
+                className="k-tap w-full flex flex-col items-center justify-center gap-2 py-7 rounded-2xl bg-[var(--well)] text-[var(--k-ink-primary)] font-semibold text-[14px]"
               >
                 <Paperclip weight="duotone" className="w-7 h-7 text-[var(--k-accent)]" />
                 <span>{t('capture.pickFile')}</span>

@@ -1,5 +1,5 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   ArrowCounterClockwise,
   ArrowSquareOut,
@@ -22,11 +22,11 @@ import {
   FolderOpen,
   Key,
   Keyboard,
+  MinusCircle,
   Moon,
   Palette,
   PlugsConnected,
   ShieldCheck,
-  Sparkle,
   Sun,
   Trash,
   UploadSimple,
@@ -82,10 +82,7 @@ import { CloudSyncIcon } from '../icons/cloud-sync';
 import { PaletteIcon } from '../icons/palette';
 import { ShieldCheckIcon } from '../icons/shield-check';
 import { LiveIcon } from '../icons/LiveIcon';
-
-const SyncSettingsPanel = lazy(() =>
-  import('./SyncSettingsPanel').then((m) => ({ default: m.SyncSettingsPanel }))
-);
+import { SyncSettingsPanel } from './SyncSettingsPanel';
 
 export type SettingsTab =
   | 'appearance'
@@ -128,14 +125,6 @@ function formatSyncTimestamp(
   });
 }
 
-const SETTINGS_TAB_VARIANTS = {
-  enter: (custom: { dir: number; skip: boolean }) =>
-    custom.skip ? { opacity: 1 } : { opacity: 0, x: custom.dir * 16 },
-  center: { opacity: 1, x: 0 },
-  exit: (custom: { dir: number; skip: boolean }) =>
-    custom.skip ? { opacity: 0 } : { opacity: 0, x: custom.dir * -12 },
-};
-
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   open,
   onOpenChange,
@@ -148,26 +137,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const { t, locale, dateLocale, pluralNoun, formatCurrencyUsd } = useI18n();
   const prefersReduced = useReducedMotion();
   const isMac = isMacPlatform(window.kapsula?.platform ?? 'win32');
-  const TAB_ORDER: Array<Exclude<SettingsTab, 'general'>> = [
-    'appearance',
-    'sync',
-    'security',
-    'ai',
-    'integrations',
-    'data',
-    'shortcuts',
-  ];
-  const [tab, setTabState] = useState<Exclude<SettingsTab, 'general'>>(() => normalizeTab(initialTab));
-  const [tabDir, setTabDir] = useState<1 | -1>(1);
-  const setTab = (next: Exclude<SettingsTab, 'general'>) => {
-    setTabState((prev) => {
-      if (prev === next) return prev;
-      const fromIdx = TAB_ORDER.indexOf(prev);
-      const toIdx = TAB_ORDER.indexOf(next);
-      setTabDir(toIdx >= fromIdx ? 1 : -1);
-      return next;
-    });
-  };
+  const [tab, setTab] = useState<Exclude<SettingsTab, 'general'>>(() => normalizeTab(initialTab));
   const [appearance, setAppearance] = useState<AppearanceConfig>(() => getSavedAppearance());
   const [hexDraft, setHexDraft] = useState<string>(() => getSavedAppearance().accentHex);
   const [hiddenNavSections, setHiddenNavSections] = useState<HideableNavSection[]>(readHiddenNavSections);
@@ -529,63 +499,69 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       onOpenChange={handleModalOpenChange}
       topAligned
       title={t('settings.title')}
-      subtitle={t('settings.subtitle')}
-      maxWidthClass="max-w-[860px]"
+      maxWidthClass="max-w-[920px]"
     >
-      <div className="px-5 pt-3.5 pb-5 flex flex-col gap-4">
-        <div className="overflow-x-auto k-scroll-hidden -mx-1 px-1">
-          <SegmentedControl<Exclude<SettingsTab, 'general'>>
-            value={tab}
-            onChange={setTab}
-            size="sm"
-            fullWidth
-            className="min-w-max"
-            options={[
-              { value: 'appearance', label: t('settings.tab.appearance'), icon: <LiveIcon icon={PaletteIcon} size={14} active={tab === 'appearance'} /> },
-              { value: 'sync', label: t('settings.tab.sync'), icon: <LiveIcon icon={CloudSyncIcon} size={14} active={tab === 'sync'} /> },
-              { value: 'security', label: t('settings.tab.security'), icon: <LiveIcon icon={ShieldCheckIcon} size={14} active={tab === 'security'} /> },
-              { value: 'ai', label: t('settings.tab.ai'), icon: <Cpu className="w-3.5 h-3.5" /> },
-              { value: 'integrations', label: t('settings.tab.integrations'), icon: <PlugsConnected className="w-3.5 h-3.5" /> },
-              { value: 'data', label: t('settings.tab.data'), icon: <Database className="w-3.5 h-3.5" /> },
-              { value: 'shortcuts', label: t('settings.tab.shortcuts'), icon: <Keyboard className="w-3.5 h-3.5" /> },
-            ]}
-          />
-        </div>
-
-        {/* Fixed-height tab body with crisp directional slide & zero modal height jump */}
-        <div className="relative h-[460px] overflow-hidden">
-          <AnimatePresence
-            mode="popLayout"
-            initial={false}
-            custom={{ dir: tabDir, skip: Boolean(prefersReduced) }}
+      <div className="px-5 pt-4 pb-5 flex flex-col gap-4">
+        <div className="flex flex-col sm:flex-row gap-5 min-h-0">
+          {/* Left Sona Sculpted Navigation Rail — active row physically carves down (--carve) */}
+          <nav
+            aria-label={t('settings.title')}
+            data-testid="settings-nav-rail"
+            className="sm:w-[198px] shrink-0 flex sm:flex-col gap-1 p-1.5 rounded-[18px] bg-[color-mix(in_srgb,var(--well)_40%,transparent)] self-start sm:self-stretch overflow-x-auto sm:overflow-visible k-scroll-hidden"
           >
+            {([
+              { id: 'appearance', label: t('settings.tab.appearance'), icon: <LiveIcon icon={PaletteIcon} size={16} active={tab === 'appearance'} /> },
+              { id: 'sync', label: t('settings.tab.sync'), icon: <LiveIcon icon={CloudSyncIcon} size={16} active={tab === 'sync'} /> },
+              { id: 'security', label: t('settings.tab.security'), icon: <LiveIcon icon={ShieldCheckIcon} size={16} active={tab === 'security'} /> },
+              { id: 'ai', label: t('settings.tab.ai'), icon: <Cpu className="w-4 h-4" /> },
+              { id: 'integrations', label: t('settings.tab.integrations'), icon: <PlugsConnected className="w-4 h-4" /> },
+              { id: 'data', label: t('settings.tab.data'), icon: <Database className="w-4 h-4" /> },
+              { id: 'shortcuts', label: t('settings.tab.shortcuts'), icon: <Keyboard className="w-4 h-4" /> },
+            ] as Array<{ id: Exclude<SettingsTab, 'general'>; label: string; icon: React.ReactNode }>).map((item) => {
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  data-testid={`settings-nav-${item.id}`}
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => setTab(item.id)}
+                  className={`k-nav-row !min-h-[38px] flex items-center gap-2.5 text-[13px] whitespace-nowrap shrink-0 cursor-pointer text-left ${
+                    active
+                      ? 'font-semibold text-[var(--k-ink-primary)]'
+                      : 'font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
+                  }`}
+                >
+                  <span className="k-nav-icon inline-flex items-center justify-center shrink-0">
+                    {item.icon}
+                  </span>
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Fixed-height tab body with instant smooth entry & zero modal height jump */}
+          <div className="relative flex-1 min-w-0 h-[min(560px,calc(100vh-160px))] overflow-hidden">
             <motion.div
               key={tab}
-              custom={{ dir: tabDir, skip: Boolean(prefersReduced) }}
-              variants={SETTINGS_TAB_VARIANTS}
-              initial="enter"
-              animate="center"
-              exit="exit"
+              initial={prefersReduced ? { opacity: 1 } : { opacity: 0.88, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
               transition={
                 prefersReduced
-                  ? { duration: 0 }
-                  : { duration: 0.17, ease: [0.23, 1, 0.32, 1] }
+                  ? { duration: 0.01 }
+                  : { duration: 0.13, ease: [0.23, 1, 0.32, 1] }
               }
-              className="absolute inset-0 overflow-y-auto k-scroll-stable pr-1 flex flex-col gap-3"
+              className="k-scroll-fade absolute inset-0 overflow-y-auto k-scroll-stable scroll-py-5 pr-1.5 pt-1 pb-4 flex flex-col gap-2.5"
             >
           {/* 1. APPEARANCE */}
           {tab === 'appearance' ? (
             <>
               <div
                 data-testid="settings-language-card"
-                className="flex items-center justify-between gap-4 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-4 py-3"
+                className="flex items-center justify-between gap-4 k-settings-section px-4 py-3"
               >
-                <div>
-                  <div className="text-[13.5px] font-medium">{t('lang.label')}</div>
-                  <div className="text-[12px] text-[var(--k-ink-secondary)]">
-                    {t('lang.hint')}
-                  </div>
-                </div>
+                <div className="text-[14px] font-medium">{t('lang.label')}</div>
                 <div data-testid="settings-language-switcher">
                   <SegmentedControl<AppLocale>
                     value={locale}
@@ -602,13 +578,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-4 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-4 py-3">
-                <div>
-                  <div className="text-[13.5px] font-medium">{t('settings.appearance.themeTitle')}</div>
-                  <div className="text-[12px] text-[var(--k-ink-secondary)]">
-                    {t('settings.appearance.themeDesc')}
-                  </div>
-                </div>
+              <div className="flex items-center justify-between gap-4 k-settings-section px-4 py-3">
+                <div className="text-[14px] font-medium">{t('settings.appearance.themeTitle')}</div>
                 <SegmentedControl<ThemeMode>
                   value={theme}
                   onChange={(nextTheme) => void handleThemeSwitch(nextTheme)}
@@ -622,15 +593,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {/* Accent Color Card: Presets + Rainbow Hue Slider + #HEX + Live Contrast Preview */}
               <div
                 data-testid="appearance-accent-card"
-                className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-4 flex flex-col gap-3"
+                className="k-settings-section px-4 py-3.5 flex flex-col gap-3.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <div className="text-[13.5px] font-medium">{t('settings.appearance.accentTitle')}</div>
-                    <div className="text-[12px] text-[var(--k-ink-secondary)]">
-                      {t('settings.appearance.accentDesc')}
-                    </div>
-                  </div>
+                  <div className="text-[14px] font-medium">{t('settings.appearance.accentTitle')}</div>
                   <div className="flex items-center gap-2 shrink-0" data-testid="accent-preset-picker">
                     {accentPresets.map((preset) => {
                       const active =
@@ -657,7 +623,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           }}
                           className={`k-interactive w-[22px] h-[22px] rounded-full cursor-pointer transition-transform ${
                             active
-                              ? 'ring-[1.5px] ring-[var(--k-ink-primary)] ring-offset-[1.5px] ring-offset-[var(--k-bg-surface-2)]'
+                              ? 'ring-[1.5px] ring-[var(--k-ink-primary)] ring-offset-[2px] ring-offset-[var(--k-bg-surface-1)]'
                               : 'opacity-85 hover:opacity-100 hover:scale-105'
                           }`}
                           style={{ backgroundColor: swatch }}
@@ -668,9 +634,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
 
                 {/* Rainbow Hue Slider + Editable #HEX + Live Preview Chip */}
-                <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] items-center gap-3 pt-1 border-t border-[var(--k-border-hairline)]">
+                <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] items-center gap-3 pt-0.5">
                   <div className="flex flex-col gap-1.5">
-                    <div className="flex items-center justify-between text-[11.5px] text-[var(--k-ink-secondary)]">
+                    <div className="flex items-center justify-between text-[12px] text-[var(--k-ink-secondary)]">
                       <span>{t('settings.appearance.customAccent')}</span>
                       <span className="k-mono k-tabular text-[var(--k-ink-muted)]">{accentHue}°</span>
                     </div>
@@ -697,9 +663,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    <div className="flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] focus-within:border-[var(--k-border-focus)]">
+                    <div
+                      data-testid="accent-live-preview"
+                      title={t('settings.appearance.contrastTitle', { ratio: accentContrast.toFixed(1) })}
+                      className="k-well flex items-center gap-1.5 h-8.5 px-2.5 rounded-[11px]"
+                    >
                       <span
-                        className="w-3.5 h-3.5 rounded-full shrink-0 border border-black/15"
+                        className="w-3.5 h-3.5 rounded-full shrink-0 ring-1 ring-black/10"
                         style={{ backgroundColor: computedPreview.accentHex }}
                       />
                       <input
@@ -727,26 +697,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         className="w-[74px] bg-transparent border-none outline-none k-mono text-[12px] text-[var(--k-ink-primary)]"
                       />
                     </div>
-
-                    <div
-                      data-testid="accent-live-preview"
-                      style={{
-                        backgroundColor: computedPreview.accentHex,
-                        color: computedPreview.inkOnAccent,
-                      }}
-                      className="h-8 px-3 rounded-lg inline-flex items-center gap-1.5 text-[12px] font-medium shadow-xs select-none"
-                      title={t('settings.appearance.contrastTitle', { ratio: accentContrast.toFixed(1) })}
-                    >
-                      <span>{t('settings.appearance.previewButton')}</span>
-                      <span className="k-mono text-[10px] opacity-80">
-                        {accentContrast.toFixed(1)}:1
-                      </span>
-                    </div>
                   </div>
                 </div>
 
                 {/* Independent Section & Board Accent Toggle */}
-                <div className="flex items-center justify-between gap-4 pt-3 border-t border-[var(--k-border-hairline)]">
+                <div className="flex items-center justify-between gap-4 pt-0.5">
                   <div className="min-w-0">
                     <div className="text-[13px] font-medium">
                       {t('settings.appearance.sectionAccentTitle')}
@@ -775,15 +730,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {/* Background Color Presets + Custom Background Sliders */}
               <div
                 data-testid="appearance-bg-card"
-                className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-4 flex flex-col gap-3"
+                className="k-settings-section px-4 py-3.5 flex flex-col gap-3"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <div className="text-[13.5px] font-medium">{t('settings.appearance.bgTitle')}</div>
-                    <div className="text-[12px] text-[var(--k-ink-secondary)]">
-                      {t('settings.appearance.bgDesc')}
-                    </div>
-                  </div>
+                  <div className="text-[14px] font-medium">{t('settings.appearance.bgTitle')}</div>
                   <button
                     type="button"
                     data-testid="appearance-reset-btn"
@@ -794,7 +744,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       setHexDraft(theme === 'light' ? p.swatchLight : p.swatchDark);
                       toast.success(t('settings.appearance.resetToast'));
                     }}
-                    className="k-interactive inline-flex items-center gap-1.5 h-7.5 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[11.5px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:border-[var(--k-border-strong)] cursor-pointer shrink-0"
+                    className="k-pill-raised inline-flex items-center gap-1.5 h-8 px-3 rounded-[10px] text-[12px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer shrink-0"
                   >
                     <ArrowCounterClockwise className="w-3.5 h-3.5" />
                     <span>{t('settings.appearance.resetDefault')}</span>
@@ -824,22 +774,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             { immediate: true }
                           )
                         }
-                        className={`k-interactive flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border text-left cursor-pointer ${
+                        className={`flex items-center justify-between gap-2 px-3 py-2 rounded-[12px] text-left cursor-pointer transition-[background-color,color,box-shadow] ${
                           active
-                            ? 'border-[var(--k-accent)] bg-[var(--k-accent-soft)] text-[var(--k-ink-primary)]'
-                            : 'border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[var(--k-ink-secondary)] hover:border-[var(--k-border-strong)] hover:text-[var(--k-ink-primary)]'
+                            ? 'bg-[var(--well)] ring-1 ring-[var(--k-accent)]/45 text-[var(--k-ink-primary)] font-semibold'
+                            : 'bg-[color-mix(in_srgb,var(--ink)_5%,transparent)] hover:bg-[color-mix(in_srgb,var(--ink)_9%,transparent)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
                         }`}
                       >
                         <span className="flex items-center gap-2.5 min-w-0">
                           <span
                             aria-hidden="true"
-                            className="relative w-[34px] h-[22px] rounded-[7px] shrink-0 overflow-hidden flex border"
+                            className="relative w-[34px] h-[22px] rounded-[7px] shrink-0 overflow-hidden flex shadow-[inset_0_0_0_1px_rgba(255,255,255,0.16)]"
                             style={{
                               backgroundColor: preset.previewCanvas,
-                              borderColor:
-                                theme === 'dark'
-                                  ? 'rgba(255, 255, 255, 0.22)'
-                                  : 'rgba(15, 23, 42, 0.20)',
                             }}
                           >
                             <span
@@ -847,13 +793,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               style={{ backgroundColor: preset.previewCanvas }}
                             />
                             <span
-                              className="flex-1 h-full border-l"
+                              className="flex-1 h-full"
                               style={{
                                 backgroundColor: preset.previewSurface,
-                                borderColor:
-                                  theme === 'dark'
-                                    ? 'rgba(255, 255, 255, 0.14)'
-                                    : 'rgba(15, 23, 42, 0.14)',
                               }}
                             />
                           </span>
@@ -868,7 +810,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
 
                 {/* Custom Background Sliders */}
-                <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)]/70 p-3 flex flex-col gap-2.5">
+                <div className="pt-1.5 flex flex-col gap-2.5">
                   <div className="flex items-center justify-between text-[12px]">
                     <span className="font-medium text-[var(--k-ink-primary)]">
                       {t('settings.appearance.customBgTitle')}
@@ -882,7 +824,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <label className="flex flex-col gap-1.5">
-                      <span className="flex items-center justify-between text-[11.5px] text-[var(--k-ink-secondary)]">
+                      <span className="flex items-center justify-between text-[12px] text-[var(--k-ink-secondary)]">
                         <span>{t('settings.appearance.hue')}</span>
                         <span className="k-mono k-tabular text-[var(--k-ink-muted)]">
                           {Math.round(appearance.bgHue)}°
@@ -907,7 +849,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </label>
 
                     <label className="flex flex-col gap-1.5">
-                      <span className="flex items-center justify-between text-[11.5px] text-[var(--k-ink-secondary)]">
+                      <span className="flex items-center justify-between text-[12px] text-[var(--k-ink-secondary)]">
                         <span>{t('settings.appearance.saturation')}</span>
                         <span className="k-mono k-tabular text-[var(--k-ink-muted)]">
                           {Math.round(appearance.bgTint)}%
@@ -935,7 +877,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </label>
 
                     <label className="flex flex-col gap-1.5">
-                      <span className="flex items-center justify-between text-[11.5px] text-[var(--k-ink-secondary)]">
+                      <span className="flex items-center justify-between text-[12px] text-[var(--k-ink-secondary)]">
                         <span>{t('settings.appearance.lightness')}</span>
                         <span className="k-mono k-tabular text-[var(--k-ink-muted)]">
                           {Math.round(appearance.bgLightness)}%
@@ -968,13 +910,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-4 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-4 py-3">
-                <div>
-                  <div className="text-[13.5px] font-medium">{t('settings.appearance.densityTitle')}</div>
-                  <div className="text-[12px] text-[var(--k-ink-secondary)]">
-                    {t('settings.appearance.densityDesc')}
-                  </div>
-                </div>
+              <div className="flex items-center justify-between gap-4 k-settings-section px-4 py-3">
+                <div className="text-[14px] font-medium">{t('settings.appearance.densityTitle')}</div>
                 <SegmentedControl<UiDensity>
                   value={appearance.density}
                   onChange={(density) =>
@@ -989,15 +926,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
               <div
                 data-testid="appearance-glass-card"
-                className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-4 py-3 space-y-3"
+                className="k-settings-section px-4 py-3.5 space-y-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <div className="text-[13.5px] font-medium">{t('settings.appearance.glassTitle')}</div>
-                    <div className="text-[12px] text-[var(--k-ink-secondary)]">
-                      {t('settings.appearance.glassDesc')}
-                    </div>
-                  </div>
+                  <div className="text-[14px] font-medium">{t('settings.appearance.glassTitle')}</div>
                   <SegmentedControl<GlassPreset>
                     value={appearance.glassPreset ?? 'off'}
                     onChange={(glassPreset) => {
@@ -1028,10 +960,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
 
                 {(appearance.glassPreset ?? 'off') !== 'off' ? (
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-[var(--k-border-hairline)]">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                     <div>
-                      <div className="text-[12.5px] font-medium">{t('settings.appearance.glassNativeTitle')}</div>
-                      <div className="text-[11.5px] text-[var(--k-ink-secondary)]">
+                      <div className="text-[13px] font-medium">{t('settings.appearance.glassNativeTitle')}</div>
+                      <div className="text-[12px] text-[var(--k-ink-secondary)]">
                         {isMac
                           ? t('settings.appearance.glassNativeDescMac')
                           : t('settings.appearance.glassNativeDesc')}
@@ -1067,11 +999,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
               <div
                 data-testid="appearance-sidebar-sections-card"
-                className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-4 py-3 flex flex-col gap-2.5"
+                className="k-settings-section px-4 py-3.5 flex flex-col gap-2.5"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <div className="text-[13.5px] font-medium">{t('nav.customizeSidebar')}</div>
+                    <div className="text-[14px] font-medium">{t('nav.customizeSidebar')}</div>
                     <div className="text-[12px] text-[var(--k-ink-secondary)]">
                       {t('nav.customizeSidebarDesc')}
                     </div>
@@ -1087,7 +1019,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </button>
                   ) : null}
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-2">
                   {HIDEABLE_NAV_SECTIONS.map((sec) => {
                     const visible = !hiddenNavSections.includes(sec);
                     return (
@@ -1101,10 +1033,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             : [...hiddenNavSections, sec];
                           setHiddenNavSections(writeHiddenNavSections(next));
                         }}
-                        className={`k-interactive inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border text-[12px] font-medium cursor-pointer ${
+                        className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-[10px] text-[12px] font-medium cursor-pointer transition-colors ${
                           visible
-                            ? 'border-[var(--k-accent)]/35 bg-[var(--k-accent-soft)] text-[var(--k-ink-primary)]'
-                            : 'border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[var(--k-ink-muted)] hover:text-[var(--k-ink-secondary)]'
+                            ? 'bg-[var(--k-accent-soft)] text-[var(--k-ink-primary)]'
+                            : 'bg-transparent text-[var(--k-ink-muted)] hover:bg-[var(--k-bg-surface-2)] hover:text-[var(--k-ink-secondary)]'
                         }`}
                       >
                         <Check
@@ -1122,14 +1054,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           {/* 2. SYNC */}
           {tab === 'sync' ? (
-            <Suspense fallback={null}>
-              <SyncSettingsPanel
-                onVaultChanged={onVaultChanged}
-                onAuthChanged={refreshCloudQuota}
-                freshRecoveryKey={freshRecoveryKey}
-                onFreshRecoveryKeyChange={setFreshRecoveryKey}
-              />
-            </Suspense>
+            <SyncSettingsPanel
+              onVaultChanged={onVaultChanged}
+              onAuthChanged={refreshCloudQuota}
+              freshRecoveryKey={freshRecoveryKey}
+              onFreshRecoveryKeyChange={setFreshRecoveryKey}
+            />
           ) : null}
 
           {/* 3. SECURITY */}
@@ -1137,11 +1067,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <>
               <form
                 onSubmit={handleSetPin}
-                className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-4 flex flex-col gap-2.5"
+                className="k-settings-section p-4 flex flex-col gap-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <div className="text-[13.5px] font-medium">{t('settings.security.pinTitle')}</div>
+                    <div className="text-[14px] font-medium">{t('settings.security.pinTitle')}</div>
                     <div className="text-[12px] text-[var(--k-ink-secondary)]">
                       {settings.hasMasterPin
                         ? t('settings.security.pinEnabledDesc')
@@ -1174,7 +1104,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           setPinSaving(false);
                         }
                       }}
-                      className="k-interactive h-8 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[12px] text-[var(--k-danger)] cursor-pointer disabled:opacity-50 disabled:cursor-default"
+                      className="k-pill-raised h-8 px-3 rounded-[10px] text-[12px] text-[var(--k-danger)] font-medium cursor-pointer disabled:opacity-45 disabled:cursor-default"
                     >
                       {t('settings.security.pinRemoveBtn')}
                     </button>
@@ -1187,7 +1117,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     value={currentPinDraft}
                     onChange={(e) => setCurrentPinDraft(e.target.value)}
                     placeholder={t('settings.security.currentPinPlaceholder')}
-                    className="h-9 px-3 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[13px] outline-none focus:border-[var(--k-border-focus)]"
+                    className="h-9.5 k-well rounded-[12px] px-3.5 text-[13px] outline-none"
                   />
                 ) : null}
 
@@ -1201,21 +1131,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         ? t('settings.security.pinNewPlaceholder')
                         : t('settings.security.pinSetPlaceholder')
                     }
-                    className="flex-1 h-9 px-3 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[13px] outline-none focus:border-[var(--k-border-focus)]"
+                    className="flex-1 h-9.5 k-well rounded-[12px] px-3.5 text-[13px] outline-none"
                   />
                   <button
                     type="submit"
                     disabled={pinSaving || pinDraft.trim().length < 4 || (Boolean(settings.hasMasterPin) && !currentPinDraft.trim())}
-                    className="k-interactive h-9 px-3.5 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12.5px] font-medium cursor-pointer disabled:bg-[var(--k-bg-surface-3)] disabled:text-[var(--k-ink-muted)] disabled:hover:bg-[var(--k-bg-surface-3)] disabled:opacity-100 disabled:cursor-default"
+                    className="k-cta-primary h-9 px-4 text-[13px] font-semibold cursor-pointer disabled:opacity-45 disabled:shadow-none disabled:cursor-default"
                   >
                     {t('common.save')}
                   </button>
                 </div>
               </form>
 
-              <div className="flex items-center justify-between gap-4 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-4 py-3">
+              <div className="flex items-center justify-between gap-4 k-settings-section px-4 py-3">
                 <div>
-                  <div className="text-[13.5px] font-medium">{t('settings.security.autoLockTitle')}</div>
+                  <div className="text-[14px] font-medium">{t('settings.security.autoLockTitle')}</div>
                   <div className="text-[12px] text-[var(--k-ink-secondary)]">
                     {t('settings.security.autoLockDesc')}
                   </div>
@@ -1233,9 +1163,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 />
               </div>
 
-              <div className="flex items-center justify-between gap-4 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-4 py-3">
+              <div className="flex items-center justify-between gap-4 k-settings-section px-4 py-3">
                 <div>
-                  <div className="text-[13.5px] font-medium">{t('settings.security.lockMinimizeTitle')}</div>
+                  <div className="text-[14px] font-medium">{t('settings.security.lockMinimizeTitle')}</div>
                   <div className="text-[12px] text-[var(--k-ink-secondary)]">
                     {t('settings.security.lockMinimizeDesc')}
                   </div>
@@ -1246,9 +1176,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 />
               </div>
 
-              <div className="flex items-center justify-between gap-4 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-4 py-3">
+              <div className="flex items-center justify-between gap-4 k-settings-section px-4 py-3">
                 <div>
-                  <div className="text-[13.5px] font-medium">{t('settings.security.lockHudTitle')}</div>
+                  <div className="text-[14px] font-medium">{t('settings.security.lockHudTitle')}</div>
                   <div className="text-[12px] text-[var(--k-ink-secondary)]">
                     {t('settings.security.lockHudDesc')}
                   </div>
@@ -1259,9 +1189,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 />
               </div>
 
-              <div className="flex items-center justify-between gap-4 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-4 py-3">
+              <div className="flex items-center justify-between gap-4 k-settings-section px-4 py-3">
                 <div>
-                  <div className="text-[13.5px] font-medium">
+                  <div className="text-[14px] font-medium">
                     {t('settings.security.screenShieldTitle')}
                   </div>
                   <div className="text-[12px] text-[var(--k-ink-secondary)]">
@@ -1281,11 +1211,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {settings.biometricUnlockAvailable ? (
-                <div className="flex items-center justify-between gap-4 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-4 py-3">
+                <div className="flex items-center justify-between gap-4 k-settings-section px-4 py-3">
                   <div className="flex items-start gap-2.5">
                     <Fingerprint className="w-4.5 h-4.5 text-[var(--k-accent)] mt-0.5 shrink-0" />
                     <div>
-                      <div className="text-[13.5px] font-medium">
+                      <div className="text-[14px] font-medium">
                         {isMac ? t('settings.security.touchIdTitle') : t('settings.security.biometricTitle')}
                       </div>
                       <div className="text-[12px] text-[var(--k-ink-secondary)]">
@@ -1311,9 +1241,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               ) : null}
 
-              <div className="flex items-center justify-between gap-4 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-4 py-3">
+              <div className="flex items-center justify-between gap-4 k-settings-section px-4 py-3">
                 <div>
-                  <div className="text-[13.5px] font-medium">{t('settings.security.clipWipeTitle')}</div>
+                  <div className="text-[14px] font-medium">{t('settings.security.clipWipeTitle')}</div>
                   <div className="text-[12px] text-[var(--k-ink-secondary)]">
                     {t('settings.security.clipWipeDesc')}
                   </div>
@@ -1338,15 +1268,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {/* Shared Built-In Kapsula AI Card */}
               <div
                 data-testid="cloud-ai-quota-card"
-                className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-4 flex flex-col gap-2.5"
+                className="k-settings-section p-4 flex flex-col gap-2.5"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-[var(--k-accent)]/12 text-[var(--k-accent)] flex items-center justify-center shrink-0 mt-0.5">
-                      <Sparkle weight="duotone" className="w-4.5 h-4.5" />
-                    </div>
+                    <Cpu weight="duotone" className="w-5 h-5 text-[var(--k-accent)] shrink-0 mt-0.5" />
                     <div>
-                      <div className="text-[13.5px] font-semibold">
+                      <div className="text-[14px] font-semibold">
                         {settings.hasGoogleAiKey || settings.hasOpenRouterKey || cloudQuota?.usingPersonalKey
                           ? t('settings.ai.customActiveTitle')
                           : t('settings.ai.builtInTitle')}
@@ -1373,7 +1301,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         disabled={quotaLoading}
                         onClick={refreshCloudQuota}
                         title={t('settings.ai.refreshQuotaTitle')}
-                        className="k-interactive w-8 h-8 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] inline-flex items-center justify-center cursor-pointer shrink-0 disabled:opacity-50"
+                        className="k-pill-raised w-8 h-8 rounded-[10px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] inline-flex items-center justify-center cursor-pointer shrink-0 disabled:opacity-50"
                       >
                         <ArrowsClockwise className={`w-3.5 h-3.5 ${quotaLoading ? 'animate-spin' : ''}`} />
                       </button>
@@ -1381,7 +1309,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setTab('sync')}
-                        className="k-interactive h-8 px-3 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12px] font-medium cursor-pointer shrink-0"
+                        className="k-pill-raised h-8 px-3.5 rounded-full text-[var(--k-ink-primary)] text-[12px] font-semibold cursor-pointer shrink-0"
                       >
                         {t('settings.ai.signInBtn')}
                       </button>
@@ -1391,7 +1319,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                 {!settings.hasGoogleAiKey && !settings.hasOpenRouterKey && cloudQuota?.signedIn ? (
                   <div className="flex flex-col gap-1.5 pt-0.5">
-                    <div className="h-2 rounded-full bg-[var(--k-bg-surface-3)] overflow-hidden">
+                    <div className="k-well h-2 rounded-full overflow-hidden">
                       <div
                         className="h-full rounded-full transition-[width,background-color] duration-300"
                         style={{
@@ -1428,13 +1356,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       ) : null}
                     </div>
                     {cloudQuota.blocked || cloudQuota.globalExhausted || cloudQuota.remainingUsd <= 0 ? (
-                      <div className="text-[11.5px] text-[var(--k-amber)]">
+                      <div className="text-[12px] text-[var(--k-amber)]">
                         {cloudQuota.globalExhausted
                           ? t('settings.ai.quotaGlobalExhausted')
                           : t('settings.ai.quotaUserExhausted')}
                       </div>
                     ) : cloudQuota.error ? (
-                      <div className="text-[11.5px] text-[var(--k-ink-muted)]">{cloudQuota.error}</div>
+                      <div className="text-[12px] text-[var(--k-ink-muted)]">{cloudQuota.error}</div>
                     ) : null}
                   </div>
                 ) : null}
@@ -1443,8 +1371,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 settings.aiProvider === 'local' &&
                 !settings.hasGoogleAiKey &&
                 !settings.hasOpenRouterKey ? (
-                  <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)]/75 px-3 py-2.5">
-                    <div className="text-[11.5px] leading-relaxed text-[var(--k-ink-secondary)] flex-1 min-w-[200px]">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[12px] bg-[var(--k-accent-soft)]/50 px-3 py-2.5">
+                    <div className="text-[12px] leading-relaxed text-[var(--k-ink-secondary)] flex-1 min-w-[200px]">
                       {t('settings.ai.localSignedInBanner')}
                     </div>
                     <button
@@ -1454,7 +1382,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         const ok = await patch({ aiProvider: 'google_ai_studio' });
                         if (ok) toast.success(t('settings.ai.builtInEnabledToast'));
                       }}
-                      className="k-interactive h-8 px-3 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12px] font-medium cursor-pointer shrink-0"
+                      className="k-pill-raised h-8 px-3.5 rounded-full text-[var(--k-ink-primary)] text-[12px] font-semibold cursor-pointer shrink-0"
                     >
                       {t('settings.ai.enableBuiltInBtn')}
                     </button>
@@ -1462,10 +1390,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 ) : null}
               </div>
 
-              <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-4 flex flex-col gap-2.5">
+              <div className="k-settings-section p-4 flex flex-col gap-2.5">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <div className="text-[13.5px] font-medium">{t('settings.ai.modeTitle')}</div>
+                    <div className="text-[14px] font-medium">{t('settings.ai.modeTitle')}</div>
                     <div className="text-[12px] text-[var(--k-ink-secondary)]">
                       {t('settings.ai.modeDesc')}
                     </div>
@@ -1481,7 +1409,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   />
                 </div>
 
-                <div className="text-[11.5px] text-[var(--k-ink-muted)] leading-relaxed">
+                <div className="text-[12px] text-[var(--k-ink-muted)] leading-relaxed">
                   {settings.aiProvider === 'local'
                     ? t('settings.ai.localPrivacyHint')
                     : t('settings.ai.cloudPrivacyHint')}
@@ -1489,19 +1417,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                 <div className="flex flex-wrap items-center gap-4 text-[12px] text-[var(--k-ink-secondary)] pt-1">
                   <span className="inline-flex items-center gap-1.5">
-                    <CheckCircle
-                      weight="fill"
-                      className={`w-3.5 h-3.5 ${settings.hasGoogleAiKey ? 'text-[var(--k-emerald)]' : 'text-[var(--k-ink-muted)]'}`}
-                    />
+                    {settings.hasGoogleAiKey ? (
+                      <CheckCircle weight="fill" className="w-3.5 h-3.5 text-[var(--k-emerald)]" />
+                    ) : (
+                      <MinusCircle className="w-3.5 h-3.5 text-[var(--k-ink-muted)]/60" />
+                    )}
                     {t('settings.ai.geminiStatus', {
                       status: settings.hasGoogleAiKey ? t('settings.ai.keyConnected') : t('settings.ai.keyUnset'),
                     })}
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <CheckCircle
-                      weight="fill"
-                      className={`w-3.5 h-3.5 ${settings.hasOpenRouterKey ? 'text-[var(--k-emerald)]' : 'text-[var(--k-ink-muted)]'}`}
-                    />
+                    {settings.hasOpenRouterKey ? (
+                      <CheckCircle weight="fill" className="w-3.5 h-3.5 text-[var(--k-emerald)]" />
+                    ) : (
+                      <MinusCircle className="w-3.5 h-3.5 text-[var(--k-ink-muted)]/60" />
+                    )}
                     {t('settings.ai.openRouterStatus', {
                       status: settings.hasOpenRouterKey ? t('settings.ai.keyConnected') : t('settings.ai.keyUnset'),
                     })}
@@ -1511,7 +1441,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
               <form
                 onSubmit={handleSaveApiKey}
-                className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-4 flex flex-col gap-3"
+                className="k-settings-section p-4 flex flex-col gap-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-[13px] font-medium">
@@ -1533,20 +1463,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     value={apiKeyDraft}
                     onChange={(e) => setApiKeyDraft(e.target.value)}
                     placeholder={t('settings.ai.customKeyPlaceholder')}
-                    className="flex-1 h-9 px-3 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[13px] outline-none focus:border-[var(--k-border-focus)]"
+                    className="flex-1 h-9.5 k-well rounded-[12px] px-3.5 text-[13px] outline-none"
                   />
                   <button
                     type="button"
                     disabled={testingKey}
                     onClick={() => void handleTestKey()}
-                    className="k-interactive h-9 px-3 rounded-lg border border-[var(--k-border-strong)] bg-[var(--k-bg-surface-1)] text-[var(--k-ink-primary)] text-[12px] font-medium hover:border-[var(--k-ink-secondary)] cursor-pointer disabled:bg-[var(--k-bg-surface-3)] disabled:border-[var(--k-border-hairline)] disabled:text-[var(--k-ink-muted)] disabled:opacity-100 disabled:cursor-default"
+                    className="k-pill-raised h-9 px-3.5 rounded-[11px] text-[var(--k-ink-primary)] text-[12px] font-medium cursor-pointer disabled:opacity-45 disabled:cursor-default"
                   >
                     {testingKey ? t('settings.ai.testing') : t('settings.ai.testBtn')}
                   </button>
                   <button
                     type="submit"
                     disabled={!apiKeyDraft.trim()}
-                    className="k-interactive h-9 px-3.5 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12.5px] font-medium cursor-pointer disabled:bg-[var(--k-bg-surface-3)] disabled:text-[var(--k-ink-muted)] disabled:opacity-100 disabled:cursor-default"
+                    className="k-cta-primary h-9 px-4 text-[13px] font-semibold cursor-pointer disabled:opacity-45 disabled:shadow-none disabled:cursor-default"
                   >
                     {t('common.save')}
                   </button>
@@ -1565,7 +1495,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           toast.error(friendlyErrorMessage(err, undefined, locale));
                         }
                       }}
-                      className="k-interactive w-9 h-9 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[var(--k-danger)] inline-flex items-center justify-center cursor-pointer"
+                      className="k-pill-raised w-9 h-9 rounded-[11px] text-[var(--k-danger)] inline-flex items-center justify-center cursor-pointer"
                     >
                       <Trash className="w-4 h-4" />
                     </button>
@@ -1574,7 +1504,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </form>
 
               {settings.hasGoogleAiKey || settings.hasOpenRouterKey ? (
-                <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-4 flex flex-col gap-2">
+                <div className="k-settings-section p-4 flex flex-col gap-2">
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <div className="text-[13px] font-medium">{t('settings.ai.capTitle')}</div>
@@ -1612,22 +1542,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {tab === 'integrations' ? (
             <>
               {/* 1. Google Calendar + 1-click .ics import/export */}
-              <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-4 flex flex-col gap-3">
+              <div className="k-settings-section p-4 flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <CalendarBlank weight="duotone" className="w-4.5 h-4.5 text-[var(--k-accent)]" />
-                    <span className="text-[13.5px] font-semibold">{t('settings.integrations.calTitle')}</span>
+                    <span className="text-[14px] font-semibold">{t('settings.integrations.calTitle')}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     {calStatus?.lastSyncAt ? (
-                      <span className="px-2 py-0.5 rounded-full bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] text-[11px] text-[var(--k-ink-muted)] k-tabular">
+                      <span className="k-well px-2.5 py-0.5 rounded-full text-[11px] text-[var(--k-ink-muted)] k-tabular">
                         {t('settings.integrations.updatedAt', {
                           when: formatSyncTimestamp(calStatus.lastSyncAt, t, dateLocale),
                         })}
                       </span>
                     ) : null}
                     <span
-                      className={`text-[11.5px] font-medium ${
+                      className={`text-[12px] font-medium ${
                         calStatus?.connected ? 'text-[var(--k-emerald)]' : 'text-[var(--k-ink-muted)]'
                       }`}
                     >
@@ -1663,14 +1593,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                 setCalBusy(false);
                               }
                             }}
-                            className="k-interactive h-8 px-3 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12px] font-medium cursor-pointer disabled:opacity-60"
+                            className="k-cta-primary h-8 px-3.5 text-[12px] font-semibold cursor-pointer disabled:opacity-50 disabled:shadow-none"
                           >
                             {calBusy ? t('settings.integrations.calOpeningBrowser') : t('settings.integrations.calConnectBtn')}
                           </button>
                           <button
                             type="button"
                             onClick={() => setShowGcalSetup(true)}
-                            className="k-interactive h-8 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[12px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:border-[var(--k-border-strong)] cursor-pointer"
+                            className="k-pill-raised h-8 px-3 rounded-full text-[12px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
                           >
                             {t('settings.integrations.icsLinkBtn')}
                           </button>
@@ -1679,7 +1609,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         <button
                           type="button"
                           onClick={() => setShowGcalSetup(true)}
-                          className="k-interactive h-8 px-3 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12px] font-medium cursor-pointer"
+                          className="k-cta-primary h-8 px-3.5 text-[12px] font-semibold cursor-pointer"
                         >
                           {t('settings.integrations.calConnectGoogleShort')}
                         </button>
@@ -1697,7 +1627,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             toast.error(friendlyErrorMessage(err, undefined, locale));
                           }
                         }}
-                        className="k-interactive inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[12px] hover:border-[var(--k-border-strong)] cursor-pointer"
+                        className="k-pill-raised inline-flex items-center gap-1 h-8 px-3 rounded-[10px] text-[12px] text-[var(--k-ink-primary)] cursor-pointer"
                       >
                         <UploadSimple className="w-3.5 h-3.5" />
                         <span>{t('settings.integrations.icsImport')}</span>
@@ -1712,7 +1642,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             toast.error(friendlyErrorMessage(err, undefined, locale));
                           }
                         }}
-                        className="k-interactive inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[12px] hover:border-[var(--k-border-strong)] cursor-pointer"
+                        className="k-pill-raised inline-flex items-center gap-1 h-8 px-3 rounded-[10px] text-[12px] text-[var(--k-ink-primary)] cursor-pointer"
                       >
                         <DownloadSimple className="w-3.5 h-3.5" />
                         <span>{t('settings.integrations.icsExport')}</span>
@@ -1748,7 +1678,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               setCalBusy(false);
                             }
                           }}
-                          className="k-interactive inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12px] font-medium cursor-pointer disabled:opacity-60"
+                          className="k-cta-primary inline-flex items-center gap-1.5 h-8 px-3.5 text-[12px] font-semibold cursor-pointer disabled:opacity-50 disabled:shadow-none"
                         >
                           <ArrowsClockwise className={`w-3.5 h-3.5 ${calBusy ? 'animate-spin' : ''}`} />
                           <span>{calBusy ? t('settings.integrations.syncingNow') : t('settings.integrations.syncNowBtn')}</span>
@@ -1777,14 +1707,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                   setCalBusy(false);
                                 }
                               }}
-                              className="k-interactive h-8 px-3 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12px] font-medium cursor-pointer shrink-0 disabled:opacity-60"
+                              className="k-cta-primary h-8 px-3.5 text-[12px] font-semibold cursor-pointer shrink-0 disabled:opacity-50 disabled:shadow-none"
                             >
                               {calBusy ? t('settings.integrations.calOpeningBrowser') : t('settings.integrations.calConnectBtn')}
                             </button>
                           </div>
                         ) : null}
 
-                        <div className="text-[11.5px] text-[var(--k-ink-secondary)]">
+                        <div className="text-[12px] text-[var(--k-ink-secondary)]">
                           {t('settings.integrations.calIcalHint')}
                         </div>
                         <div className="flex items-center gap-2">
@@ -1792,7 +1722,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             value={gcalIcalDraft}
                             onChange={(e) => setGcalIcalDraft(e.target.value)}
                             placeholder="https://calendar.google.com/calendar/ical/…"
-                            className="flex-1 h-8 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] k-mono text-[11.5px] outline-none"
+                            className="flex-1 k-well h-8.5 px-3 rounded-[11px] k-mono text-[12px] outline-none"
                           />
                           <button
                             type="button"
@@ -1810,7 +1740,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                 setCalBusy(false);
                               }
                             }}
-                            className="k-interactive h-8 px-3 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12px] font-medium cursor-pointer shrink-0 disabled:bg-[var(--k-bg-surface-3)] disabled:text-[var(--k-ink-muted)] disabled:cursor-default"
+                            className="k-pill-raised h-8.5 px-3.5 rounded-full text-[var(--k-ink-primary)] text-[12px] font-semibold cursor-pointer shrink-0 disabled:opacity-45 disabled:cursor-default"
                           >
                             {t('settings.integrations.syncBtn')}
                           </button>
@@ -1820,7 +1750,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           <button
                             type="button"
                             onClick={() => setShowCustomGcalClient((v) => !v)}
-                            className="inline-flex items-center gap-1 text-[11.5px] text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] cursor-pointer"
+                            className="inline-flex items-center gap-1 text-[12px] text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] cursor-pointer"
                           >
                             <CaretDown
                               className={`w-3 h-3 transition-transform duration-150 ${showCustomGcalClient ? 'rotate-180' : ''}`}
@@ -1833,7 +1763,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                 value={gcalClientIdDraft}
                                 onChange={(e) => setGcalClientIdDraft(e.target.value)}
                                 placeholder={t('settings.integrations.calClientIdPlaceholder')}
-                                className="flex-1 h-8 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] k-mono text-[11.5px] outline-none"
+                                className="flex-1 k-well h-8.5 px-3 rounded-[11px] k-mono text-[12px] outline-none"
                               />
                               <button
                                 type="button"
@@ -1850,7 +1780,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                     setCalBusy(false);
                                   }
                                 }}
-                                className="k-interactive h-8 px-3 rounded-lg border border-[var(--k-border-strong)] bg-[var(--k-bg-surface-1)] text-[var(--k-ink-primary)] text-[12px] font-medium cursor-pointer disabled:bg-[var(--k-bg-surface-3)] disabled:text-[var(--k-ink-muted)] disabled:cursor-default shrink-0"
+                                className="k-pill-raised h-8.5 px-3 rounded-[11px] text-[var(--k-ink-primary)] text-[12px] font-medium cursor-pointer disabled:opacity-45 disabled:cursor-default shrink-0"
                               >
                                 {t('settings.integrations.calSignInBrowser')}
                               </button>
@@ -1860,7 +1790,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       </>
                     )}
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--k-border-hairline)]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
@@ -1875,7 +1805,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               toast.error(friendlyErrorMessage(err, undefined, locale));
                             }
                           }}
-                          className="k-interactive inline-flex items-center gap-1 h-7.5 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[11.5px] cursor-pointer"
+                          className="k-pill-raised inline-flex items-center gap-1 h-7.5 px-2.5 rounded-[9px] text-[12px] text-[var(--k-ink-primary)] cursor-pointer"
                         >
                           <UploadSimple className="w-3.5 h-3.5" />
                           <span>{t('settings.integrations.icsImport')}</span>
@@ -1890,7 +1820,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               toast.error(friendlyErrorMessage(err, undefined, locale));
                             }
                           }}
-                          className="k-interactive inline-flex items-center gap-1 h-7.5 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[11.5px] cursor-pointer"
+                          className="k-pill-raised inline-flex items-center gap-1 h-7.5 px-2.5 rounded-[9px] text-[12px] text-[var(--k-ink-primary)] cursor-pointer"
                         >
                           <DownloadSimple className="w-3.5 h-3.5" />
                           <span>{t('settings.integrations.icsExport')}</span>
@@ -1929,48 +1859,43 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* 2. Browser Extension + 3-step install + live port + pairing code */}
-              <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-4 flex flex-col gap-3">
+              <div className="k-settings-section p-4 flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Browser weight="duotone" className="w-4.5 h-4.5 text-[var(--k-accent)]" />
-                    <span className="text-[13.5px] font-semibold">{t('settings.integrations.extTitle')}</span>
+                    <span className="text-[14px] font-semibold">{t('settings.integrations.extTitle')}</span>
                   </div>
                   <span
-                    className={`inline-flex items-center gap-1.5 text-[11.5px] k-tabular ${
+                    className={`text-[12px] font-medium k-tabular ${
                       settings.clipperPort > 0
                         ? 'text-[var(--k-emerald)]'
                         : 'text-[var(--k-ink-muted)]'
                     }`}
                   >
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full ${
-                        settings.clipperPort > 0 ? 'bg-[var(--k-emerald)]' : 'bg-[var(--k-ink-muted)]'
-                      }`}
-                    />
                     {settings.clipperPort > 0
                       ? t('settings.integrations.extActive', { port: settings.clipperPort })
                       : t('settings.integrations.extOff')}
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11.5px] text-[var(--k-ink-secondary)]">
-                  <div className="rounded-lg bg-[var(--k-bg-surface-1)]/70 border border-[var(--k-border-hairline)] px-2.5 py-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[12px] text-[var(--k-ink-secondary)] leading-snug pt-0.5">
+                  <div>
                     <strong className="text-[var(--k-ink-primary)]">1.</strong> {t('settings.integrations.extStep1')}
                   </div>
-                  <div className="rounded-lg bg-[var(--k-bg-surface-1)]/70 border border-[var(--k-border-hairline)] px-2.5 py-2">
+                  <div>
                     <strong className="text-[var(--k-ink-primary)]">2.</strong> {t('settings.integrations.extStep2')}
                   </div>
-                  <div className="rounded-lg bg-[var(--k-bg-surface-1)]/70 border border-[var(--k-border-hairline)] px-2.5 py-2">
+                  <div>
                     <strong className="text-[var(--k-ink-primary)]">3.</strong> {t('settings.integrations.extStep3')}
                   </div>
                 </div>
 
                 {clipperPairingInfo?.pairingCode ? (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)]/80 px-3 py-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                     <div className="min-w-0">
-                      <div className="text-[11.5px] font-medium text-[var(--k-ink-primary)]">
+                      <div className="text-[12px] font-medium text-[var(--k-ink-primary)]">
                         {t('settings.integrations.extPairLabel')}:{' '}
-                        <code className="px-1.5 py-0.5 rounded bg-[var(--k-bg-surface-2)] font-mono tracking-wider text-[12.5px]">
+                        <code className="px-1.5 py-0.5 rounded bg-[var(--k-bg-surface-2)] font-mono tracking-wider text-[13px]">
                           {clipperPairingInfo.pairingCode}
                         </code>
                         {clipperPairingInfo.pairedCount > 0 ? (
@@ -1993,7 +1918,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           toast.success(t('settings.integrations.extPairCodeCopied'));
                           window.setTimeout(() => setCopiedPairCode(false), 2000);
                         }}
-                        className="k-interactive inline-flex items-center gap-1 h-7 px-2.5 rounded-md border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] hover:border-[var(--k-border-strong)] text-[11px] font-medium text-[var(--k-ink-primary)] cursor-pointer"
+                        className="k-pill-raised inline-flex items-center gap-1 h-7.5 px-2.5 rounded-[9px] text-[11px] font-medium text-[var(--k-ink-primary)] cursor-pointer"
                       >
                         {copiedPairCode ? (
                           <Check weight="bold" className="w-3 h-3 text-[var(--k-emerald)]" />
@@ -2016,7 +1941,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               toast.error(t('error.generic'));
                             }
                           }}
-                          className="k-interactive h-7 px-2.5 rounded-md border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] hover:border-[var(--k-border-strong)] text-[11px] text-[var(--k-ink-secondary)] cursor-pointer"
+                          className="k-pill-raised h-7.5 px-2.5 rounded-[9px] text-[11px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
                         >
                           {t('settings.integrations.extResetPairBtn')}
                         </button>
@@ -2029,7 +1954,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <button
                     type="button"
                     onClick={() => void window.kapsula.openExtensionFolder()}
-                    className="k-interactive inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12px] font-medium cursor-pointer"
+                    className="k-pill-raised inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[var(--k-ink-primary)] text-[12px] font-medium cursor-pointer"
                   >
                     <FolderOpen className="w-3.5 h-3.5" />
                     <span>{t('settings.integrations.extOpenFolder')}</span>
@@ -2039,11 +1964,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* 3. Email -> Kapsula */}
-              <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-4 flex flex-col gap-3">
+              <div className="k-settings-section p-4 flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <EnvelopeSimple weight="duotone" className="w-4.5 h-4.5 text-[var(--k-accent)]" />
-                    <span className="text-[13.5px] font-semibold">{t('settings.integrations.emailTitle')}</span>
+                    <span className="text-[14px] font-semibold">{t('settings.integrations.emailTitle')}</span>
                   </div>
                   <button
                     type="button"
@@ -2056,7 +1981,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         t('settings.integrations.noNewEmails')
                       )
                     }
-                    className="k-interactive inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12px] font-medium cursor-pointer disabled:opacity-60"
+                    className="k-pill-raised inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[var(--k-ink-primary)] text-[12px] font-medium cursor-pointer disabled:opacity-50"
                   >
                     <UploadSimple className="w-3.5 h-3.5" />
                     <span>
@@ -2073,9 +1998,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* 4. Import from other apps: Obsidian/Markdown, Notion (.zip), Chat/Notes Archives */}
-              <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-4 flex flex-col gap-3">
+              <div className="k-settings-section p-4 flex flex-col gap-3">
                 <div>
-                  <div className="text-[13.5px] font-semibold">{t('settings.integrations.importTitle')}</div>
+                  <div className="text-[14px] font-semibold">{t('settings.integrations.importTitle')}</div>
                   <div className="text-[12px] text-[var(--k-ink-secondary)]">
                     {t('settings.integrations.importDesc')}
                   </div>
@@ -2093,10 +2018,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         t('settings.integrations.noMdFound')
                       )
                     }
-                    className="k-interactive flex flex-col items-start gap-1.5 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] hover:border-[var(--k-border-strong)] p-3 text-left cursor-pointer disabled:opacity-55"
+                    className="rounded-[12px] bg-[color-mix(in_srgb,var(--k-bg-surface-2)_55%,transparent)] hover:bg-[var(--k-bg-surface-2)] flex flex-col items-start gap-1.5 p-3 text-left transition-colors cursor-pointer disabled:opacity-55"
                   >
                     <BookOpen weight="duotone" className="w-5 h-5 text-[var(--k-accent)]" />
-                    <div className="text-[12.5px] font-semibold text-[var(--k-ink-primary)]">
+                    <div className="text-[13px] font-semibold text-[var(--k-ink-primary)]">
                       {importBusy === 'markdown' ? t('settings.integrations.importing') : 'Obsidian / Markdown'}
                     </div>
                     <div className="text-[11px] text-[var(--k-ink-muted)] leading-snug">
@@ -2115,10 +2040,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         t('settings.integrations.noNotionFound')
                       )
                     }
-                    className="k-interactive flex flex-col items-start gap-1.5 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] hover:border-[var(--k-border-strong)] p-3 text-left cursor-pointer disabled:opacity-55"
+                    className="rounded-[12px] bg-[color-mix(in_srgb,var(--k-bg-surface-2)_55%,transparent)] hover:bg-[var(--k-bg-surface-2)] flex flex-col items-start gap-1.5 p-3 text-left transition-colors cursor-pointer disabled:opacity-55"
                   >
                     <FileArchive weight="duotone" className="w-5 h-5 text-[var(--k-accent)]" />
-                    <div className="text-[12.5px] font-semibold text-[var(--k-ink-primary)]">
+                    <div className="text-[13px] font-semibold text-[var(--k-ink-primary)]">
                       {importBusy === 'notion' ? t('settings.integrations.importing') : 'Notion (.zip)'}
                     </div>
                     <div className="text-[11px] text-[var(--k-ink-muted)] leading-snug">
@@ -2145,10 +2070,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         setImportBusy(null);
                       }
                     }}
-                    className="k-interactive flex flex-col items-start gap-1.5 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] hover:border-[var(--k-border-strong)] p-3 text-left cursor-pointer disabled:opacity-55"
+                    className="rounded-[12px] bg-[color-mix(in_srgb,var(--k-bg-surface-2)_55%,transparent)] hover:bg-[var(--k-bg-surface-2)] flex flex-col items-start gap-1.5 p-3 text-left transition-colors cursor-pointer disabled:opacity-55"
                   >
                     <FileText weight="duotone" className="w-5 h-5 text-[var(--k-accent)]" />
-                    <div className="text-[12.5px] font-semibold text-[var(--k-ink-primary)]">
+                    <div className="text-[13px] font-semibold text-[var(--k-ink-primary)]">
                       {importBusy === 'archive' ? t('settings.integrations.importing') : t('settings.integrations.archiveBtn')}
                     </div>
                     <div className="text-[11px] text-[var(--k-ink-muted)] leading-snug">
@@ -2163,9 +2088,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* 6. DATA */}
           {tab === 'data' ? (
             <>
-              <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-4 flex items-center justify-between gap-3">
+              <div className="k-settings-section p-4 flex items-center justify-between gap-3">
                 <div>
-                  <div className="text-[13.5px] font-medium">{t('settings.data.storageTitle')}</div>
+                  <div className="text-[14px] font-medium">{t('settings.data.storageTitle')}</div>
                   <div className="text-[12px] text-[var(--k-ink-secondary)] k-tabular mt-0.5">
                     {storageInfo
                       ? t('settings.data.storageSummary', {
@@ -2179,16 +2104,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <button
                   type="button"
                   onClick={() => void window.kapsula.openDataFolder()}
-                  className="k-interactive inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[12px] font-medium text-[var(--k-ink-primary)] hover:border-[var(--k-border-strong)] cursor-pointer shrink-0"
+                  className="k-pill-raised inline-flex items-center gap-1.5 h-8 px-3 rounded-[10px] text-[12px] font-medium text-[var(--k-ink-primary)] cursor-pointer shrink-0"
                 >
                   <FolderOpen className="w-3.5 h-3.5" />
                   <span>{t('settings.data.openFolder')}</span>
                 </button>
               </div>
 
-              <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="k-settings-section p-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <div className="text-[13.5px] font-medium">{t('settings.data.videoCacheTitle')}</div>
+                  <div className="text-[14px] font-medium">{t('settings.data.videoCacheTitle')}</div>
                   <div className="text-[12px] text-[var(--k-ink-secondary)] k-tabular mt-0.5">
                     {t('settings.data.videoCacheSummary', {
                       count: videoCacheInfo?.fileCount ?? 0,
@@ -2230,7 +2155,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         setClearingVideoCache(false);
                       }
                     }}
-                    className="k-interactive inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[12px] font-medium text-[var(--k-ink-primary)] hover:border-[var(--k-border-strong)] cursor-pointer disabled:opacity-50"
+                    className="k-pill-raised inline-flex items-center gap-1.5 h-8 px-3 rounded-[10px] text-[12px] font-medium text-[var(--k-ink-primary)] cursor-pointer disabled:opacity-45"
                   >
                     <Trash className="w-3.5 h-3.5" />
                     <span>{t('settings.data.videoCacheClearBtn')}</span>
@@ -2238,9 +2163,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-4 flex items-center justify-between gap-3">
+              <div className="k-settings-section p-4 flex items-center justify-between gap-3">
                 <div>
-                  <div className="text-[13.5px] font-medium">{t('settings.data.exportZipTitle')}</div>
+                  <div className="text-[14px] font-medium">{t('settings.data.exportZipTitle')}</div>
                   <div className="text-[12px] text-[var(--k-ink-secondary)] mt-0.5">
                     {t('settings.data.exportZipDesc')}
                   </div>
@@ -2264,17 +2189,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       setExportingMdZip(false);
                     }
                   }}
-                  className="k-interactive inline-flex items-center gap-1.5 h-8 px-3.5 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12px] font-medium cursor-pointer shrink-0 disabled:opacity-60"
+                  className="k-cta-primary inline-flex items-center gap-1.5 h-8 px-3.5 text-[12px] font-semibold cursor-pointer shrink-0 disabled:opacity-50 disabled:shadow-none"
                 >
                   <FileArchive className="w-3.5 h-3.5" />
                   <span>{exportingMdZip ? t('settings.data.exportZipBusy') : t('settings.data.exportZipBtn')}</span>
                 </button>
               </div>
 
-              <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-4 flex flex-col gap-3">
+              <div className="k-settings-section p-4 flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <div className="text-[13.5px] font-medium">{t('settings.data.backupTitle')}</div>
+                    <div className="text-[14px] font-medium">{t('settings.data.backupTitle')}</div>
                     <div className="text-[12px] text-[var(--k-ink-secondary)] mt-0.5">
                       {t('settings.data.backupDesc')}
                     </div>
@@ -2306,7 +2231,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           setRestoringBackup(false);
                         }
                       }}
-                      className="k-interactive inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[var(--k-border-strong)] bg-[var(--k-bg-surface-1)] text-[12px] font-medium hover:bg-[var(--k-bg-surface-3)] cursor-pointer disabled:opacity-60"
+                      className="k-pill-raised inline-flex items-center gap-1.5 h-8 px-3 rounded-[10px] text-[12px] font-medium text-[var(--k-ink-primary)] cursor-pointer disabled:opacity-55"
                     >
                       <UploadSimple className="w-3.5 h-3.5" />
                       <span>{restoringBackup ? t('settings.data.restoringBtn') : t('settings.data.restoreBtn')}</span>
@@ -2332,7 +2257,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           setExportingBackup(false);
                         }
                       }}
-                      className="k-interactive inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[12px] font-medium hover:border-[var(--k-border-strong)] cursor-pointer disabled:opacity-60"
+                      className="k-pill-raised inline-flex items-center gap-1.5 h-8 px-3 rounded-[10px] text-[12px] font-medium text-[var(--k-ink-primary)] cursor-pointer disabled:opacity-55"
                     >
                       <DownloadSimple className="w-3.5 h-3.5" />
                       <span>{exportingBackup ? t('common.saving') : t('settings.data.saveCopyBtn')}</span>
@@ -2341,9 +2266,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-4 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-4 py-3">
+              <div className="flex items-center justify-between gap-4 k-settings-section px-4 py-3">
                 <div>
-                  <div className="text-[13.5px] font-medium">{t('settings.data.unfurlTitle')}</div>
+                  <div className="text-[14px] font-medium">{t('settings.data.unfurlTitle')}</div>
                   <div className="text-[12px] text-[var(--k-ink-secondary)]">
                     {t('settings.data.unfurlDesc')}
                   </div>
@@ -2354,7 +2279,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 />
               </div>
 
-              <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-3.5 text-[12px] text-[var(--k-ink-secondary)] leading-relaxed">
+              <div className="px-1 pt-1 text-[12px] text-[var(--k-ink-muted)] leading-relaxed">
                 {t('settings.data.localBanner')}
               </div>
             </>
@@ -2363,9 +2288,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* 7. SHORTCUTS */}
           {tab === 'shortcuts' ? (
             <>
-              <div className="flex items-center justify-between gap-4 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-4 py-3">
+              <div className="flex items-center justify-between gap-4 k-settings-section px-4 py-3">
                 <div>
-                  <div className="text-[13.5px] font-medium">{t('settings.shortcuts.hudTitle')}</div>
+                  <div className="text-[14px] font-medium">{t('settings.shortcuts.hudTitle')}</div>
                   <div className="text-[12px] text-[var(--k-ink-secondary)]">
                     {t('settings.shortcuts.hudDesc')}
                   </div>
@@ -2377,9 +2302,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 />
               </div>
 
-              <div className="flex items-center justify-between gap-4 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-4 py-3">
+              <div className="flex items-center justify-between gap-4 k-settings-section px-4 py-3">
                 <div>
-                  <div className="text-[13.5px] font-medium">{t('settings.shortcuts.snatchTitle')}</div>
+                  <div className="text-[14px] font-medium">{t('settings.shortcuts.snatchTitle')}</div>
                   <div className="text-[12px] text-[var(--k-ink-secondary)]">
                     {t('settings.shortcuts.snatchDesc')}
                   </div>
@@ -2391,9 +2316,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 />
               </div>
 
-              <div className="flex items-center justify-between gap-4 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-4 py-3">
+              <div className="flex items-center justify-between gap-4 k-settings-section px-4 py-3">
                 <div>
-                  <div className="text-[13.5px] font-medium">{t('settings.shortcuts.autostartTitle')}</div>
+                  <div className="text-[14px] font-medium">{t('settings.shortcuts.autostartTitle')}</div>
                   <div className="text-[12px] text-[var(--k-ink-secondary)]">
                     {t('settings.shortcuts.autostartDesc')}
                   </div>
@@ -2404,9 +2329,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 />
               </div>
 
-              <div className="flex items-center justify-between gap-4 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] px-4 py-3">
+              <div className="flex items-center justify-between gap-4 k-settings-section px-4 py-3">
                 <div>
-                  <div className="text-[13.5px] font-medium">{t('settings.shortcuts.soundsTitle')}</div>
+                  <div className="text-[14px] font-medium">{t('settings.shortcuts.soundsTitle')}</div>
                   <div className="text-[12px] text-[var(--k-ink-secondary)]">
                     {t('settings.shortcuts.soundsDesc')}
                   </div>
@@ -2417,8 +2342,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 />
               </div>
 
-              <div className="rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] p-4 space-y-2">
-                <div className="text-[12.5px] font-medium text-[var(--k-ink-primary)]">
+              <div className="k-settings-section p-4 space-y-2">
+                <div className="text-[13px] font-medium text-[var(--k-ink-primary)]">
                   {t('settings.shortcuts.inAppHeader')}
                 </div>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[12px]">
@@ -2430,7 +2355,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   ].map(([keyCombo, desc]) => (
                     <div key={keyCombo} className="flex items-center justify-between gap-2 py-0.5">
                       <span className="text-[var(--k-ink-secondary)]">{desc}</span>
-                      <kbd className="k-mono text-[11px] px-1.5 py-0.5 rounded bg-[var(--k-bg-surface-1)] border border-[var(--k-border-hairline)] text-[var(--k-ink-primary)] shrink-0">
+                      <kbd className="k-well k-mono text-[11px] px-2 py-0.5 rounded-[7px] text-[var(--k-ink-primary)] shrink-0">
                         {keyCombo}
                       </kbd>
                     </div>
@@ -2440,27 +2365,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </>
           ) : null}
             </motion.div>
-          </AnimatePresence>
+          </div>
         </div>
 
         {/* Always-accessible About, Cloud Updates & Safe Diagnostics bar */}
         <div
           data-testid="settings-about-footer"
-          className="pt-3 border-t border-[var(--k-border-hairline)] flex flex-col gap-2"
+          className="pt-3 border-t border-[var(--k-border-hairline)]/55 flex flex-col gap-2"
         >
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
-              <span className="text-[12.5px] font-semibold text-[var(--k-ink-primary)] k-tabular">
+              <span className="text-[13px] font-semibold text-[var(--k-ink-primary)] k-tabular">
                 Kapsula v{updaterState?.currentVersion ?? APP_VERSION}
               </span>
               {updaterState?.status === 'checking' ? (
-                <span className="text-[11.5px] text-[var(--k-ink-muted)]">{t('settings.updates.checking')}</span>
+                <span className="text-[12px] text-[var(--k-ink-muted)]">{t('settings.updates.checking')}</span>
               ) : updaterState?.status === 'available' && updaterState.latestVersion ? (
                 <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[var(--k-accent-soft)] text-[var(--k-accent)] text-[11px] font-medium k-tabular">
                   {t('workspace.sidebar.updateAvailable', { version: updaterState.latestVersion })}
                 </span>
               ) : updaterState?.status === 'downloading' ? (
-                <span className="text-[11.5px] text-[var(--k-accent)] font-medium k-tabular">
+                <span className="text-[12px] text-[var(--k-accent)] font-medium k-tabular">
                   {t('settings.updates.downloading', { percent: updaterState.percent ?? 0 })}
                 </span>
               ) : updaterState?.status === 'downloaded' ? (
@@ -2468,19 +2393,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   {t('settings.updates.ready')}
                 </span>
               ) : updaterState?.status === 'up-to-date' ? (
-                <span className="text-[11.5px] text-[var(--k-emerald)]">{t('settings.updates.upToDate')}</span>
+                <span className="text-[12px] text-[var(--k-emerald)]">{t('settings.updates.upToDate')}</span>
               ) : updaterState?.status === 'error' && updaterState.error ? (
-                <span className="text-[11.5px] text-[var(--k-amber)]">{updaterState.error}</span>
+                <span className="text-[12px] text-[var(--k-amber)]">{updaterState.error}</span>
               ) : null}
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               {updaterState?.status === 'downloaded' ? (
                 <button
                   type="button"
                   data-testid="settings-install-update-btn"
                   onClick={() => void handleDownloadOrInstallUpdate()}
-                  className="k-interactive inline-flex items-center gap-1.5 h-7.5 px-3 rounded-lg bg-[var(--k-emerald)] text-white text-[12px] font-medium cursor-pointer"
+                  className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-[var(--k-emerald)] text-white text-[12px] font-semibold cursor-pointer hover:brightness-110"
                 >
                   <ArrowsClockwise className="w-3.5 h-3.5" />
                   <span>{t('settings.updates.restartBtn')}</span>
@@ -2490,7 +2415,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   type="button"
                   data-testid="settings-download-update-btn"
                   onClick={() => void handleDownloadOrInstallUpdate()}
-                  className="k-interactive inline-flex items-center gap-1.5 h-7.5 px-3 rounded-lg bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[12px] font-medium cursor-pointer"
+                  className="k-pill-raised inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[var(--k-accent)] text-[12px] font-semibold cursor-pointer"
                 >
                   <DownloadSimple className="w-3.5 h-3.5" />
                   <span>{isMac ? t('settings.updates.downloadMac') : t('settings.updates.downloadWin')}</span>
@@ -2501,7 +2426,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   data-testid="settings-check-updates-btn"
                   disabled={updaterState?.status === 'checking' || updaterState?.status === 'downloading'}
                   onClick={() => void handleCheckUpdates()}
-                  className="k-interactive inline-flex items-center gap-1.5 h-7.5 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[12px] font-medium text-[var(--k-ink-primary)] hover:border-[var(--k-border-strong)] cursor-pointer disabled:opacity-55"
+                  className="k-pill-raised inline-flex items-center gap-1.5 h-8 px-3 rounded-[10px] text-[12px] font-medium text-[var(--k-ink-primary)] cursor-pointer disabled:opacity-55"
                 >
                   <ArrowsClockwise
                     className={`w-3.5 h-3.5 ${updaterState?.status === 'checking' ? 'animate-spin text-[var(--k-accent)]' : ''}`}
@@ -2515,7 +2440,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 data-testid="settings-copy-diagnostics-btn"
                 disabled={diagCopying}
                 onClick={() => void handleCopyDiagnostics()}
-                className="k-interactive inline-flex items-center gap-1.5 h-7.5 px-2.5 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[12px] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:border-[var(--k-border-strong)] cursor-pointer disabled:opacity-55"
+                className="k-interactive inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[10px] text-[12px] text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[var(--k-bg-surface-3)]/55 cursor-pointer disabled:opacity-55"
               >
                 <Copy className="w-3.5 h-3.5" />
                 <span>{diagCopying ? t('settings.diag.collecting') : t('settings.diag.copyBtn')}</span>
@@ -2524,7 +2449,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           {updaterState?.status === 'downloading' ? (
-            <div className="h-1.5 rounded-full bg-[var(--k-bg-surface-3)] overflow-hidden">
+            <div className="k-well h-1.5 rounded-full overflow-hidden">
               <div
                 className="h-full rounded-full bg-[var(--k-accent)] transition-[width] duration-200"
                 style={{ width: `${Math.max(4, Math.min(100, updaterState.percent ?? 0))}%` }}

@@ -1,3 +1,4 @@
+import { SLIDE_SONA } from './sona';
 import * as React from 'react';
 import {
   AnimatePresence,
@@ -82,7 +83,7 @@ export function Disclosure({
   onOpenChange,
   children,
   className,
-  transition,
+  transition = SLIDE_SONA,
   variants,
 }: DisclosureProps) {
   return (

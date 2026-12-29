@@ -58,29 +58,13 @@ const LockKeyholeIcon = forwardRef<LockKeyholeIconHandle, LockKeyholeIconProps>(
         onMouseLeave={handleMouseLeave}
         {...props}
       >
-        <motion.svg
-          animate={controls}
+        <svg
           fill="none"
           height={size}
-          initial="normal"
           stroke="currentColor"
           strokeLinecap="round"
           strokeLinejoin="round"
           strokeWidth="2"
-          transition={{
-            duration: 1,
-            ease: [0.4, 0, 0.2, 1],
-          }}
-          variants={{
-            normal: {
-              rotate: 0,
-              scale: 1,
-            },
-            animate: {
-              rotate: [-3, 1, -2, 0],
-              scale: [0.95, 1.05, 0.98, 1],
-            },
-          }}
           viewBox="0 0 24 24"
           width={size}
           xmlns="http://www.w3.org/2000/svg"
@@ -104,7 +88,7 @@ const LockKeyholeIcon = forwardRef<LockKeyholeIconHandle, LockKeyholeIconProps>(
               },
             }}
           />
-        </motion.svg>
+        </svg>
       </div>
     );
   }

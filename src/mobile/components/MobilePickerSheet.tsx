@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { CaretDown, Check, MagnifyingGlass, Plus } from '@phosphor-icons/react';
 import { SECTION_COLOR_PALETTE } from '@shared/constants';
 import { useMobileI18n } from '../lib/mobile-i18n';
+import { mobileBridge } from '../native/bridge';
 import { BottomSheet } from './BottomSheet';
 
 export interface MobilePickerOption {
@@ -28,7 +29,7 @@ interface MobilePickerSheetProps {
 }
 
 /**
- * Branded mobile selector sheet replacing ugly native Android <select> spinners everywhere.
+ * Sona obsidian selector sheet replacing native Android <select> spinners everywhere.
  */
 export const MobilePickerSheet: React.FC<MobilePickerSheetProps> = ({
   open,
@@ -77,6 +78,7 @@ export const MobilePickerSheet: React.FC<MobilePickerSheetProps> = ({
       if (typeof createdId === 'string') {
         onSelect(createdId);
       }
+      mobileBridge.haptic('success');
       handleClose();
     } finally {
       setBusy(false);
@@ -93,16 +95,16 @@ export const MobilePickerSheet: React.FC<MobilePickerSheetProps> = ({
       maxWidthClass="max-w-md"
       onClose={handleClose}
     >
-      <div className="p-3.5 space-y-2.5">
+      <div className="px-4 pt-2 pb-4 space-y-3">
         {options.length > 6 ? (
           <div className="relative">
-            <MagnifyingGlass className="w-4 h-4 text-[var(--k-ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <MagnifyingGlass className="w-4 h-4 text-[var(--ink-3)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t('common.findPlaceholder')}
-              className="w-full h-10 pl-9 pr-3 rounded-xl bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] focus:border-[var(--k-border-focus)] outline-none text-[13.5px] text-[var(--k-ink-primary)]"
+              className="k-well w-full h-11 pl-10 pr-3.5 rounded-[14px] outline-none text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
             />
           </div>
         ) : null}
@@ -116,28 +118,29 @@ export const MobilePickerSheet: React.FC<MobilePickerSheetProps> = ({
                 type="button"
                 data-testid={`picker-opt-${opt.value || 'none'}`}
                 onClick={() => {
+                  mobileBridge.haptic('light');
                   onSelect(opt.value);
                   handleClose();
                 }}
-                className={`k-tap w-full flex items-center justify-between gap-3 px-3.5 min-h-[46px] py-2 rounded-2xl border text-left transition-colors ${
+                className={`k-tap w-full flex items-center justify-between gap-3 px-3.5 min-h-[48px] py-2.5 rounded-[15px] text-left transition-colors ${
                   active
-                    ? 'bg-[var(--k-accent-soft)] border-[var(--k-border-focus)] text-[var(--k-ink-primary)]'
-                    : 'bg-[var(--k-bg-surface-2)] border-transparent hover:border-[var(--k-border-hairline)] text-[var(--k-ink-primary)]'
+                    ? 'k-well text-[var(--ink)]'
+                    : 'bg-[color-mix(in_srgb,var(--well)_46%,transparent)] hover:bg-[color-mix(in_srgb,var(--well)_72%,transparent)] text-[var(--ink)]'
                 }`}
               >
-                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
                   {opt.color ? (
                     <span
                       className="w-3 h-3 rounded-full shrink-0"
                       style={{ background: opt.color }}
                     />
                   ) : (
-                    <span className="w-3 h-3 rounded-full shrink-0 border border-dashed border-[var(--k-ink-muted)]" />
+                    <span className="w-3 h-3 rounded-full shrink-0 border border-dashed border-[var(--ink-3)]" />
                   )}
                   <div className="min-w-0 flex-1">
-                    <div className="text-[14px] font-medium truncate">{opt.label}</div>
+                    <div className="text-[15px] font-medium truncate">{opt.label}</div>
                     {opt.subtitle ? (
-                      <div className="text-[11.5px] text-[var(--k-ink-muted)] truncate">
+                      <div className="text-[12px] text-[var(--ink-3)] truncate">
                         {opt.subtitle}
                       </div>
                     ) : null}
@@ -146,12 +149,12 @@ export const MobilePickerSheet: React.FC<MobilePickerSheetProps> = ({
 
                 <div className="flex items-center gap-2 shrink-0">
                   {typeof opt.count === 'number' ? (
-                    <span className="text-[12px] text-[var(--k-ink-muted)] k-tabular">
+                    <span className="text-[12.5px] text-[var(--ink-3)] k-tabular">
                       {opt.count}
                     </span>
                   ) : null}
                   {active ? (
-                    <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[var(--k-accent)] text-[var(--k-ink-on-accent)]">
+                    <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[var(--accent)] text-[var(--k-ink-on-accent)]">
                       <Check weight="bold" className="w-3.5 h-3.5" />
                     </span>
                   ) : null}
@@ -165,7 +168,7 @@ export const MobilePickerSheet: React.FC<MobilePickerSheetProps> = ({
           creating ? (
             <form
               onSubmit={(e) => void handleCreateSubmit(e)}
-              className="rounded-2xl p-3 bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] space-y-2.5"
+              className="rounded-[18px] p-3.5 bg-[color-mix(in_srgb,var(--well)_56%,transparent)] space-y-3"
             >
               <div className="flex items-center gap-2">
                 <input
@@ -174,30 +177,40 @@ export const MobilePickerSheet: React.FC<MobilePickerSheetProps> = ({
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder={createPlaceholder ?? t('common.namePlaceholder')}
-                  className="flex-1 h-10 px-3 rounded-xl bg-[var(--k-bg-surface-1)] border border-[var(--k-border-focus)] outline-none text-[13.5px] text-[var(--k-ink-primary)]"
+                  className="k-well flex-1 min-w-0 h-11 px-3.5 rounded-[14px] outline-none text-[16px] text-[var(--ink)] placeholder:text-[var(--ink-3)]"
                 />
                 <button
                   type="submit"
                   disabled={!newName.trim() || busy}
-                  className="k-tap px-3.5 h-10 rounded-xl bg-[var(--k-accent)] text-[var(--k-ink-on-accent)] text-[13px] font-semibold disabled:opacity-40"
+                  className="k-cta-primary px-4 h-11 text-[14px] font-bold shrink-0"
                 >
                   {t('common.create')}
                 </button>
               </div>
-              <div className="flex items-center gap-1.5 flex-wrap">
+              <div className="grid grid-cols-6 gap-1.5 justify-items-center">
                 {SECTION_COLOR_PALETTE.slice(0, 12).map((c) => (
                   <button
                     key={c}
                     type="button"
-                    onClick={() => setNewColor(c)}
-                    style={{ background: c }}
-                    className={`w-6 h-6 rounded-full flex items-center justify-center transition-transform ${
-                      newColor === c
-                        ? 'ring-2 ring-[var(--k-ink-primary)] ring-offset-2 ring-offset-[var(--k-bg-surface-2)] scale-110'
-                        : 'opacity-80'
-                    }`}
+                    onClick={() => {
+                      mobileBridge.haptic('light');
+                      setNewColor(c);
+                    }}
+                    className="k-tap inline-flex items-center justify-center w-11 h-11 rounded-full"
+                    aria-label={c}
                   >
-                    {newColor === c ? <Check weight="bold" className="w-3 h-3 text-white" /> : null}
+                    <span
+                      style={{
+                        background: c,
+                        boxShadow:
+                          newColor === c
+                            ? '0 0 0 2px var(--k-bg-surface-1), 0 0 0 4px var(--ink)'
+                            : 'none',
+                      }}
+                      className="w-6 h-6 rounded-full flex items-center justify-center"
+                    >
+                      {newColor === c ? <Check weight="bold" className="w-3 h-3 text-white" /> : null}
+                    </span>
                   </button>
                 ))}
               </div>
@@ -205,8 +218,11 @@ export const MobilePickerSheet: React.FC<MobilePickerSheetProps> = ({
           ) : (
             <button
               type="button"
-              onClick={() => setCreating(true)}
-              className="k-tap w-full h-11 rounded-2xl border border-dashed border-[var(--k-border-strong)] text-[13.5px] font-medium text-[var(--k-accent)] inline-flex items-center justify-center gap-1.5"
+              onClick={() => {
+                mobileBridge.haptic('light');
+                setCreating(true);
+              }}
+              className="k-tap w-full h-11 rounded-[15px] bg-[color-mix(in_srgb,var(--well)_65%,transparent)] text-[14px] font-semibold text-[var(--accent)] inline-flex items-center justify-center gap-1.5"
             >
               <Plus weight="bold" className="w-4 h-4" />
               {t('common.createNew')}
@@ -243,13 +259,13 @@ export const PickerTriggerChip: React.FC<PickerTriggerChipProps> = ({
     type="button"
     data-testid={testId}
     onClick={onClick}
-    className={`k-tap inline-flex items-center justify-between bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] hover:border-[var(--k-border-strong)] text-left ${
+    className={`k-tap inline-flex items-center justify-between bg-[color-mix(in_srgb,var(--well)_65%,transparent)] hover:bg-[var(--well)] text-left transition-colors ${
       compact
-        ? 'h-7 px-2 gap-1 rounded-lg'
-        : 'min-h-[38px] px-3 gap-2 rounded-xl'
+        ? 'min-h-[36px] px-2.5 gap-1.5 rounded-[11px]'
+        : 'min-h-[44px] px-3.5 gap-2 rounded-[14px]'
     } ${className}`}
   >
-    <span className="inline-flex items-center gap-1.5 min-w-0">
+    <span className="inline-flex items-center gap-2 min-w-0">
       {icon ? (
         <span
           className="inline-flex items-center justify-center shrink-0"
@@ -261,13 +277,13 @@ export const PickerTriggerChip: React.FC<PickerTriggerChipProps> = ({
         <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: colorDot }} />
       ) : null}
       <span
-        className={`${compact ? 'text-[11px]' : 'text-[12.5px]'} font-medium truncate ${
-          placeholder ? 'text-[var(--k-ink-muted)]' : 'text-[var(--k-ink-primary)]'
+        className={`${compact ? 'text-[12px]' : 'text-[13.5px]'} font-medium truncate ${
+          placeholder ? 'text-[var(--ink-3)]' : 'text-[var(--ink)]'
         }`}
       >
         {label}
       </span>
     </span>
-    <CaretDown className={`${compact ? 'w-3 h-3' : 'w-3.5 h-3.5'} text-[var(--k-ink-muted)] shrink-0`} />
+    <CaretDown className={`${compact ? 'w-3 h-3' : 'w-3.5 h-3.5'} text-[var(--ink-3)] shrink-0`} />
   </button>
 );
