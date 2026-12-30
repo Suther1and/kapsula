@@ -9,6 +9,7 @@ import { SegmentedControl } from '../../ui/SegmentedControl';
 import type { MuteFilterMode, SortMode } from './WorkspaceShellControls';
 
 export interface FeedToolbarProps {
+  primaryModeTabs?: React.ReactNode;
   quickFilterChips: React.ReactNode;
   selectableVisibleIds: string[];
   selectedIds: string[];
@@ -25,6 +26,7 @@ export interface FeedToolbarProps {
 }
 
 export const FeedToolbar: React.FC<FeedToolbarProps> = ({
+  primaryModeTabs,
   quickFilterChips,
   selectableVisibleIds,
   selectedIds,
@@ -59,8 +61,14 @@ export const FeedToolbar: React.FC<FeedToolbarProps> = ({
       >
         <div
           data-testid="feed-quick-filters-scroll"
-          className="flex flex-nowrap items-center gap-1.5 min-w-0 overflow-x-auto k-scroll-hidden py-0.5 -my-0.5"
+          className="flex flex-nowrap items-center gap-1 min-w-0 overflow-x-auto k-scroll-hidden py-0.5 -my-0.5"
         >
+          {primaryModeTabs ? (
+            <>
+              {primaryModeTabs}
+              <span aria-hidden="true" className="k-toolbar-sep" />
+            </>
+          ) : null}
           {quickFilterChips}
         </div>
 
@@ -78,14 +86,10 @@ export const FeedToolbar: React.FC<FeedToolbarProps> = ({
             title={selectionLabel}
             aria-label={selectionLabel}
             aria-pressed={selectedIds.length > 0}
-            className={`k-interactive inline-flex items-center gap-1.5 h-8 px-2.5 rounded-xl text-[12px] font-medium cursor-pointer shrink-0 whitespace-nowrap ${
-              selectedIds.length > 0
-                ? 'bg-[color-mix(in_srgb,var(--k-accent)_16%,transparent)] text-[var(--k-accent)]'
-                : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)]'
-            }`}
+            className="k-sona-tab !h-8 !px-2.5 !text-[12.5px] shrink-0"
           >
-            <Checks size={15} weight={selectedIds.length > 0 ? 'bold' : 'regular'} className="shrink-0" />
-            <span className={selectedIds.length > 0 ? 'inline k-tabular' : 'hidden @[700px]:inline'}>
+            <Checks size={14} weight={selectedIds.length > 0 ? 'bold' : 'regular'} className={selectedIds.length > 0 ? 'text-[var(--k-accent)] shrink-0' : 'shrink-0'} />
+            <span className={selectedIds.length > 0 ? 'inline k-tabular' : 'hidden @[760px]:inline'}>
               {selectionLabel}
             </span>
           </button>

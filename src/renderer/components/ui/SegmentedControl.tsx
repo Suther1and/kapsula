@@ -7,6 +7,7 @@ export interface SegmentedOption<T extends string> {
   icon?: React.ReactNode;
   ariaLabel?: string;
   title?: string;
+  testId?: string;
 }
 
 interface SegmentedControlProps<T extends string> {
@@ -80,7 +81,7 @@ export function SegmentedControl<T extends string>({
     <div
       ref={listRef}
       role="tablist"
-      className={`relative ${fullWidth ? 'flex w-full' : 'inline-flex'} items-center k-segments bg-[var(--k-seg-track-bg)] gap-0.5 p-[3px] ${className}`}
+      className={`relative ${fullWidth ? 'flex w-full' : 'inline-flex'} items-center k-segments rounded-[11px] bg-[var(--k-seg-track-bg)] gap-0.5 p-[3px] ${className}`}
     >
       {thumb.ready ? (
         <span
@@ -90,10 +91,10 @@ export function SegmentedControl<T extends string>({
             transform: `translate3d(${thumb.left}px, 0, 0)`,
             width: `${thumb.width}px`,
             transition: thumb.animate
-              ? 'transform 170ms cubic-bezier(0.22, 1, 0.36, 1), width 170ms cubic-bezier(0.22, 1, 0.36, 1)'
+              ? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), width 220ms cubic-bezier(0.22, 1, 0.36, 1)'
               : 'none',
           }}
-          className="pointer-events-none absolute top-[3px] bottom-[3px] left-0 rounded-[9px] bg-[var(--k-seg-thumb-bg)] border border-[var(--k-seg-thumb-border)] shadow-[var(--k-seg-thumb-shadow)]"
+          className="pointer-events-none absolute top-[3px] bottom-[3px] left-0 rounded-[8px] bg-[var(--k-seg-thumb-bg)] shadow-[var(--k-seg-thumb-shadow)]"
         />
       ) : null}
       {options.map((opt) => {
@@ -109,25 +110,26 @@ export function SegmentedControl<T extends string>({
             type="button"
             role="tab"
             aria-selected={active}
+            data-testid={opt.testId}
             aria-label={opt.ariaLabel || (iconOnly ? opt.title || opt.value : undefined)}
             title={opt.title || opt.ariaLabel}
             onClick={() => onChange(opt.value)}
-            className={`group relative ${fullWidth ? 'flex-1' : ''} inline-flex items-center justify-center rounded-[9px] whitespace-nowrap cursor-pointer select-none transition-colors duration-[130ms] ease-[var(--k-ease-out)] ${
+            className={`group relative ${fullWidth ? 'flex-1' : ''} inline-flex items-center justify-center rounded-[8px] font-medium whitespace-nowrap cursor-pointer select-none transition-colors duration-[150ms] ease-[var(--k-ease-out)] ${
               size === 'xs'
                 ? iconOnly
                   ? 'h-[26px] w-[26px] text-[11.5px]'
-                  : 'h-[26px] px-1.5 text-[11.5px]'
+                  : 'h-[26px] px-2 text-[11.5px]'
                 : size === 'sm'
                   ? iconOnly
-                    ? 'h-7 w-7 text-[12px]'
-                    : 'h-7 px-2 text-[12px]'
+                    ? 'h-[28px] w-[28px] text-[12.5px]'
+                    : 'h-[28px] px-2.5 text-[12.5px]'
                   : iconOnly
                     ? 'h-8 w-8 text-[13px]'
                     : 'h-8 px-3 text-[13px]'
             } ${
               active
-                ? 'font-semibold text-[var(--k-ink-primary)]'
-                : 'font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
+                ? 'text-[var(--k-ink-primary)]'
+                : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
             }`}
           >
             <span

@@ -1,4 +1,4 @@
-import { QUICK_SONA } from '../../motion-primitives/sona';
+import { QUICK_SONA, SPRING_SONA } from '../../motion-primitives/sona';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import NumberFlow from '@number-flow/react';
@@ -162,18 +162,17 @@ export const SidebarSettingsButton: React.FC<{
         data-testid="open-settings-btn"
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
-        onClick={onClick}
-        className={`k-interactive flex items-center overflow-hidden ${
-          sidebarRail ? 'w-full px-[3px] justify-center h-8.5' : 'w-full px-[10px] h-9'
-        } rounded-[12px] text-[14px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)] cursor-pointer`}
+        onClick={(e) => {
+          if (e.detail > 0) e.currentTarget.blur();
+          onClick();
+        }}
+        className={`k-interactive k-focus-ring flex items-center overflow-hidden ${
+          sidebarRail ? 'w-8 h-8 justify-center rounded-[10px]' : 'h-8 px-2 rounded-[10px] min-w-0'
+        } text-[13px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)] cursor-pointer`}
       >
         <HoverIconProvider hovered={hovered}>
-          <span
-            className={`shrink-0 flex items-center justify-center ${
-              sidebarRail ? 'w-[30px] h-[30px]' : 'w-[22px] h-[22px]'
-            }`}
-          >
-            <LiveIcon icon={SettingsIcon} size={16} />
+          <span className="shrink-0 flex items-center justify-center w-5 h-5">
+            <LiveIcon icon={SettingsIcon} size={15} />
           </span>
           {!sidebarRail ? <span className="ml-1.5 truncate">{label}</span> : null}
         </HoverIconProvider>
@@ -435,6 +434,7 @@ export const HeaderAssistantButton: React.FC<{
 export interface SidebarNavButtonProps {
   active: boolean;
   compactRail?: boolean;
+  animatedPill?: boolean;
   icon: React.ReactNode;
   label: string;
   count: number;
@@ -451,6 +451,7 @@ export interface SidebarNavButtonProps {
 export const SidebarNavButton: React.FC<SidebarNavButtonProps> = ({
   active,
   compactRail = false,
+  animatedPill = false,
   icon,
   label,
   count,
@@ -464,6 +465,7 @@ export const SidebarNavButton: React.FC<SidebarNavButtonProps> = ({
   onDrop,
 }) => {
   const [hovered, setHovered] = useState(false);
+  const usePill = Boolean(active && animatedPill && !isDragging);
   return (
     <TooltipHint label={label} disabled={!compactRail || isDragging} side="right">
       <div
@@ -471,6 +473,7 @@ export const SidebarNavButton: React.FC<SidebarNavButtonProps> = ({
         tabIndex={0}
         data-testid={testId}
         aria-current={active ? 'page' : undefined}
+        data-pill-managed={usePill ? 'true' : undefined}
         data-dragging={isDragging ? 'true' : undefined}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
@@ -496,18 +499,26 @@ export const SidebarNavButton: React.FC<SidebarNavButtonProps> = ({
                 : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer'
         }`}
       >
+        {usePill ? (
+          <motion.span
+            layoutId="sidebar-nav-active-pill"
+            transition={SPRING_SONA}
+            aria-hidden="true"
+            className="k-nav-active-pill pointer-events-none absolute inset-0"
+          />
+        ) : null}
         <HoverIconProvider hovered={hovered && !isDragging}>
           <span
             className={`relative z-10 shrink-0 flex items-center justify-center k-nav-icon ${
-              compactRail ? 'w-[30px] h-[30px]' : 'w-[22px] h-[22px]'
+              compactRail ? 'w-[30px] h-[30px]' : 'w-[20px] h-[20px]'
             }`}
           >
             {icon}
           </span>
           <span
             title={label}
-            className={`relative z-10 flex-1 min-w-0 text-left truncate text-[14px] transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-              compactRail ? 'ml-0 opacity-0 pointer-events-none' : 'ml-1.5 opacity-100'
+            className={`relative z-10 flex-1 min-w-0 text-left truncate text-[13.5px] transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              compactRail ? 'ml-0 opacity-0 pointer-events-none' : 'ml-2 opacity-100'
             }`}
           >
             {label}

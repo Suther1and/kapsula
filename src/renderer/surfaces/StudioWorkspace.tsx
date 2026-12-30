@@ -1,4 +1,9 @@
-import { SPRING_SONA, QUICK_SONA, SLIDE_SONA } from '../components/motion-primitives/sona';
+import {
+  SPRING_SONA,
+  QUICK_SONA,
+  SLIDE_SONA,
+  SECTION_ENTER_TRANSITION,
+} from '../components/motion-primitives/sona';
 import React, {
   Suspense,
   lazy,
@@ -2908,12 +2913,54 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   const sceneKey = isInlineNotesMode ? `notes-${navPillScopeKey}`
     : isInlineTasksMode ? `tasks-${navPillScopeKey}` : navPillScopeKey;
 
+  const navOrderIndex = useMemo(() => {
+    if (nav.type === 'orbit') {
+      const idx = orbits.findIndex((o) => o.id === nav.orbitId);
+      return 20 + (idx >= 0 ? idx : 0);
+    }
+    if (nav.type === 'board') {
+      const idx = boards.findIndex((b) => b.id === nav.boardId);
+      return 60 + (idx >= 0 ? idx : 0);
+    }
+    if (nav.type === 'archive') return 90;
+    if (nav.type === 'trash') return 91;
+    const primaryIdx = visiblePrimaryNavSections.indexOf(nav.type);
+    return primaryIdx >= 0 ? primaryIdx : 0;
+  }, [nav, orbits, boards, visiblePrimaryNavSections]);
+
+  const prevSceneMetaRef = useRef<{ key: string; order: number; dir: number }>({
+    key: sceneKey,
+    order: navOrderIndex,
+    dir: 0,
+  });
+  if (prevSceneMetaRef.current.key !== sceneKey) {
+    const nextDir =
+      navOrderIndex === prevSceneMetaRef.current.order
+        ? 0
+        : navOrderIndex > prevSceneMetaRef.current.order
+          ? 1
+          : -1;
+    prevSceneMetaRef.current = { key: sceneKey, order: navOrderIndex, dir: nextDir };
+  }
+  const navDir = prevSceneMetaRef.current.dir;
+  const sceneScrollMapRef = useRef<Map<string, number>>(new Map());
+  const attachSceneMainRef = useCallback(
+    (el: HTMLElement | null) => {
+      if (!el) return;
+      const saved = sceneScrollMapRef.current.get(sceneKey) ?? 0;
+      if (saved > 0) {
+        el.scrollTop = saved;
+      }
+    },
+    [sceneKey]
+  );
+
   const renderPrimaryModeTabs = () => (
     <LayoutGroup id={`workspace-mode-${navPillScopeKey}`}>
       <div
         role="tablist"
         aria-label={t('workspace.filter.feed')}
-        className="inline-flex items-center gap-1 shrink-0"
+        className="inline-flex items-center gap-0.5 shrink-0"
       >
         {primaryModeTabs.map((tab) => {
           const isActive = activePrimaryMode === tab.id;
@@ -2923,38 +2970,26 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
               type="button"
               role="tab"
               aria-selected={isActive}
+              data-pill-managed={!prefersReduced && isActive ? 'true' : undefined}
               data-no-press-scale="true"
               data-testid={tab.testId}
               aria-label={tab.label}
               title={tab.label}
               onClick={tab.onClick}
-              className={`relative h-8 px-2.5 rounded-[10px] text-[13px] font-medium cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors duration-150 ${
-                isActive
-                  ? 'text-[var(--k-ink-primary)]'
-                  : 'text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)]'
-              }`}
+              className="k-sona-tab"
             >
-              {isActive ? (
+              {isActive && !prefersReduced ? (
                 <motion.span
                   layoutId={`workspace-mode-pill-${navPillScopeKey}`}
                   transition={SPRING_SONA}
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-[10px] k-raised-tab"
+                  className="k-nav-active-pill !rounded-[10px] pointer-events-none absolute inset-0"
                 />
               ) : null}
               <span className="relative z-10 inline-flex items-center gap-1.5">
-                <span className={isActive ? 'text-[var(--k-accent)]' : ''}>{tab.icon}</span>
                 <span>{tab.label}</span>
                 {tab.badge !== undefined ? (
-                  <span
-                    className={`k-tabular text-[11px] px-1.5 rounded-full ${
-                      isActive
-                        ? 'bg-[color-mix(in_srgb,var(--k-accent)_16%,transparent)] text-[var(--k-accent)]'
-                        : 'bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] text-[var(--k-ink-muted)]'
-                    }`}
-                  >
-                    {tab.badge}
-                  </span>
+                  <span className="k-sona-tab-count">{tab.badge}</span>
                 ) : null}
               </span>
             </button>
@@ -2965,23 +3000,20 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   );
 
   const renderQuickFilterChips = () => (
-    <div className="inline-flex flex-nowrap items-center gap-1.5">
+    <div className="inline-flex flex-nowrap items-center gap-0.5">
       {feedSecondaryFilterChips.map((chip) => (
         <button
           key={chip.id}
           type="button"
+          aria-pressed={chip.active}
           data-no-press-scale="true"
           data-testid={chip.testId}
           onClick={chip.onClick}
-          className={`k-interactive relative z-10 h-8 px-2.5 rounded-xl text-[12px] font-medium cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-            chip.active
-              ? 'bg-[color-mix(in_srgb,var(--k-accent)_16%,transparent)] text-[var(--k-accent)]'
-              : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)]'
-          }`}
+          className="k-sona-tab !text-[12.5px]"
         >
           <span>{chip.label}</span>
           {chip.badge !== undefined ? (
-            <span className="k-tabular opacity-75 text-[11px]">{chip.badge}</span>
+            <span className="k-sona-tab-count">{chip.badge}</span>
           ) : null}
         </button>
       ))}
@@ -3107,7 +3139,11 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       className="relative h-screen w-screen flex flex-row overflow-hidden bg-[var(--k-bg-canvas)] text-[var(--k-ink-primary)] select-none"
     >
       {glassEnabled ? <div aria-hidden="true" className="k-glass-mesh" /> : null}
-      <div aria-hidden="true" className="top-aurora" />
+      <div aria-hidden="true" className="top-aurora">
+        <span className="aurora-lobe a" />
+        <span className="aurora-lobe b" />
+        <span className="aurora-lobe c" />
+      </div>
       {/* Full-Height Animated Left Sidebar (Linear/Things split-shell: drag-resizable down to 64px Icon-Rail or full collapse) */}
       <WorkspaceSidebar
         sidebarRef={sidebarElRef}
@@ -3235,27 +3271,44 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
             aria-hidden={isNoteDocumentOpen || searchFocused}
             className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden"
           >
-            {/* Stationary Section Mode Switcher: Лента | Заметки | Задачи
-                Permanently anchored directly under WorkspaceHeader so tabs never teleport. */}
-            {showFeedToolbar ? (
-              <div
-                data-testid="workspace-mode-bar"
-                style={{ paddingLeft: 'var(--k-page-px)', paddingRight: 'var(--k-page-px)' }}
-                className="shrink-0 w-full pt-0.5 pb-2 flex items-center"
-              >
-                {renderPrimaryModeTabs()}
-              </div>
-            ) : null}
             <ContextMenuSurface
               entries={feedBackgroundMenuEntries}
               className="flex-1 min-w-0 min-h-0 relative overflow-hidden"
             >
+            <AnimatePresence initial={false} custom={navDir}>
             <motion.main
+              ref={attachSceneMainRef}
               key={sceneKey}
-              initial={{ opacity: prefersReduced ? 1 : 0.88, y: prefersReduced ? 0 : 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: prefersReduced ? 0.06 : 0.14, ease: [0.23, 1, 0.32, 1] }}
-              className={`h-full min-h-0 ${
+              custom={navDir}
+              initial={
+                prefersReduced
+                  ? { opacity: 0.92 }
+                  : { opacity: 0, y: navDir === 0 ? 6 : navDir * 14 }
+              }
+              animate={{
+                opacity: 1,
+                y: 0,
+                transition: prefersReduced
+                  ? { duration: 0.06 }
+                  : {
+                      y: SPRING_SONA,
+                      opacity: { duration: 0.19, delay: 0.025, ease: [0.23, 1, 0.32, 1] },
+                    },
+              }}
+              exit={
+                prefersReduced
+                  ? { opacity: 0, pointerEvents: 'none', transition: { duration: 0.04 } }
+                  : {
+                      opacity: 0,
+                      y: navDir === 0 ? -4 : navDir * -10,
+                      pointerEvents: 'none',
+                      transition: { duration: 0.08, ease: [0.32, 0, 0.67, 0] },
+                    }
+              }
+              onScroll={(e) => {
+                sceneScrollMapRef.current.set(sceneKey, e.currentTarget.scrollTop);
+              }}
+              className={`absolute inset-0 min-h-0 ${
                 isFullHeightCanvas
                   ? 'flex flex-col overflow-hidden pr-[6px]'
                   : isInlineTasksMode
@@ -3274,7 +3327,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
               </div>
             ) : nav.type === 'media' ? (
               <div
-                style={{ paddingLeft: 'var(--k-page-px)', paddingRight: 'var(--k-page-px)', paddingTop: 'var(--k-page-py)', paddingBottom: 'var(--k-page-py)' }}
+                style={{ paddingLeft: 'var(--k-page-px)', paddingRight: 'var(--k-page-px)', paddingTop: '10px', paddingBottom: 'var(--k-page-py)' }}
                 className="max-w-[1360px] mx-auto"
               >
                 <MediaHubView
@@ -3297,8 +3350,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
               </div>
             ) : nav.type === 'tasks' ? (
               <div
-                style={{ paddingLeft: 'var(--k-page-px)', paddingRight: 'var(--k-page-px)', paddingTop: 'var(--k-page-py)', paddingBottom: 'var(--k-page-py)' }}
-                className={`${tasksViewMode === 'board' ? 'max-w-[1520px]' : 'max-w-[1220px]'} mx-auto transition-[max-width] duration-180`}
+                style={{ paddingLeft: 'var(--k-page-px)', paddingRight: 'var(--k-page-px)', paddingTop: '10px', paddingBottom: 'var(--k-page-py)' }}
+                className={`${tasksViewMode === 'board' ? 'max-w-[1520px]' : 'max-w-[1260px]'} mx-auto transition-[max-width] duration-180`}
               >
                 <TasksHubView
                   tasks={tasks}
@@ -3345,8 +3398,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
               </div>
             ) : nav.type === 'calendar' ? (
               <div
-                style={{ paddingLeft: 'var(--k-page-px)', paddingRight: 'var(--k-page-px)', paddingTop: 'var(--k-page-py)', paddingBottom: 'var(--k-page-py)' }}
-                className="max-w-[1260px] mx-auto"
+                style={{ paddingLeft: 'var(--k-page-px)', paddingRight: 'var(--k-page-px)', paddingTop: '10px', paddingBottom: 'var(--k-page-py)' }}
+                className="max-w-[1280px] mx-auto"
               >
                 <CalendarHubView
                   tasks={tasks}
@@ -3372,6 +3425,13 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
               <div
                 className="h-full min-h-0 flex-1 flex flex-col overflow-hidden"
               >
+                <div
+                  data-testid="workspace-mode-bar"
+                  style={{ paddingLeft: 'var(--k-page-px)', paddingRight: 'var(--k-page-px)' }}
+                  className="shrink-0 w-full pt-2 pb-1 flex items-center"
+                >
+                  {renderPrimaryModeTabs()}
+                </div>
                 <div className="flex-1 min-h-0 flex overflow-hidden">
                   {renderNotesHubView({
                     viewKey:
@@ -3390,15 +3450,22 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
               <div
                 className="h-full min-h-0 flex-1 flex flex-col overflow-hidden"
               >
+                <div
+                  data-testid="workspace-mode-bar"
+                  style={{ paddingLeft: 'var(--k-page-px)', paddingRight: 'var(--k-page-px)' }}
+                  className="shrink-0 w-full pt-2 pb-1 flex items-center"
+                >
+                  {renderPrimaryModeTabs()}
+                </div>
                 <div className="flex-1 min-h-0 overflow-y-auto k-scroll-stable k-scroll-fade">
                   <div
                     style={{
                       paddingLeft: 'var(--k-page-px)',
                       paddingRight: 'var(--k-page-px)',
-                      paddingTop: '8px',
+                      paddingTop: '10px',
                       paddingBottom: 'var(--k-page-py)',
                     }}
-                    className={`${tasksViewMode === 'board' ? 'max-w-[1520px]' : 'max-w-[1220px]'} mx-auto transition-[max-width] duration-180`}
+                    className={`${tasksViewMode === 'board' ? 'max-w-[1520px]' : 'max-w-[1260px]'} mx-auto transition-[max-width] duration-180`}
                   >
                     <TasksHubView
                       tasks={tasks}
@@ -3458,10 +3525,10 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 style={{
                   paddingLeft: 'var(--k-page-px)',
                   paddingRight: 'var(--k-page-px)',
-                  paddingTop: showFeedToolbar ? '8px' : 'var(--k-page-py)',
+                  paddingTop: '10px',
                   paddingBottom: 'var(--k-page-py)',
                 }}
-                className="max-w-[1280px] mx-auto space-y-5 @container"
+                className="max-w-[1280px] mx-auto space-y-4 @container"
               >
                 {/* Streamlined Single-Row Secrets Header */}
                 {nav.type === 'secrets' ? (
@@ -3482,7 +3549,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                         type="button"
                         data-testid="unlock-vault-btn"
                         onClick={() => setUnlockOpen(true)}
-                        className="k-cta-primary h-9.5 px-5 text-[13px] font-semibold cursor-pointer"
+                        className="k-cta-primary h-9 px-4 text-[13.5px] font-semibold cursor-pointer"
                       >
                         {t('vault.openButton')}
                       </button>
@@ -3519,7 +3586,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                             <button
                               type="button"
                               data-testid="new-secret-btn"
-                              className="k-cta-primary h-10 px-5 text-[14px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                              className="k-cta-primary h-9 px-4 text-[13.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                             >
                               <Plus size={13} weight="bold" />
                               <span>{t('vault.addButton')}</span>
@@ -3621,9 +3688,10 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                   />
                 ) : null}
 
-                {/* Unified Single-Row Feed Controls — right-anchored controls stay locked in place across sections */}
+                {/* Unified Single-Row Feed Controls — mode switcher + quick filters + right-anchored view controls on one clean Sona line */}
                 {showFeedToolbar ? (
                   <FeedToolbar
+                    primaryModeTabs={renderPrimaryModeTabs()}
                     quickFilterChips={renderQuickFilterChips()}
                     selectableVisibleIds={selectableVisibleIds}
                     selectedIds={selectedIds}
@@ -3640,7 +3708,28 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                   />
                 ) : null}
 
-                <div>
+                <motion.div
+                  key={
+                    loading
+                      ? 'feed-loading'
+                      : effectiveLayoutMode === 'board' && showFeedToolbar
+                        ? 'feed-board'
+                        : visibleItems.length === 0
+                          ? 'feed-empty'
+                          : nav.type === 'trash'
+                            ? 'feed-trash'
+                            : nav.type === 'archive'
+                              ? 'feed-archive'
+                              : effectiveLayoutMode === 'list' && showFeedToolbar
+                                ? 'feed-list'
+                                : nav.type === 'secrets'
+                                  ? 'feed-secrets'
+                                  : 'feed-grid'
+                  }
+                  initial={prefersReduced ? { opacity: 0.94 } : { opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={prefersReduced ? { duration: 0.06 } : SECTION_ENTER_TRANSITION}
+                >
                 {loading ? (
                   <div key="feed-loading" className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
                     {[0, 1, 2, 3, 4, 5].map((i) => (
@@ -3713,7 +3802,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                         <button
                           type="button"
                           onClick={() => setFilterMuteMode('all')}
-                          className="k-interactive h-8.5 px-3.5 rounded-xl border border-[var(--k-border-strong)] bg-[var(--k-bg-surface-1)] text-[12.5px] font-medium cursor-pointer"
+                          className="k-btn-subtle h-9 px-3.5 text-[13px] font-medium cursor-pointer"
                         >
                           {t('workspace.filter.muteAll')}
                         </button>
@@ -3722,7 +3811,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                         <button
                           type="button"
                           onClick={() => setSearchQuery('')}
-                          className="k-interactive h-8.5 px-3.5 rounded-xl border border-[var(--k-border-strong)] bg-[var(--k-bg-surface-1)] text-[12.5px] font-medium cursor-pointer"
+                          className="k-btn-subtle h-9 px-3.5 text-[13px] font-medium cursor-pointer"
                         >
                           {t('workspace.resetSearch')}
                         </button>
@@ -3731,7 +3820,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                           <button
                             type="button"
                             onClick={handleOpenBlankDraft}
-                            className="k-cta-primary inline-flex items-center gap-1.5 h-10 px-5 text-[14px] font-semibold cursor-pointer"
+                            className="k-cta-primary inline-flex items-center gap-1.5 h-9 px-4 text-[13.5px] font-semibold cursor-pointer"
                           >
                             <NotePencil size={14} />
                             <span>{t('workspace.createNote')}</span>
@@ -3739,7 +3828,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                           <button
                             type="button"
                             onClick={() => void handleCaptureClipboardQuick()}
-                            className="k-interactive inline-flex items-center gap-1.5 h-8.5 px-3.5 rounded-xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] hover:border-[var(--k-border-strong)] text-[12.5px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
+                            className="k-btn-subtle h-9 px-3.5 text-[13px] font-medium cursor-pointer"
                           >
                             <ClipboardText size={14} />
                             <span>{t('workspace.pasteFromClipboardShort')}</span>
@@ -3752,7 +3841,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                   <div
                     key="feed-trash"
                     data-testid="trash-list-container"
-                    className="rounded-2xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] divide-y divide-[var(--k-border-hairline)] overflow-hidden shadow-[var(--k-shadow-card)]"
+                    className="flex flex-col gap-1"
                   >
                     {visibleItems.map((item) => {
                       const orbit = item.orbit ? orbitMap.get(item.orbit) : undefined;
@@ -3784,7 +3873,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                         >
                           <div
                             data-testid={`trash-row-${item.id}`}
-                            className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 px-4 py-3 hover:bg-[var(--k-bg-surface-2)]/55 transition-colors"
+                            className="k-list-row flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 px-3.5 py-2.5"
                           >
                             <div className="min-w-0 flex-1 space-y-0.5">
                               <div className="flex items-center gap-2 min-w-0">
@@ -3797,11 +3886,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                                   {item.title || t('common.noTitle')}
                                 </span>
                                 {orbit ? (
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--k-bg-surface-2)] text-[10.5px] text-[var(--k-ink-secondary)] shrink-0">
-                                    <span
-                                      className="w-1.5 h-1.5 rounded-full"
-                                      style={{ backgroundColor: orbit.color }}
-                                    />
+                                  <span className="inline-flex items-center gap-1 text-[11.5px] text-[var(--k-ink-muted)] shrink-0">
+                                    <SectionIcon name={orbit.icon} className="w-3 h-3 opacity-80" color={orbit.color} />
                                     <span>{orbit.name}</span>
                                   </span>
                                 ) : null}
@@ -3824,7 +3910,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                                 data-testid={`trash-restore-${item.id}`}
                                 disabled={trashActionBusy}
                                 onClick={() => void handleRestoreItem(item.id)}
-                                className="k-interactive inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] hover:border-[var(--k-border-strong)] text-[12px] font-medium text-[var(--k-ink-primary)] cursor-pointer disabled:opacity-50"
+                                className="k-btn-subtle h-8 px-3 text-[12px] font-medium text-[var(--k-ink-primary)] cursor-pointer disabled:opacity-50"
                               >
                                 <ArrowCounterClockwise className="w-3.5 h-3.5 text-[var(--k-accent)]" />
                                 <span>{t('common.restore')}</span>
@@ -3834,7 +3920,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                                 data-testid={`trash-purge-${item.id}`}
                                 disabled={trashActionBusy}
                                 onClick={() => setConfirmPurgeItem(item)}
-                                className="k-interactive inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[var(--k-danger)]/30 bg-[var(--k-danger-soft)] hover:bg-[var(--k-danger)] hover:text-white text-[12px] font-medium text-[var(--k-danger)] cursor-pointer disabled:opacity-50"
+                                className="k-interactive inline-flex items-center gap-1.5 h-8 px-3 rounded-[10px] bg-[var(--k-danger-soft)] hover:bg-[var(--k-danger)] hover:text-white text-[12px] font-medium text-[var(--k-danger)] cursor-pointer disabled:opacity-50"
                               >
                                 <Trash className="w-3.5 h-3.5" />
                                 <span>{t('common.deleteForever')}</span>
@@ -3849,7 +3935,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                   <div
                     key="feed-archive"
                     data-testid="archive-list-container"
-                    className="rounded-2xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] divide-y divide-[var(--k-border-hairline)] overflow-hidden shadow-[var(--k-shadow-card)]"
+                    className="flex flex-col gap-1"
                   >
                     {visibleItems.map((item) => {
                       const orbit = item.orbit ? orbitMap.get(item.orbit) : undefined;
@@ -3889,7 +3975,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                           <div
                             data-testid={`archive-row-${item.id}`}
                             onClick={() => handleOpenItem(item)}
-                            className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 px-4 py-3 hover:bg-[var(--k-bg-surface-2)]/55 transition-colors cursor-pointer"
+                            className="k-list-row flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 px-3.5 py-2.5 cursor-pointer"
                           >
                             <div className="min-w-0 flex-1 space-y-0.5">
                               <div className="flex items-center gap-2 min-w-0">
@@ -3898,11 +3984,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                                   {item.title || t('common.noTitle')}
                                 </span>
                                 {orbit ? (
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--k-bg-surface-2)] text-[10.5px] text-[var(--k-ink-secondary)] shrink-0">
-                                    <span
-                                      className="w-1.5 h-1.5 rounded-full"
-                                      style={{ backgroundColor: orbit.color }}
-                                    />
+                                  <span className="inline-flex items-center gap-1 text-[11.5px] text-[var(--k-ink-muted)] shrink-0">
+                                    <SectionIcon name={orbit.icon} className="w-3 h-3 opacity-80" color={orbit.color} />
                                     <span>{orbit.name}</span>
                                   </span>
                                 ) : null}
@@ -3922,7 +4005,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                                 type="button"
                                 data-testid={`archive-restore-${item.id}`}
                                 onClick={() => void handleUnarchiveItem(item.id)}
-                                className="k-interactive inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] hover:border-[var(--k-border-strong)] text-[12px] font-medium text-[var(--k-ink-primary)] cursor-pointer"
+                                className="k-btn-subtle h-8 px-3 text-[12px] font-medium text-[var(--k-ink-primary)] cursor-pointer"
                               >
                                 <ArrowCounterClockwise className="w-3.5 h-3.5 text-[var(--k-accent)]" />
                                 <span>{t('workspace.returnFromArchive')}</span>
@@ -3931,7 +4014,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                                 type="button"
                                 data-testid={`archive-trash-${item.id}`}
                                 onClick={() => void handleDeleteItem(item.id)}
-                                className="k-interactive inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-[var(--k-border-hairline)] hover:border-[var(--k-danger)]/35 hover:bg-[var(--k-danger-soft)] hover:text-[var(--k-danger)] text-[12px] text-[var(--k-ink-secondary)] cursor-pointer"
+                                className="k-btn-subtle h-8 px-2.5 text-[12px] hover:!bg-[var(--k-danger-soft)] hover:!text-[var(--k-danger)] cursor-pointer"
                               >
                                 <Trash className="w-3.5 h-3.5" />
                                 <span>{t('workspace.toTrashShort')}</span>
@@ -3947,7 +4030,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                     key="feed-list"
                     ref={feedListAnimRef}
                     data-testid="feed-list-container"
-                    className="rounded-2xl border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] divide-y divide-[var(--k-border-hairline)] overflow-hidden shadow-[var(--k-shadow-card)]"
+                    className="flex flex-col gap-0.5"
                   >
                     {renderedItems.map((item) => (
                       <div key={item.id}>
@@ -4062,10 +4145,11 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 {showFeedPaginationSentinel ? (
                   <div ref={setFeedSentinel} aria-hidden="true" className="h-4 w-full" />
                 ) : null}
-                </div>
+                </motion.div>
               </div>
             )}
             </motion.main>
+            </AnimatePresence>
             </ContextMenuSurface>
             {/* Anchor to the workspace, outside the masked scroller. */}
             <BulkActionDock

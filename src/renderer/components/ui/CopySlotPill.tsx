@@ -77,12 +77,12 @@ export const CopySlotPill: React.FC<CopySlotPillProps> = ({
     remaining > 0 ? `${resolvedCopiedLabel} ${remaining} ${t('common.secUnit')}` : resolvedCopiedLabel;
 
   const toneClasses = isCopied
-    ? 'bg-[var(--k-emerald-soft)] border-[var(--k-emerald)]/40 text-[var(--k-emerald)]'
+    ? 'bg-[var(--k-emerald-soft)] text-[var(--k-emerald)]'
     : tone === 'secret'
-      ? 'bg-white/[0.08] border-white/[0.14] text-[#f4f3ee] hover:bg-white/[0.14]'
+      ? 'bg-white/[0.08] text-[#f4f3ee] hover:bg-white/[0.14]'
       : tone === 'accent'
-        ? 'bg-[var(--k-accent-soft)] border-[var(--k-accent)]/30 text-[var(--k-accent)] hover:bg-[var(--k-accent)]/20'
-        : 'bg-[var(--k-bg-surface-2)] border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:border-[var(--k-border-strong)]';
+        ? 'bg-[var(--k-accent-soft)] text-[var(--k-accent)] hover:bg-[var(--k-accent)]/20'
+        : 'bg-[color-mix(in_srgb,var(--ink)_5.5%,transparent)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] hover:bg-[color-mix(in_srgb,var(--ink)_9.5%,transparent)]';
 
   const buttonEl = (
     <HoverIconProvider hovered={hovered}>

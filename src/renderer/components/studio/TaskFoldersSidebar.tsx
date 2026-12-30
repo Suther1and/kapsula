@@ -1,4 +1,4 @@
-import { SPRING_SONA } from '../motion-primitives/sona';
+import { QUICK_SONA, SPRING_SONA } from '../motion-primitives/sona';
 import React, { useState } from 'react';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import {
@@ -114,19 +114,19 @@ export const TaskFoldersSidebar: React.FC<TaskFoldersSidebarProps> = ({
       key: 'today',
       label: t('tasks.folders.smartToday'),
       count: smartCounts.today,
-      icon: <Sun weight="duotone" className="w-4 h-4 shrink-0 text-[var(--k-accent)]" />,
+      icon: <Sun weight="duotone" className="w-4 h-4 shrink-0" />,
     },
     {
       key: 'scheduled',
       label: t('tasks.folders.smartScheduled'),
       count: smartCounts.scheduled,
-      icon: <CalendarBlank weight="duotone" className="w-4 h-4 shrink-0 text-[var(--k-amber)]" />,
+      icon: <CalendarBlank weight="duotone" className="w-4 h-4 shrink-0" />,
     },
     {
       key: 'done',
       label: t('tasks.folders.smartDone'),
       count: smartCounts.done,
-      icon: <CheckCircle weight="duotone" className="w-4 h-4 shrink-0 text-[var(--k-emerald)]" />,
+      icon: <CheckCircle weight="duotone" className="w-4 h-4 shrink-0" />,
     },
   ];
 
@@ -346,12 +346,13 @@ export const TaskFoldersSidebar: React.FC<TaskFoldersSidebarProps> = ({
     </form>
   );
 
-  // Compact horizontal pill strip mode (narrow viewports or sidebar collapsed)
+  // Compact horizontal Sona tab strip mode (default clean layout — zero double sidebar)
   if (compact) {
     return (
+      <LayoutGroup id="task-folders-strip-group">
       <div
         data-testid="task-folders-strip"
-        className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar"
+        className="flex items-center gap-0.5 overflow-x-auto pb-0.5 k-scroll-hidden"
       >
         {smartItems.map((item) => {
           const active = activeKey === item.key;
@@ -362,29 +363,37 @@ export const TaskFoldersSidebar: React.FC<TaskFoldersSidebarProps> = ({
             <button
               key={item.key}
               type="button"
+              aria-pressed={active}
+              data-pill-managed={!prefersReduced && active && !isDropHot ? 'true' : undefined}
               data-testid={`task-folder-nav-${item.key}`}
               data-task-folder-drop-id={item.dropFolderId}
               onDragOver={item.dropFolderId ? (e) => handleNativeDragOver(e, item.dropFolderId!) : undefined}
               onDragLeave={() => setDragHoverId(null)}
               onDrop={item.dropFolderId ? (e) => handleNativeDrop(e, null) : undefined}
               onClick={() => onSelect(item.key)}
-              className={`k-interactive h-7.5 px-2.5 rounded-xl text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                isDropHot
-                  ? 'border-[var(--k-accent)] bg-[var(--k-accent-soft)] text-[var(--k-accent)] ring-1 ring-[var(--k-accent)]/40'
-                  : active
-                    ? 'k-well text-[var(--k-ink-primary)]'
-                    : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
+              className={`k-sona-tab ${
+                isDropHot ? '!bg-[var(--k-accent-soft)] !text-[var(--k-accent)] ring-1 ring-[var(--k-accent)]/40' : ''
               }`}
             >
-              {item.icon}
-              <span>{item.label}</span>
-              <span className="text-[11px] opacity-70 k-tabular">{item.count}</span>
+              {active && !isDropHot && !prefersReduced ? (
+                <motion.span
+                  layoutId="task-folder-strip-pill"
+                  transition={SPRING_SONA}
+                  aria-hidden="true"
+                  className="k-nav-active-pill !rounded-[10px] pointer-events-none absolute inset-0"
+                />
+              ) : null}
+              <span className="relative z-10 inline-flex items-center gap-1.5">
+                <span className={active ? 'text-[var(--k-accent)]' : 'opacity-75'}>{item.icon}</span>
+                <span>{item.label}</span>
+                {item.count > 0 ? <span className="k-sona-tab-count">{item.count}</span> : null}
+              </span>
             </button>
           );
         })}
 
         {folders.length > 0 ? (
-          <span className="w-px h-4 bg-[var(--k-border-hairline)] mx-0.5 shrink-0" />
+          <span aria-hidden="true" className="k-toolbar-sep" />
         ) : null}
 
         {folders.map((folder, idx) => {
@@ -396,23 +405,31 @@ export const TaskFoldersSidebar: React.FC<TaskFoldersSidebarProps> = ({
             <ContextMenuSurface key={folder.id} entries={buildFolderContextEntries(folder, idx)}>
               <button
                 type="button"
+                aria-pressed={active}
+                data-pill-managed={!prefersReduced && active && !isDropHot ? 'true' : undefined}
                 data-testid={`task-folder-item-${folder.id}`}
                 data-task-folder-drop-id={folder.id}
                 onDragOver={(e) => handleNativeDragOver(e, folder.id)}
                 onDragLeave={() => setDragHoverId(null)}
                 onDrop={(e) => handleNativeDrop(e, folder.id)}
                 onClick={() => onSelect(key)}
-                className={`k-interactive h-7.5 px-2.5 rounded-xl text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                  isDropHot
-                    ? 'border-[var(--k-accent)] bg-[var(--k-accent-soft)] text-[var(--k-accent)] ring-1 ring-[var(--k-accent)]/40'
-                    : active
-                      ? 'border-[var(--k-accent)]/45 bg-[var(--k-accent-soft)] text-[var(--k-ink-primary)]'
-                      : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
+                className={`k-sona-tab ${
+                  isDropHot ? '!bg-[var(--k-accent-soft)] !text-[var(--k-accent)] ring-1 ring-[var(--k-accent)]/40' : ''
                 }`}
               >
-                <TaskFolderIcon icon={folder.icon} color={folder.color} className="w-3.5 h-3.5 shrink-0" />
-                <span className="max-w-[140px] truncate">{folder.name}</span>
-                <span className="text-[11px] opacity-70 k-tabular">{count}</span>
+                {active && !isDropHot && !prefersReduced ? (
+                  <motion.span
+                    layoutId="task-folder-strip-pill"
+                    transition={SPRING_SONA}
+                    aria-hidden="true"
+                    className="k-nav-active-pill !rounded-[10px] pointer-events-none absolute inset-0"
+                  />
+                ) : null}
+                <span className="relative z-10 inline-flex items-center gap-1.5">
+                  <TaskFolderIcon icon={folder.icon} color={folder.color} className="w-3.5 h-3.5 shrink-0 opacity-85" />
+                  <span className="max-w-[140px] truncate">{folder.name}</span>
+                  {count > 0 ? <span className="k-sona-tab-count">{count}</span> : null}
+                </span>
               </button>
             </ContextMenuSurface>
           );
@@ -427,10 +444,11 @@ export const TaskFoldersSidebar: React.FC<TaskFoldersSidebarProps> = ({
             <button
               type="button"
               data-testid="task-folder-add-btn"
-              className="k-interactive h-7.5 px-2.5 rounded-xl border border-dashed border-[var(--k-border-strong)] bg-[var(--k-bg-surface-1)]/60 hover:bg-[var(--k-bg-surface-1)] text-[12px] font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+              title={t('tasks.folders.addBtn')}
+              aria-label={t('tasks.folders.addBtn')}
+              className="k-btn-subtle w-8 h-8 shrink-0 cursor-pointer ml-0.5"
             >
-              <Plus weight="bold" className="w-3 h-3 text-[var(--k-accent)]" />
-              <span>{t('tasks.folders.addBtn')}</span>
+              <Plus weight="bold" className="w-3.5 h-3.5 text-[var(--k-accent)]" />
             </button>
           }
         >
@@ -449,6 +467,7 @@ export const TaskFoldersSidebar: React.FC<TaskFoldersSidebarProps> = ({
           })}
         </PopoverSurface>
       </div>
+      </LayoutGroup>
     );
   }
 
@@ -487,7 +506,7 @@ export const TaskFoldersSidebar: React.FC<TaskFoldersSidebarProps> = ({
                 <motion.span
                   layoutId="task-folder-active-pill"
                   transition={SPRING_SONA}
-                  className="pointer-events-none absolute inset-0 rounded-xl k-well"
+                  className="pointer-events-none absolute inset-0 rounded-xl k-nav-active-pill"
                 />
               ) : null}
               <span className="relative z-10 flex items-center gap-2 min-w-0">
@@ -534,8 +553,8 @@ export const TaskFoldersSidebar: React.FC<TaskFoldersSidebarProps> = ({
               initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
-              transition={{ duration: 0.14 }}
-              className="rounded-xl border border-[var(--k-border-strong)] bg-[var(--k-bg-surface-1)] p-2.5 shadow-[var(--k-shadow-card)]"
+              transition={QUICK_SONA}
+              className="k-popover-card p-2.5"
             >
               {renderFolderForm({
                 title: t('tasks.folders.createTitle'),
@@ -559,8 +578,8 @@ export const TaskFoldersSidebar: React.FC<TaskFoldersSidebarProps> = ({
               initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
-              transition={{ duration: 0.14 }}
-              className="rounded-xl border border-[var(--k-border-strong)] bg-[var(--k-bg-surface-1)] p-2.5 shadow-[var(--k-shadow-card)]"
+              transition={QUICK_SONA}
+              className="k-popover-card p-2.5"
             >
               {renderFolderForm({
                 title: t('tasks.folders.editTitle'),

@@ -84,6 +84,7 @@ import { playTactileSound } from '../../lib/tactileSound';
 import { AnimatedCheckbox } from '../ui/AnimatedCheckbox';
 import { ContextMenuSurface, type ContextMenuEntry } from '../ui/ContextMenuSurface';
 import { PopoverSurface } from '../ui/PopoverSurface';
+import { SegmentedControl } from '../ui/SegmentedControl';
 import { SelectMenu } from '../ui/SelectMenu';
 import { TaskDetailSheet, type TaskMetaUpdatePatch } from './TaskDetailSheet';
 import { TaskExpandedCard } from './TaskExpandedCard';
@@ -363,6 +364,9 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
 
   // Filters (shared across List & Board modes)
   const [searchFilter, setSearchFilter] = useState('');
+  const [taskSearchExpanded, setTaskSearchExpanded] = useState(false);
+  const taskSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const quickTaskInputRef = useRef<HTMLInputElement | null>(null);
   const [priorityFilter, setPriorityFilter] = useState<'all' | TaskPriority>('all');
   const [orbitFilter, setOrbitFilter] = useState<string>('all');
   const [showDone, setShowDone] = useState(true);
@@ -394,9 +398,9 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
   const [activeFolderKey, setActiveFolderKey] = useState<ActiveTaskFolderKey>('all');
   const [foldersSidebarOpen, setFoldersSidebarOpen] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('kapsula.tasks.foldersSidebarOpen') !== '0';
+      return localStorage.getItem('kapsula.tasks.foldersSidebarOpen') === '1';
     } catch {
-      return true;
+      return false;
     }
   });
   const [quickFolderOverride, setQuickFolderOverride] = useState<string | null>(null);
@@ -2584,156 +2588,106 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
         ) : null}
 
         {/* Main Tasks Content Column */}
-        <div className="flex-1 min-w-0 flex flex-col gap-4">
-          {/* Compact Folder Strip (shown on narrower viewports or when desktop sidebar is collapsed) */}
-          <div className={foldersSidebarOpen ? '@[840px]:hidden' : 'block'}>
-            <TaskFoldersSidebar
-              compact
-              folders={visibleFolders}
-              activeKey={activeFolderKey}
-              onSelect={(nextKey) => {
-                setActiveFolderKey(nextKey);
-                if (nextKey === 'done') setListStatusFilter('done');
-                else if (listStatusFilter === 'done') setListStatusFilter('active');
-              }}
-              smartCounts={smartFolderCounts}
-              folderCounts={folderCounts}
-              scopedOrbitId={scopedOrbitId}
-              dropTargetFolderId={dragVisual?.active ? dragVisual.targetFolderId : null}
-              onCreateFolder={handleCreateFolder}
-              onUpdateFolder={handleUpdateFolder}
-              onReorderFolders={handleReorderFolders}
-              onDeleteFolder={handleDeleteFolder}
-              onDropTaskToFolder={handleDropTaskIdToFolder}
-            />
-          </div>
-
-          {/* Active Custom Folder Banner */}
-          {activeFolderObj ? (
-            <div
-              data-testid="active-task-folder-header"
-              className="flex items-center justify-between gap-2 px-1"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <span
-                  className="w-7 h-7 rounded-xl inline-flex items-center justify-center shrink-0 border border-[var(--k-border-hairline)]"
-                  style={{ backgroundColor: `${activeFolderObj.color}1E` }}
-                >
-                  <TaskFolderIcon
-                    icon={activeFolderObj.icon}
-                    color={activeFolderObj.color}
-                    className="w-4 h-4"
-                  />
-                </span>
-                <h2 className="text-[15px] font-semibold text-[var(--k-ink-primary)] truncate">
-                  {activeFolderObj.name}
-                </h2>
-                <span className="px-2 py-0.5 rounded-full bg-[var(--k-bg-surface-2)] text-[11px] text-[var(--k-ink-muted)] k-tabular">
-                  {folderCounts.get(activeFolderObj.id) ?? 0}
-                </span>
-              </div>
+        <div className="flex-1 min-w-0 flex flex-col gap-3">
+          {/* Unified Single-Row Tasks Command Bar: smart views + folders on left, view switch + expandable Sona search + filters on right */}
+          <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+            <div className={foldersSidebarOpen ? '@[840px]:hidden min-w-0 flex-1' : 'min-w-0 flex-1'}>
+              <TaskFoldersSidebar
+                compact
+                folders={visibleFolders}
+                activeKey={activeFolderKey}
+                onSelect={(nextKey) => {
+                  setActiveFolderKey(nextKey);
+                  if (nextKey === 'done') setListStatusFilter('done');
+                  else if (listStatusFilter === 'done') setListStatusFilter('active');
+                }}
+                smartCounts={smartFolderCounts}
+                folderCounts={folderCounts}
+                scopedOrbitId={scopedOrbitId}
+                dropTargetFolderId={dragVisual?.active ? dragVisual.targetFolderId : null}
+                onCreateFolder={handleCreateFolder}
+                onUpdateFolder={handleUpdateFolder}
+                onReorderFolders={handleReorderFolders}
+                onDeleteFolder={handleDeleteFolder}
+                onDropTaskToFolder={handleDropTaskIdToFolder}
+              />
             </div>
-          ) : null}
 
-      {/* One command line; secondary filters live together. */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        <div className="k-task-tools flex flex-wrap items-center gap-2 flex-1 min-w-0">
-          <button
-            type="button"
-            data-testid="tasks-toggle-folders-sidebar"
-            aria-pressed={foldersSidebarOpen}
-            title={t('tasks.folders.toggleSidebar')}
-            aria-label={t('tasks.folders.toggleSidebar')}
-            onClick={toggleFoldersSidebar}
-            className={`hidden @[840px]:inline-flex k-interactive items-center justify-center w-8 h-8 rounded-xl cursor-pointer shrink-0 ${
-              foldersSidebarOpen
-                ? 'bg-[var(--k-bg-surface-2)] text-[var(--k-ink-primary)]'
-                : 'border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
-            }`}
-          >
-            <SidebarSimple weight={foldersSidebarOpen ? 'duotone' : 'regular'} className="w-4 h-4" />
-          </button>
-
-          {/* Smooth layoutId pill for List | Board */}
-          <LayoutGroup id="tasks-view-mode">
-          <div
-            role="tablist"
-            aria-label={t('tasks.viewModeAria')}
-            className="inline-flex items-center gap-1 shrink-0"
-          >
-            {(
-              [
-                { value: 'list', label: t('tasks.view.list'), icon: <ListBullets className="w-3.5 h-3.5" /> },
-                { value: 'board', label: t('tasks.view.board'), icon: <Kanban className="w-3.5 h-3.5" /> },
-              ] as const
-            ).map((opt) => {
-              const active = viewMode === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setViewMode(opt.value)}
-                  className={`relative inline-flex items-center justify-center gap-1.5 h-8 px-2.5 rounded-xl text-[13px] whitespace-nowrap cursor-pointer select-none transition-[color,transform] duration-[140ms] ease-[var(--k-ease-out)] ${
-                    active
-                      ? 'font-semibold text-[var(--k-ink-primary)]'
-                      : 'font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] active:scale-[0.97]'
-                  }`}
-                >
-                  {active ? (
-                    <motion.span
-                      layoutId="tasks-view-mode-pill"
-                      transition={SPRING_SONA}
-                      className="pointer-events-none absolute inset-0 rounded-xl k-raised-tab"
-                    />
-                  ) : null}
-                  <span className={`relative z-10 shrink-0 ${active ? 'text-[var(--k-accent)]' : ''}`}>{opt.icon}</span>
-                  <span className="relative z-10">{opt.label}</span>
-                </button>
-              );
-            })}
-          </div>
-          </LayoutGroup>
-
-          <div className="k-well flex items-center gap-2 h-9 px-3 rounded-full flex-1 min-w-[140px]">
-            <MagnifyingGlass className="w-3.5 h-3.5 text-[var(--k-ink-muted)] shrink-0" />
-            <input
-              type="text"
-              data-testid="tasks-search-input"
-              value={searchFilter}
-              onChange={(e) => setSearchFilter(e.target.value)}
-              placeholder={t('tasks.searchPlaceholder')}
-              className="flex-1 min-w-0 bg-transparent border-none outline-none text-[12px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)]"
-            />
-            {searchFilter ? (
+            <div className="k-task-tools flex flex-wrap items-center gap-1.5 shrink-0 ml-auto">
               <button
                 type="button"
-                onClick={() => setSearchFilter('')}
-                className="text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] cursor-pointer"
-                aria-label={t('common.clearSearch')}
+                data-testid="tasks-toggle-folders-sidebar"
+                aria-pressed={foldersSidebarOpen}
+                title={t('tasks.folders.toggleSidebar')}
+                aria-label={t('tasks.folders.toggleSidebar')}
+                onClick={toggleFoldersSidebar}
+                className="hidden @[840px]:inline-flex k-btn-subtle w-8 h-8 cursor-pointer shrink-0"
               >
-                <X weight="bold" className="w-3 h-3" />
+                <SidebarSimple weight={foldersSidebarOpen ? 'duotone' : 'regular'} className="w-4 h-4" />
               </button>
-            ) : null}
-          </div>
 
-          {viewMode === 'list' ? (
-            <>
-              {showDone ? (
-                <SelectMenu size="sm"
-                  value={listStatusFilter}
-                  onChange={(value) => setListStatusFilter(value as typeof listStatusFilter)}
-                  options={[
-                    { value: 'active', label: t('tasks.list.tabActive', { count: activeFilteredTasks.length }) },
-                    { value: 'today', label: t('tasks.focus.today', { count: todayFilteredTasks.length }) },
-                    { value: 'upcoming', label: t('tasks.focus.upcoming', { count: upcomingFilteredTasks.length }) },
-                    { value: 'done', label: t('tasks.list.tabDone', { count: doneFilteredTasks.length }) },
-                    { value: 'all', label: t('common.all') },
-                  ]}
+              {/* Expandable Sona Find lens — never duplicates Global Search until clicked */}
+              <motion.div
+                initial={false}
+                animate={{ width: taskSearchExpanded || searchFilter ? 188 : 32 }}
+                transition={prefersReduced ? { duration: 0.06 } : SLIDE_SONA}
+                className={`relative h-8 flex items-center rounded-[10px] overflow-hidden shrink-0 transition-colors duration-150 ${
+                  taskSearchExpanded || searchFilter
+                    ? 'k-well px-2.5 gap-1.5'
+                    : 'k-btn-subtle justify-center'
+                }`}
+              >
+                <button
+                  type="button"
+                  aria-label={t('tasks.searchPlaceholder')}
+                  title={t('tasks.searchPlaceholder')}
+                  onClick={() => {
+                    setTaskSearchExpanded(true);
+                    window.setTimeout(() => taskSearchInputRef.current?.focus(), 60);
+                  }}
+                  className="inline-flex items-center justify-center shrink-0 text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer"
+                >
+                  <MagnifyingGlass className="w-3.5 h-3.5 shrink-0" />
+                </button>
+                <input
+                  ref={taskSearchInputRef}
+                  type="text"
+                  data-testid="tasks-search-input"
+                  value={searchFilter}
+                  onFocus={() => setTaskSearchExpanded(true)}
+                  onBlur={() => {
+                    if (!searchFilter.trim()) setTaskSearchExpanded(false);
+                  }}
+                  onChange={(e) => setSearchFilter(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      e.stopPropagation();
+                      setSearchFilter('');
+                      setTaskSearchExpanded(false);
+                      e.currentTarget.blur();
+                    }
+                  }}
+                  placeholder={t('tasks.searchPlaceholder')}
+                  className={`flex-1 min-w-0 bg-transparent border-none outline-none text-[12px] text-[var(--k-ink-primary)] placeholder:text-[var(--k-ink-muted)] ${
+                    taskSearchExpanded || searchFilter ? 'opacity-100' : 'opacity-0 w-0 pointer-events-none'
+                  }`}
                 />
-              ) : null}
-              {listStatusFilter !== 'done' ? (
+                {searchFilter ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchFilter('');
+                      taskSearchInputRef.current?.focus();
+                    }}
+                    className="text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] cursor-pointer shrink-0"
+                    aria-label={t('common.clearSearch')}
+                  >
+                    <X weight="bold" className="w-3 h-3" />
+                  </button>
+                ) : null}
+              </motion.div>
+
+              {viewMode === 'list' && listStatusFilter !== 'done' ? (
                 <SelectMenu size="sm"
                   value={groupBy}
                   onChange={(value) => setGroupBy(value as GroupMode)}
@@ -2744,49 +2698,41 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
                   ]}
                 />
               ) : null}
-            </>
-          ) : (
-            <span className="text-[12px] text-[var(--k-ink-muted)] k-tabular">
-              {t('tasks.openCountLabel')} <NumberFlow value={activeFilteredTasks.length} />
-            </span>
-          )}
-          {viewMode === 'board' ? (
-            <button
-              type="button"
-              data-testid="tasks-toggle-col-icons"
-              aria-pressed={showColumnIcons}
-              title={showColumnIcons ? t('tasks.hideColIcons') : t('tasks.showColIcons')}
-              onClick={toggleShowColumnIcons}
-              className={`k-interactive inline-flex items-center gap-1.5 h-8 px-2 rounded-xl border text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer ${
-                showColumnIcons
-                  ? 'border-[var(--k-accent)]/30 bg-[var(--k-accent-soft)]/70 text-[var(--k-accent)]'
-                  : 'border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
-              }`}
-            >
-              <Shapes weight={showColumnIcons ? 'duotone' : 'regular'} className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden @[720px]:inline">{t('tasks.iconsShort')}</span>
-            </button>
-          ) : null}
-          <PopoverSurface
-            align="end"
-            widthClass="w-[336px] max-w-[calc(100vw-24px)] max-h-[70vh] overflow-y-auto"
-            trigger={
-              <motion.button
-                type="button"
-                data-testid="tasks-filters"
-                data-no-press-scale="true"
-                whileTap={TAP_SONA}
-                transition={SPRING_SONA}
-                className={`k-interactive flex items-center h-8 px-2 gap-1.5 rounded-xl text-[12px] cursor-pointer ${
-                  filterCount ? 'text-[var(--k-accent)] bg-[var(--k-accent-soft)]' : 'text-[var(--k-ink-secondary)] hover:bg-[var(--k-bg-surface-2)]'
-                }`}
+
+              {viewMode === 'board' ? (
+                <button
+                  type="button"
+                  data-testid="tasks-toggle-col-icons"
+                  aria-pressed={showColumnIcons}
+                  title={showColumnIcons ? t('tasks.hideColIcons') : t('tasks.showColIcons')}
+                  onClick={toggleShowColumnIcons}
+                  className="k-sona-tab !h-8 !px-2.5 !text-[12.5px] shrink-0"
+                >
+                  <Shapes weight={showColumnIcons ? 'duotone' : 'regular'} className={`w-3.5 h-3.5 shrink-0 ${showColumnIcons ? 'text-[var(--k-accent)]' : ''}`} />
+                  <span className="hidden @[720px]:inline">{t('tasks.iconsShort')}</span>
+                </button>
+              ) : null}
+
+              <PopoverSurface
+                align="end"
+                widthClass="w-[336px] max-w-[calc(100vw-24px)] max-h-[70vh] overflow-y-auto"
+                trigger={
+                  <motion.button
+                    type="button"
+                    data-testid="tasks-filters"
+                    data-no-press-scale="true"
+                    whileTap={TAP_SONA}
+                    transition={SPRING_SONA}
+                    className={`k-sona-tab !h-8 !px-2.5 !text-[12.5px] shrink-0 ${
+                      filterCount ? '!text-[var(--k-accent)]' : ''
+                    }`}
+                  >
+                    <SlidersHorizontal size={14} />
+                    <span>{t('tasks.filters')}</span>
+                    {filterCount ? <span className="k-sona-tab-count">{filterCount}</span> : null}
+                  </motion.button>
+                }
               >
-                <SlidersHorizontal size={16} />
-                {t('tasks.filters')}
-                {filterCount ? <span className="k-tabular">{filterCount}</span> : null}
-              </motion.button>
-            }
-          >
             <div className="flex flex-wrap gap-2">
               <SelectMenu
                 size="sm"
@@ -2827,20 +2773,28 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
               <button
                 type="button"
                 data-testid="tasks-toggle-done-visibility"
+                aria-pressed={!showDone}
                 onClick={() => setShowDone((v) => !v)}
-                className={`k-interactive inline-flex items-center gap-1.5 h-8 px-2 rounded-xl border text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer ${
-                  showDone
-                    ? 'border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-1)] text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
-                    : 'border-[var(--k-accent)]/35 bg-[var(--k-accent-soft)] text-[var(--k-accent)]'
-                }`}
+                className="k-sona-tab !h-8 !px-2.5 !text-[12px] shrink-0"
               >
-                {showDone ? <Eye className="w-3.5 h-3.5 shrink-0" /> : <EyeSlash className="w-3.5 h-3.5 shrink-0" />}
+                {showDone ? <Eye className="w-3.5 h-3.5 shrink-0" /> : <EyeSlash className="w-3.5 h-3.5 shrink-0 text-[var(--k-accent)]" />}
                 <span>{showDone ? t('tasks.hideDone') : t('tasks.showDone')}</span>
               </button>
 
               {!hasLabelFilters ? labelControls : null}
             </div>
           </PopoverSurface>
+
+          {/* Unified Sona SegmentedControl for List | Board — anchored at right edge like Feed */}
+          <SegmentedControl<TasksViewMode>
+            size="sm"
+            value={viewMode}
+            onChange={setViewMode}
+            options={[
+              { value: 'list', label: t('tasks.view.list'), icon: <ListBullets className="w-3.5 h-3.5" /> },
+              { value: 'board', label: t('tasks.view.board'), icon: <Kanban className="w-3.5 h-3.5" /> },
+            ]}
+          />
         </div>
       </div>
 
@@ -3393,11 +3347,12 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
           {/* Keep metadata available without dedicating a second permanent toolbar. */}
           <form
             onSubmit={handleCreateTopTask}
-            className="k-composer pl-4 pr-2.5 py-2.5"
+            className="k-composer pl-3.5 pr-2.5 py-2"
           >
             <div className="flex items-center gap-2 min-w-0">
               <Plus weight="bold" className="w-4 h-4 text-[var(--k-accent)] shrink-0" />
               <input
+                ref={quickTaskInputRef}
                 type="text"
                 data-testid="quick-task-input"
                 value={newTaskText}
@@ -3422,8 +3377,14 @@ export const TasksHubView: React.FC<TasksHubViewProps> = ({
               ) : null}
               <button
                 type="submit"
-                disabled={creating || !newTaskText.trim()}
-                className="k-cta-primary h-10 px-5 text-[14px] font-semibold cursor-pointer shrink-0"
+                disabled={creating}
+                onClick={(e) => {
+                  if (!newTaskText.trim()) {
+                    e.preventDefault();
+                    quickTaskInputRef.current?.focus();
+                  }
+                }}
+                className="k-cta-primary h-8 px-3.5 text-[13px] font-semibold cursor-pointer shrink-0"
               >
                 {t('common.add')}
               </button>

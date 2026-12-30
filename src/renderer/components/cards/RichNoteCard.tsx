@@ -15,6 +15,23 @@ interface RichNoteCardProps {
 
 const TASK_RE = /^\s*[-*•]\s+(?:\\\[|\[)([ xX])(?:\\\]|\])\s+(.+)$/;
 
+function normalizeTaskCompare(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/[\u2026]+$/g, '')
+    .replace(/\.{2,}$/g, '')
+    .replace(/[,:;\-—\s]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function isTaskTitleRedundant(title: string, taskText: string): boolean {
+  const normTitle = normalizeTaskCompare(title);
+  const normTask = normalizeTaskCompare(taskText);
+  if (!normTitle || !normTask) return false;
+  return normTitle === normTask || normTask.startsWith(normTitle) || normTitle.startsWith(normTask);
+}
+
 function cleanInlineTaskLabel(raw: string): string {
   return raw
     .replace(/!\[[^\]]*\]\([^)]+\)/g, '')
@@ -136,12 +153,17 @@ export const RichNoteCard: React.FC<RichNoteCardProps> = React.memo(({
     (item.body || '').trim().length <= 140 &&
     !(item.body || '').includes('\n');
 
+  const hideRedundantTaskTitle =
+    tasks.length === 1 &&
+    Boolean(tasks[0]?.text) &&
+    isTaskTitleRedundant(cleanTitle, tasks[0]!.text);
+
   return (
-    <div className="flex flex-col gap-2">
-      {tasks.length !== 1 || tasks[0]?.text !== cleanTitle ? (
+    <div className="flex flex-col gap-1.5">
+      {!hideRedundantTaskTitle ? (
         <div className="min-w-0">
           <h3
-            className={`m-0 text-[17px] font-bold tracking-[-0.025em] text-[var(--k-ink-primary)] leading-snug ${
+            className={`m-0 text-[15.5px] font-semibold tracking-[-0.02em] text-[var(--k-ink-primary)] leading-[1.36] ${
               isCompactShortThought ? 'line-clamp-3' : 'line-clamp-2'
             }`}
           >
@@ -151,7 +173,7 @@ export const RichNoteCard: React.FC<RichNoteCardProps> = React.memo(({
       ) : null}
 
       {inlineThumbUrl ? (
-        <div className="relative rounded-xl overflow-hidden bg-[var(--k-bg-surface-2)]">
+        <div className="relative rounded-xl overflow-hidden bg-[var(--k-bg-surface-2)] mt-0.5">
           <img
             src={inlineThumbUrl}
             alt=""
@@ -169,24 +191,24 @@ export const RichNoteCard: React.FC<RichNoteCardProps> = React.memo(({
       ) : null}
 
       {cleanPreview ? (
-        <p className="m-0 text-[14px] text-[var(--k-ink-secondary)] leading-relaxed line-clamp-4">
+        <p className="m-0 text-[13.5px] text-[var(--k-ink-secondary)] leading-[1.52] line-clamp-4">
           {cleanPreview}
         </p>
       ) : null}
 
       {tasks.length > 0 ? (
-        <div className="flex flex-col gap-1.5 pt-1">
+        <div className={`flex flex-col gap-1.5 ${hideRedundantTaskTitle ? '' : 'pt-0.5'}`}>
           {tasks.slice(0, 4).map((t) => (
             <div
               key={t.taskIndex}
               data-testid={`card-task-row-${item.id}-${t.taskIndex}`}
-              className="flex items-start gap-2.5 text-left text-[14px] font-medium"
+              className="flex items-start gap-2.5 text-left text-[13.5px] font-medium"
             >
               <span
                 onClick={(e) => e.stopPropagation()}
                 onMouseDown={(e) => e.stopPropagation()}
                 onPointerDown={(e) => e.stopPropagation()}
-                className="w-5 h-5 -ml-0.5 -mt-0.5 inline-flex items-center justify-center shrink-0"
+                className="w-5 h-5 -ml-0.5 mt-[1px] inline-flex items-center justify-center shrink-0"
               >
                 <AnimatedCheckbox
                   size="sm"
@@ -198,7 +220,7 @@ export const RichNoteCard: React.FC<RichNoteCardProps> = React.memo(({
               </span>
               <span
                 data-testid={`card-task-text-${item.id}-${t.taskIndex}`}
-                className={`leading-snug line-clamp-2 transition-colors duration-150 ${
+                className={`leading-[1.42] line-clamp-3 transition-colors duration-150 ${
                   t.done
                     ? 'line-through text-[var(--k-ink-muted)]'
                     : 'text-[var(--k-ink-primary)]'

@@ -113,7 +113,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
           ) : nav.type === 'board' ? (
             <span className="text-[13px] text-[var(--k-ink-muted)] shrink-0">{t('nav.boardsBreadcrumb')}</span>
           ) : null}
-          <span className="k-display font-extrabold text-[clamp(24px,3.1cqw,36px)] leading-tight tracking-[-0.045em] text-[var(--k-ink-primary)] truncate">
+          <span className="k-display font-bold text-[clamp(22px,2.4cqw,30px)] leading-tight tracking-[-0.032em] text-[var(--k-ink-primary)] truncate">
             {activeNavTitle}
           </span>
         </div>

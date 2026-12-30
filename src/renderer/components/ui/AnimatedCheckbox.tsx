@@ -22,7 +22,7 @@ export const AnimatedCheckbox: React.FC<AnimatedCheckboxProps> = ({
   className = '',
   'data-testid': testId,
 }) => {
-  const boxSize = size === 'sm' ? 'w-4 h-4 rounded-[4.5px]' : 'w-[18px] h-[18px] rounded-[7px]';
+  const boxSize = size === 'sm' ? 'w-4 h-4 rounded-[4.5px]' : 'w-[18px] h-[18px] rounded-[5px]';
 
   return (
     <button

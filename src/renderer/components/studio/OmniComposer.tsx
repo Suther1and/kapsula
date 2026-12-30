@@ -573,7 +573,7 @@ export const OmniComposer: React.FC<OmniComposerProps> = ({
         }
       }}
       data-engaged={focused || dragHover}
-      className="k-composer relative pl-4 pr-3 py-3"
+      className="k-composer relative pl-3.5 pr-2.5 py-2"
     >
       <AnimatePresence>
         {(focused || beautifying || dragHover) && !prefersReduced ? (
@@ -714,9 +714,9 @@ export const OmniComposer: React.FC<OmniComposerProps> = ({
                       : t('composer.openBlankWin')
                   }
                   onClick={onOpenBlankDraft}
-                  className="k-cta-primary inline-flex items-center gap-1.5 h-9 -my-0.5 px-3.5 text-[13.5px] font-semibold cursor-pointer ml-1 shrink-0 whitespace-nowrap"
+                  className="k-cta-primary inline-flex items-center gap-1.5 h-8 px-3.5 text-[13px] font-semibold cursor-pointer ml-1 shrink-0 whitespace-nowrap"
                 >
-                  <NotePencil size={15} weight="bold" />
+                  <NotePencil size={14} weight="bold" />
                   <span>{t('dna.note')}</span>
                 </button>
               ) : null}

@@ -1914,12 +1914,11 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
             size="sm"
             value={mode}
             onChange={switchCalendarMode}
-            className="h-9"
             options={[
-              { value: 'month', label: t('cal.view.month'), icon: <CalendarBlank className="w-3.5 h-3.5" /> },
+              { value: 'month', label: t('cal.view.month') },
               { value: 'week', label: t('cal.view.week') },
               { value: 'day', label: t('cal.view.day') },
-              { value: 'agenda', label: t('cal.view.agenda'), icon: <ListBullets className="w-3.5 h-3.5" /> },
+              { value: 'agenda', label: t('cal.view.agenda') },
             ]}
           />
 
@@ -2029,7 +2028,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
             whileTap={TAP_SONA}
             transition={SPRING_SONA}
             onClick={() => openCreateSheetForDay(selectedDay)}
-            className="k-cta-primary inline-flex items-center gap-1.5 h-9 px-4 text-[13px] font-semibold cursor-pointer"
+            className="k-cta-primary inline-flex items-center gap-1.5 h-9 px-4 text-[13.5px] font-semibold cursor-pointer"
           >
             <Plus weight="bold" className="w-3.5 h-3.5" />
             <span>{t('cal.kind.event')}</span>
@@ -2115,7 +2114,7 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
                             isDragOver
                               ? 'bg-[var(--k-accent-soft)] ring-2 ring-inset ring-[var(--k-accent)]'
                               : isSelected
-                                ? 'bg-[color-mix(in_srgb,var(--well)_72%,transparent)] shadow-[inset_0_2px_8px_rgb(0_0_0_/_18%)]'
+                                ? 'bg-[color-mix(in_srgb,var(--k-accent)_10%,var(--k-bg-surface-2))] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--k-accent)_32%,transparent)]'
                                 : isWeekend
                                   ? 'bg-[color-mix(in_srgb,var(--well)_24%,transparent)] hover:bg-[color-mix(in_srgb,var(--ink)_4%,transparent)]'
                                   : 'hover:bg-[color-mix(in_srgb,var(--ink)_4%,transparent)]'
@@ -3022,42 +3021,20 @@ export const CalendarHubView: React.FC<CalendarHubViewProps> = ({
         >
           {allUnscheduledTasks.length > 0 ? (
             <div className="px-3.5 pt-3.5 pb-1">
-              <div
-                role="tablist"
-                className="k-well grid grid-cols-2 gap-0.5 p-1 rounded-[12px]"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={inspectorTab === 'day'}
-                  data-testid="calendar-inspector-tab-day"
-                  onClick={() => setInspectorTab('day')}
-                  className={`k-interactive h-7 px-2 rounded-[9px] text-[12px] font-medium inline-flex items-center justify-center cursor-pointer ${
-                    inspectorTab === 'day'
-                      ? 'k-raised-tab text-[var(--k-ink-primary)]'
-                      : 'text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)]'
-                  }`}
-                >
-                  {t('cal.view.day')}
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={inspectorTab === 'unscheduled'}
-                  data-testid="calendar-inspector-tab-unscheduled"
-                  onClick={() => setInspectorTab('unscheduled')}
-                  className={`k-interactive h-7 px-2 rounded-[9px] text-[12px] font-medium inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
-                    inspectorTab === 'unscheduled'
-                      ? 'k-raised-tab text-[var(--k-ink-primary)]'
-                      : 'text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)]'
-                  }`}
-                >
-                  <span>{t('tasks.group.nodate')}</span>
-                  <span className="k-tabular text-[10.5px] text-[var(--k-ink-muted)]">
-                    {allUnscheduledTasks.length}
-                  </span>
-                </button>
-              </div>
+              <SegmentedControl<'day' | 'unscheduled'>
+                size="sm"
+                fullWidth
+                value={inspectorTab}
+                onChange={setInspectorTab}
+                options={[
+                  { value: 'day', label: t('cal.view.day'), testId: 'calendar-inspector-tab-day' },
+                  {
+                    value: 'unscheduled',
+                    label: `${t('tasks.group.nodate')} (${allUnscheduledTasks.length})`,
+                    testId: 'calendar-inspector-tab-unscheduled',
+                  },
+                ]}
+              />
             </div>
           ) : null}
 

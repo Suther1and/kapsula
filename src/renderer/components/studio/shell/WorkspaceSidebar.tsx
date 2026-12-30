@@ -1,6 +1,6 @@
-import { SLIDE_SONA } from '../../motion-primitives/sona';
+import { SLIDE_SONA, SPRING_SONA } from '../../motion-primitives/sona';
 import React from 'react';
-import { motion } from 'motion/react';
+import { LayoutGroup, motion } from 'motion/react';
 import NumberFlow from '@number-flow/react';
 import { toast } from 'sonner';
 import {
@@ -175,6 +175,8 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
   onToggleTheme,
 }) => {
   const { t } = useI18n();
+  const canAnimateNavPill =
+    sidebarOpen && !sidebarDragging && !sidebarRailSnapping && !prefersReduced;
 
   return (
     <motion.aside
@@ -187,8 +189,8 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
       initial={false}
       animate={
         sidebarOpen
-          ? { width: sidebarRail ? 54 : sidebarWidth - 10, marginLeft: 10, opacity: 1 }
-          : { width: 0, marginLeft: 0, opacity: 0 }
+          ? { width: sidebarRail ? 58 : sidebarWidth, opacity: 1 }
+          : { width: 0, opacity: 0 }
       }
       transition={
         sidebarDragging && !sidebarRailSnapping
@@ -198,20 +200,21 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
             : SLIDE_SONA
       }
       style={{ pointerEvents: sidebarOpen ? 'auto' : 'none' }}
-      className="k-sidebar relative z-[2] shrink-0 my-[10px] overflow-hidden flex flex-col"
+      className="k-sidebar relative z-[2] shrink-0 h-full overflow-hidden flex flex-col"
     >
+      <LayoutGroup id="sidebar-nav-group">
       <div
         className="absolute inset-y-0 right-0 flex flex-col"
-        style={{ width: sidebarRail ? 54 : sidebarWidth - 10 }}
+        style={{ width: sidebarRail ? 58 : sidebarWidth }}
       >
         {/* Sidebar Integrated Top Brand Bar (draggable; reserves macOS traffic-light safe zone) */}
         <div
-          className={`h-[60px] shrink-0 flex items-center justify-between k-drag-region overflow-hidden ${
+          className={`h-[68px] shrink-0 flex items-center justify-between k-drag-region overflow-hidden ${
             sidebarRail
-              ? 'px-[7px]'
+              ? 'px-[9px]'
               : showTrafficLights
-                ? 'pl-[72px] pr-2'
-                : 'px-[12px]'
+                ? 'pl-[74px] pr-2.5'
+                : 'px-[14px]'
           }`}
         >
           <button
@@ -360,6 +363,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                       <SidebarNavButton
                         active={active}
                         compactRail={sidebarRail}
+                        animatedPill={canAnimateNavPill && !primaryNavSortable.isAnyDragging}
                         icon={navMeta.icon}
                         label={navMeta.label}
                         count={navMeta.count}
@@ -402,7 +406,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
           </div>
 
           {/* Independently scrollable user Sections + Visual Boards */}
-          <div className="flex-1 min-h-0 overflow-y-auto k-scroll-hidden k-scroll-fade space-y-4">
+          <div className="flex-1 min-h-0 overflow-y-auto k-scroll-hidden k-scroll-fade pb-4 space-y-4">
             {/* Sections (Orbits) */}
             <div className="space-y-1">
               <div className="relative">
@@ -518,6 +522,11 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                             <div
                               data-testid={`sidebar-orbit-${orbit.id}`}
                               aria-current={active ? 'page' : undefined}
+                              data-pill-managed={
+                                active && canAnimateNavPill && !isDraggingOrbit && !orbitSortable.isAnyDragging
+                                  ? 'true'
+                                  : undefined
+                              }
                               data-dragging={isDraggingOrbit ? 'true' : undefined}
                               style={orbitScopedStyle}
                               onPointerDown={(e) => orbitSortable.handlePointerDown(orbit.id, e)}
@@ -558,21 +567,31 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                                         : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer'
                               }`}
                             >
+                              {active && canAnimateNavPill && !isDraggingOrbit && !orbitSortable.isAnyDragging ? (
+                                <motion.span
+                                  layoutId="sidebar-nav-active-pill"
+                                  transition={SPRING_SONA}
+                                  aria-hidden="true"
+                                  className="k-nav-active-pill pointer-events-none absolute inset-0"
+                                />
+                              ) : null}
                               <span
-                                className={`relative z-10 shrink-0 flex items-center justify-center ${
-                                  sidebarRail ? 'w-[30px] h-[30px]' : 'w-[22px] h-[22px]'
+                                className={`relative z-10 shrink-0 flex items-center justify-center transition-opacity duration-150 ${
+                                  active ? 'opacity-100' : 'opacity-78 group-hover:opacity-100'
+                                } ${
+                                  sidebarRail ? 'w-[30px] h-[30px]' : 'w-[20px] h-[20px]'
                                 }`}
                               >
                                 <SectionIcon
                                   name={orbit.icon || 'Folder'}
                                   color={orbit.color}
-                                  className="w-[16px] h-[16px]"
+                                  className="w-[15px] h-[15px]"
                                 />
                               </span>
                               <span
                                 title={orbit.name}
                                 className={`relative z-10 flex-1 min-w-0 truncate text-[13px] transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                                  sidebarRail ? 'ml-0 opacity-0 pointer-events-none' : 'ml-1.5 opacity-100'
+                                  sidebarRail ? 'ml-0 opacity-0 pointer-events-none' : 'ml-2 opacity-100'
                                 }`}
                               >
                                 {orbit.name}
@@ -752,6 +771,11 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                               <div
                                 data-testid={`sidebar-board-${board.id}`}
                                 aria-current={active ? 'page' : undefined}
+                                data-pill-managed={
+                                  active && canAnimateNavPill && !isDraggingBoard && !boardSortable.isAnyDragging
+                                    ? 'true'
+                                    : undefined
+                                }
                                 data-dragging={isDraggingBoard ? 'true' : undefined}
                                 style={boardScopedStyle}
                                 onPointerDown={(e) => boardSortable.handlePointerDown(board.id, e)}
@@ -793,13 +817,23 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                                           : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)] cursor-pointer'
                                 }`}
                               >
+                                {active && canAnimateNavPill && !isDraggingBoard && !boardSortable.isAnyDragging ? (
+                                  <motion.span
+                                    layoutId="sidebar-nav-active-pill"
+                                    transition={SPRING_SONA}
+                                    aria-hidden="true"
+                                    className="k-nav-active-pill pointer-events-none absolute inset-0"
+                                  />
+                                ) : null}
                                 <span
-                                  className={`relative z-10 shrink-0 flex items-center justify-center ${
-                                    sidebarRail ? 'w-[30px] h-[30px]' : 'w-[22px] h-[22px]'
+                                  className={`relative z-10 shrink-0 flex items-center justify-center transition-opacity duration-150 ${
+                                    active ? 'opacity-100' : 'opacity-78 group-hover:opacity-100'
+                                  } ${
+                                    sidebarRail ? 'w-[30px] h-[30px]' : 'w-[20px] h-[20px]'
                                   }`}
                                 >
                                   <Swatches
-                                    size={16}
+                                    size={15}
                                     weight={active ? 'fill' : 'duotone'}
                                     style={{ color: board.color || SECTION_COLOR_PALETTE[2]! }}
                                   />
@@ -807,7 +841,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                                 <span
                                   title={board.name}
                                   className={`relative z-10 flex-1 min-w-0 truncate text-[13px] transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                                    sidebarRail ? 'ml-0 opacity-0 pointer-events-none' : 'ml-1.5 opacity-100'
+                                    sidebarRail ? 'ml-0 opacity-0 pointer-events-none' : 'ml-2 opacity-100'
                                   }`}
                                 >
                                   {board.name}
@@ -862,10 +896,6 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                         );
                       })}
                     </div>
-                  ) : !sidebarRail ? (
-                    <div className="px-2 py-1.5 text-[12px] text-[var(--k-ink-muted)]">
-                      {t('nav.noBoards')}
-                    </div>
                   ) : null}
                 </div>
               </div>
@@ -873,12 +903,13 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
           </div>
 
           {/* Secondary Utilities: Archive + Trash pinned neatly near footer */}
-          <div className="shrink-0 pt-1 flex flex-col gap-1">
+          <div className="shrink-0 pt-1 flex flex-col gap-0.5">
             {counts.archived > 0 || isSameNav(nav, { type: 'archive' }) ? (
               <div className="relative z-[1]">
                 <SidebarNavButton
                   active={isSameNav(nav, { type: 'archive' })}
                   compactRail={sidebarRail}
+                  animatedPill={canAnimateNavPill}
                   icon={<LiveIcon icon={ArchiveIcon} size={16} />}
                   label={t('nav.archive')}
                   count={counts.archived}
@@ -891,6 +922,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
               <SidebarNavButton
                 active={isSameNav(nav, { type: 'trash' })}
                 compactRail={sidebarRail}
+                animatedPill={canAnimateNavPill}
                 icon={<LiveIcon icon={DeleteIcon} size={16} />}
                 label={t('nav.trash')}
                 count={counts.trashed}
@@ -941,10 +973,10 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
             </div>
           ) : null}
 
-          {/* Clean Sidebar Footer: full-width Settings row above balanced utility icons */}
+          {/* Single-Row Clean Sidebar Footer: Settings on left, tightly grouped utility icons on right */}
           <div
-            className={`shrink-0 pt-1 flex flex-col gap-1 ${
-              sidebarRail ? 'items-center' : ''
+            className={`shrink-0 pt-2 mt-0.5 border-t border-[var(--k-border-hairline)]/70 flex ${
+              sidebarRail ? 'flex-col items-center gap-1' : 'items-center justify-between gap-1'
             }`}
           >
             <SidebarSettingsButton
@@ -954,8 +986,8 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
             />
 
             <div
-              className={`flex items-center ${
-                sidebarRail ? 'flex-col gap-1' : 'justify-between px-1 pt-0.5'
+              className={`flex items-center shrink-0 ${
+                sidebarRail ? 'flex-col gap-1' : 'gap-0.5'
               }`}
             >
             {!sidebarRail ? (
@@ -1029,6 +1061,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
           </div>
         </div>
       </div>
+      </LayoutGroup>
       {sidebarOpen ? (
         <div
           role="separator"

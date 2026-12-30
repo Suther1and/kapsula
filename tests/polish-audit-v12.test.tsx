@@ -17,6 +17,7 @@ import {
 import { NoteStudio } from '@renderer/components/studio/NoteStudio';
 import { CommandHudSurface } from '@renderer/surfaces/CommandHudSurface';
 import { SegmentedControl } from '@renderer/components/ui/SegmentedControl';
+import { RichNoteCard } from '@renderer/components/cards/RichNoteCard';
 import {
   installJsdomPolyfills,
   installMockKapsulaApi,
@@ -301,7 +302,7 @@ describe('Kapsula Polish Audit v1.2 — Block Context Menu, Keyboard Deletion, T
     expect(screen.queryByTestId('studio-revert-original-btn')).toBeNull();
   });
 
-  it('SegmentedControl applies high-contrast active tab tokens and semibold active styling', () => {
+  it('SegmentedControl applies high-contrast active tab tokens without width-shifting font-weight jumps', () => {
     renderWithI18n(
       <SegmentedControl<'a' | 'b'>
         value="a"
@@ -316,12 +317,14 @@ describe('Kapsula Polish Audit v1.2 — Block Context Menu, Keyboard Deletion, T
     expect(tablist.className).toContain('bg-[var(--k-seg-track-bg)]');
     const thumb = screen.getByTestId('segmented-thumb');
     expect(thumb.className).toContain('bg-[var(--k-seg-thumb-bg)]');
-    expect(thumb.className).toContain('border-[var(--k-seg-thumb-border)]');
+    expect(thumb.className).toContain('shadow-[var(--k-seg-thumb-shadow)]');
 
     const activeTab = screen.getByRole('tab', { selected: true });
     const inactiveTab = screen.getByRole('tab', { selected: false });
-    expect(activeTab.className).toContain('font-semibold');
+    expect(activeTab.className).toContain('font-medium');
+    expect(activeTab.className).toContain('text-[var(--k-ink-primary)]');
     expect(inactiveTab.className).toContain('font-medium');
+    expect(inactiveTab.className).toContain('text-[var(--k-ink-secondary)]');
 
     cleanup();
     renderWithI18n(
@@ -388,5 +391,18 @@ describe('Kapsula Polish Audit v1.2 — Block Context Menu, Keyboard Deletion, T
     );
     expect(src).not.toContain('scale(1.012)');
     expect(src).toContain("window.addEventListener('blur', onWindowBlur)");
+  });
+
+  it('RichNoteCard hides redundant truncated heading on long single-task cards', () => {
+    const longTaskItem = makeVaultItem({
+      id: 'long-task-1',
+      title: 'Скорость загрузки оптимизировать до вылизанной по всему сайту,...',
+      body: '- [ ] Скорость загрузки оптимизировать до вылизанной по всему сайту, продумать кэширование статики',
+    });
+    const { container } = renderWithI18n(<RichNoteCard item={longTaskItem} />);
+    expect(container.querySelector('h3')).toBeNull();
+    expect(screen.getByTestId('card-task-text-long-task-1-0').textContent).toContain(
+      'Скорость загрузки оптимизировать'
+    );
   });
 });

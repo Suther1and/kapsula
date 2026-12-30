@@ -104,10 +104,10 @@ export const CompactMemoryRow: React.FC<CompactMemoryRowProps> = React.memo(({
         }
         onOpen(item);
       }}
-      className={`group h-[52px] px-4 grid grid-cols-[28px_minmax(0,1fr)_auto_68px] items-center gap-3 cursor-pointer select-none transition-[background-color,border-color,opacity] duration-[145ms] ease-[var(--k-ease-out)] active:duration-[75ms] ${
+      className={`k-list-row group h-[50px] px-3.5 grid grid-cols-[28px_minmax(0,1fr)_auto_68px] items-center gap-3 cursor-pointer select-none ${
         selected
           ? 'bg-[var(--k-accent-soft)]/55'
-          : 'hover:bg-[var(--k-bg-surface-2)] active:bg-[color-mix(in_srgb,var(--k-bg-surface-2)_88%,var(--k-accent)_12%)]'
+          : ''
       } ${item.isMuted && !selected ? 'opacity-[0.52] hover:opacity-[0.9]' : ''}`}
     >
       {/* Fixed 28px slot on left: task checkbox stays permanently clickable when present; otherwise swaps media/type icon to selection checkbox on hover */}
@@ -173,13 +173,9 @@ export const CompactMemoryRow: React.FC<CompactMemoryRowProps> = React.memo(({
       <div className="flex items-center gap-2 shrink-0">
         {orbit ? (
           <span
-            style={{
-              backgroundColor: `color-mix(in srgb, ${orbit.color} 12%, transparent)`,
-              borderColor: `color-mix(in srgb, ${orbit.color} 26%, transparent)`,
-            }}
-            className="inline-flex items-center gap-1.5 h-[22px] px-2 rounded-[7px] border text-[11px] font-medium text-[var(--k-ink-primary)] max-w-[132px] truncate"
+            className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--k-ink-muted)] max-w-[132px] truncate"
           >
-            <SectionIcon name={orbit.icon} className="w-3 h-3 shrink-0" color={orbit.color} />
+            <SectionIcon name={orbit.icon} className="w-3 h-3 shrink-0 opacity-80" color={orbit.color} />
             <span className="truncate">{orbit.name}</span>
           </span>
         ) : null}
@@ -225,7 +221,7 @@ export const CompactMemoryRow: React.FC<CompactMemoryRowProps> = React.memo(({
               e.stopPropagation();
               void window.kapsula.openExternal(item.url!);
             }}
-            className="k-interactive opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto absolute right-0 inline-flex items-center gap-1 h-6 px-2 rounded-md border border-[var(--k-border-hairline)] bg-[var(--k-bg-surface-2)] text-[11px] text-[var(--k-ink-secondary)] hover:text-[var(--k-accent)] cursor-pointer transition-opacity duration-120"
+            className="k-btn-subtle opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto absolute right-0 h-6 px-2 text-[11px] hover:text-[var(--k-accent)] cursor-pointer transition-opacity duration-150"
           >
             <ArrowSquareOut className="w-3 h-3" />
           </button>

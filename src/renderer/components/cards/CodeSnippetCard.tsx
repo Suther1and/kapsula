@@ -47,20 +47,20 @@ export const CodeSnippetCard: React.FC<CodeSnippetCardProps> = React.memo(({
   }
 
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
-          <Code weight="bold" className="w-4 h-4 text-[var(--k-accent)] shrink-0" />
-          <span className="text-[13.5px] font-semibold text-[var(--k-ink-primary)] truncate">
+          <Code weight="bold" className="w-3.5 h-3.5 text-[var(--k-accent)] shrink-0 opacity-90" />
+          <span className="text-[14.5px] font-semibold tracking-[-0.018em] text-[var(--k-ink-primary)] truncate">
             {item.title || t('dna.codeSnippet')}
           </span>
         </div>
-        <span className="k-mono text-[10.5px] uppercase px-1.5 py-0.5 rounded-md bg-[var(--k-bg-surface-2)] border border-[var(--k-border-hairline)] text-[var(--k-ink-secondary)] shrink-0">
+        <span className="k-mono text-[10.5px] uppercase tracking-[0.05em] text-[var(--k-ink-muted)] shrink-0">
           {lang}
         </span>
       </div>
 
-      <pre className="m-0 rounded-xl bg-[var(--k-code-bg)] border border-[var(--k-border-hairline)] p-3 overflow-hidden text-[12px] leading-relaxed k-mono text-[var(--k-ink-primary)] max-h-[155px]">
+      <pre className="m-0 rounded-[11px] bg-[var(--well-soft)] px-3 py-2.5 overflow-hidden text-[12px] leading-[1.55] k-mono text-[var(--k-ink-primary)] max-h-[146px]">
         <code className="block overflow-hidden text-ellipsis whitespace-pre">
           {codeText.split('\n').slice(0, 7).join('\n')}
         </code>
@@ -70,8 +70,8 @@ export const CodeSnippetCard: React.FC<CodeSnippetCardProps> = React.memo(({
         <CopySlotPill
           label={t('cards.copyCode')}
           copiedLabel={t('common.done')}
-          widthPx={152}
-          heightPx={28}
+          widthPx={136}
+          heightPx={26}
           onCopy={() => window.kapsula.copyText(codeText)}
         />
       </div>

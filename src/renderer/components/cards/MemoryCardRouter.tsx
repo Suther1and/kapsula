@@ -455,18 +455,18 @@ export const MemoryCardRouter: React.FC<MemoryCardRouterProps> = React.memo(({
           onOpenStudio(item);
         }}
         style={{ padding: 'var(--k-card-pad)' }}
-        className={`group relative k-card-surface flex flex-col gap-3.5 cursor-pointer select-none ${
+        className={`group relative k-card-surface flex flex-col gap-2.5 cursor-pointer select-none ${
           selected ? 'outline outline-[var(--k-accent)] -outline-offset-1' : ''
         } ${
           item.isMuted && !selected
-            ? 'opacity-[0.52] saturate-[0.3] hover:opacity-[0.9] hover:saturate-[0.88] border-dashed'
+            ? 'opacity-[0.52] saturate-[0.3] hover:opacity-[0.9] hover:saturate-[0.88]'
             : ''
         }`}
       >
         <div>{renderBody()}</div>
 
-        {/* Clean divider-free Footer: interactive section pill + deduped tags on left, flush-right timestamp swapping cleanly with action capsule */}
-        <div className="relative flex items-center justify-between gap-2 pt-1 min-h-[24px]">
+        {/* Clean divider-free Footer: interactive section + quiet tags on left, flush-right timestamp swapping cleanly with action capsule */}
+        <div className="relative flex items-center justify-between gap-2 pt-0.5 min-h-[22px]">
           <div
             className={`flex items-center gap-1.5 min-w-0 flex-nowrap overflow-hidden flex-1 pr-1 transition-[mask-image] duration-140 group-hover:[mask-image:linear-gradient(to_right,black_0%,black_58%,transparent_94%)] group-focus-within:[mask-image:linear-gradient(to_right,black_0%,black_58%,transparent_94%)] ${
               selected || selectionMode ? 'pr-7' : ''
@@ -486,9 +486,9 @@ export const MemoryCardRouter: React.FC<MemoryCardRouterProps> = React.memo(({
                         type="button"
                         data-testid={`card-orbit-chip-${item.id}`}
                         title={t('cards.sectionChipTitle', { name: orbit.name })}
-                        className="k-interactive inline-flex items-center gap-1.5 h-6 -ml-1 px-1 rounded-lg text-[12px] font-medium text-[var(--k-ink-secondary)] hover:bg-[var(--k-bg-surface-3)] max-w-[148px] truncate cursor-pointer"
+                        className="k-interactive inline-flex items-center gap-1.5 h-6 -ml-1 px-1 rounded-lg text-[12px] font-medium text-[var(--k-ink-muted)] hover:text-[var(--k-ink-primary)] hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] max-w-[148px] truncate cursor-pointer"
                       >
-                        <SectionIcon name={orbit.icon} className="w-3 h-3 shrink-0" color={orbit.color} />
+                        <SectionIcon name={orbit.icon} className="w-3 h-3 shrink-0 opacity-85" color={orbit.color} />
                         <span className="truncate">{orbit.name}</span>
                       </button>
                     }
@@ -548,9 +548,9 @@ export const MemoryCardRouter: React.FC<MemoryCardRouterProps> = React.memo(({
                 key={tag}
                 data-testid={`card-tag-${tag}`}
                 title={`#${tag}`}
-                className="inline-flex shrink-0 items-center gap-0.5 h-[20px] px-2 rounded-full bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] text-[11px] text-[var(--k-ink-muted)] max-w-[116px]"
+                className="inline-flex shrink-0 items-center gap-0.5 text-[11.5px] text-[var(--k-ink-muted)] opacity-85 max-w-[108px]"
               >
-                <span className="opacity-65 shrink-0">#</span>
+                <span className="opacity-60 shrink-0">#</span>
                 <span className="truncate">{tag}</span>
               </span>
             ))}
@@ -559,7 +559,7 @@ export const MemoryCardRouter: React.FC<MemoryCardRouterProps> = React.memo(({
               <span
                 data-testid="card-tags-overflow"
                 title={overflowTags.map((tg) => `#${tg}`).join(', ')}
-                className="inline-flex shrink-0 items-center h-[20px] px-1.5 rounded-full bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] text-[10.5px] font-medium k-tabular text-[var(--k-ink-muted)]"
+                className="inline-flex shrink-0 items-center text-[11px] font-medium k-tabular text-[var(--k-ink-muted)] opacity-75"
               >
                 +{overflowTags.length}
               </span>

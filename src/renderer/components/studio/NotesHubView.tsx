@@ -377,7 +377,7 @@ export const NotesHubView: React.FC<NotesHubViewProps> = ({
           onClick={() => handleSelectRow(note)}
           className={`group relative w-full text-left rounded-[14px] px-3.5 py-2.5 cursor-pointer transition-[color,background-color,opacity] duration-150 ${
             isActive
-              ? 'k-well text-[var(--k-ink-primary)]'
+              ? 'k-nav-active-pill text-[var(--k-ink-primary)]'
               : 'text-[var(--k-ink-secondary)] hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)] hover:text-[var(--k-ink-primary)]'
           } ${note.isMuted && !isActive ? 'opacity-[0.54] hover:opacity-[0.9]' : ''}`}
         >
@@ -509,7 +509,7 @@ export const NotesHubView: React.FC<NotesHubViewProps> = ({
                 whileTap={TAP_SONA}
                 transition={SPRING_SONA}
                 onClick={handleStartNewDraft}
-                className={`${activeNote || compact ? 'k-cta-primary' : 'k-pill-raised'} k-focus-ring inline-flex items-center gap-1.5 h-8.5 px-3 text-[13px] font-semibold cursor-pointer shrink-0`}
+                className={`${activeNote || compact ? 'k-cta-primary' : 'k-pill-raised'} k-focus-ring inline-flex items-center gap-1.5 h-9 px-3.5 text-[13.5px] font-semibold cursor-pointer shrink-0`}
               >
                 <Plus weight="bold" className="w-3.5 h-3.5" />
                 <span>{t('notes.hub.newBtn')}</span>

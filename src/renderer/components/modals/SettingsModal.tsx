@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
+import { QUICK_SONA, SPRING_SONA } from '../motion-primitives/sona';
 import {
   ArrowCounterClockwise,
   ArrowSquareOut,
@@ -509,6 +510,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             data-testid="settings-nav-rail"
             className="sm:w-[198px] shrink-0 flex sm:flex-col gap-1 p-1.5 rounded-[18px] bg-[color-mix(in_srgb,var(--well)_40%,transparent)] self-start sm:self-stretch overflow-x-auto sm:overflow-visible k-scroll-hidden"
           >
+            <LayoutGroup id="settings-modal-nav">
             {([
               { id: 'appearance', label: t('settings.tab.appearance'), icon: <LiveIcon icon={PaletteIcon} size={16} active={tab === 'appearance'} /> },
               { id: 'sync', label: t('settings.tab.sync'), icon: <LiveIcon icon={CloudSyncIcon} size={16} active={tab === 'sync'} /> },
@@ -525,33 +527,39 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   type="button"
                   data-testid={`settings-nav-${item.id}`}
                   aria-current={active ? 'page' : undefined}
+                  data-pill-managed={active && !prefersReduced ? 'true' : undefined}
                   onClick={() => setTab(item.id)}
-                  className={`k-nav-row !min-h-[38px] flex items-center gap-2.5 text-[13px] whitespace-nowrap shrink-0 cursor-pointer text-left ${
+                  className={`k-nav-row relative !min-h-[38px] flex items-center gap-2.5 text-[13px] font-medium whitespace-nowrap shrink-0 cursor-pointer text-left ${
                     active
-                      ? 'font-semibold text-[var(--k-ink-primary)]'
-                      : 'font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
+                      ? 'text-[var(--k-ink-primary)]'
+                      : 'text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
                   }`}
                 >
-                  <span className="k-nav-icon inline-flex items-center justify-center shrink-0">
+                  {active && !prefersReduced ? (
+                    <motion.span
+                      layoutId="settings-nav-active-pill"
+                      transition={SPRING_SONA}
+                      aria-hidden="true"
+                      className="k-nav-active-pill pointer-events-none absolute inset-0"
+                    />
+                  ) : null}
+                  <span className="k-nav-icon relative z-10 inline-flex items-center justify-center shrink-0">
                     {item.icon}
                   </span>
-                  <span className="truncate">{item.label}</span>
+                  <span className="relative z-10 truncate">{item.label}</span>
                 </button>
               );
             })}
+            </LayoutGroup>
           </nav>
 
           {/* Fixed-height tab body with instant smooth entry & zero modal height jump */}
           <div className="relative flex-1 min-w-0 h-[min(560px,calc(100vh-160px))] overflow-hidden">
             <motion.div
               key={tab}
-              initial={prefersReduced ? { opacity: 1 } : { opacity: 0.88, y: 4 }}
+              initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={
-                prefersReduced
-                  ? { duration: 0.01 }
-                  : { duration: 0.13, ease: [0.23, 1, 0.32, 1] }
-              }
+              transition={prefersReduced ? { duration: 0.01 } : QUICK_SONA}
               className="k-scroll-fade absolute inset-0 overflow-y-auto k-scroll-stable scroll-py-5 pr-1.5 pt-1 pb-4 flex flex-col gap-2.5"
             >
           {/* 1. APPEARANCE */}

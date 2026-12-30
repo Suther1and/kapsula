@@ -400,11 +400,11 @@ export const MediaHubView: React.FC<MediaHubViewProps> = ({
         </div>
       ) : null}
 
-      {/* Unified Single-Row Media Controls + Filter Tabs */}
+      {/* Unified Single-Row Media Controls + Sona Filter Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
           data-testid="media-category-tabs"
-          className="inline-flex items-center gap-1 overflow-x-auto k-scroll-hidden max-w-full"
+          className="inline-flex items-center gap-0.5 overflow-x-auto k-scroll-hidden max-w-full"
         >
           {tabs.map((tab) => {
             const active = filter === tab.id;
@@ -415,15 +415,11 @@ export const MediaHubView: React.FC<MediaHubViewProps> = ({
                 aria-pressed={active}
                 data-testid={`media-filter-${tab.id}`}
                 onClick={() => setFilter(tab.id)}
-                className={`k-interactive relative inline-flex items-center gap-1.5 h-9 px-2 rounded-[12px] text-[13px] whitespace-nowrap cursor-pointer shrink-0 ${
-                  active
-                    ? 'k-well font-semibold text-[var(--k-ink-primary)]'
-                    : 'font-medium text-[var(--k-ink-secondary)] hover:text-[var(--k-ink-primary)]'
-                }`}
+                className="k-sona-tab"
               >
                 <span className={`hidden @[1080px]:inline ${active ? 'text-[var(--k-accent)]' : 'opacity-75'}`}>{tab.icon}</span>
                 <span>{tab.label}</span>
-                {tab.count > 0 ? <span className={`text-[11px] k-tabular ${active ? 'text-[var(--k-ink-secondary)]' : 'text-[var(--k-ink-muted)]'}`}>
+                {tab.count > 0 ? <span className="k-sona-tab-count">
                   <NumberFlow value={tab.count} />
                 </span> : null}
               </button>
@@ -435,7 +431,6 @@ export const MediaHubView: React.FC<MediaHubViewProps> = ({
           {viewMode === 'gallery' && visualTiles.length > 0 ? (
             <SegmentedControl<MediaDensity>
               size="sm"
-              className="h-9 [&>button]:h-[30px]"
               value={density}
               onChange={setDensity}
               options={[
@@ -447,7 +442,6 @@ export const MediaHubView: React.FC<MediaHubViewProps> = ({
 
           <SegmentedControl<MediaViewMode>
             size="sm"
-            className="h-9 [&>button]:h-[30px]"
             value={viewMode}
             onChange={setViewMode}
             options={[
@@ -461,7 +455,7 @@ export const MediaHubView: React.FC<MediaHubViewProps> = ({
             data-testid="media-upload-btn"
             disabled={uploading}
             onClick={() => fileInputRef.current?.click()}
-            className="k-cta-primary k-focus-ring inline-flex items-center gap-1.5 h-9 px-4 text-[13px] font-semibold cursor-pointer disabled:opacity-55"
+            className="k-cta-primary k-focus-ring inline-flex items-center gap-1.5 h-9 px-4 text-[13.5px] font-semibold cursor-pointer disabled:opacity-55"
           >
             <UploadSimple weight="bold" className="w-3.5 h-3.5" />
             <span>{uploading ? t('common.uploading') : t('common.add')}</span>
